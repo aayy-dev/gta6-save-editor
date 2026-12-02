@@ -50,6 +50,7 @@ python3 build.py
 ## Credits
 
 - Car names, makers and classes: the [SaveRift GTA VI catalog](https://github.com/SaveRift/SaveRift-Ecosystem), Apache License 2.0 (see `NOTICE`). Names for five cars come from Garlic Saves' car list.
+- Seven more vehicle model names (annihilator, jetmax, bus2_dmg, bus2_frag, dump, guardiantx2, journey), and a check of the editor's car list against the game's 254 spawnable models: XeMo's Basic Menu vehicle list, https://github.com/OnlyMoisties/basic-menu-src (used with the author's permission, under its terms: credit, keep public, don't sell).
 - Money box layout and the Items registration rule: findings published with the open-source gta6-save-editor (GPL-3.0, PS5-tested by its author). This project is a separate implementation.
 - Wallet and car badges: designs by @achagamestudio, used with permission.
 - Garlic Saves does the PS5 and Rockstar decryption and encryption; this editor only works on the decrypted files.
