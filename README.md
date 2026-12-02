@@ -2,13 +2,17 @@
 
 Created by **StarOcean101**.
 
+> ## ⬇️ The editor is the file **[GTA6-Save-Editor.html](GTA6-Save-Editor.html)**
+> That one file *is* the whole GTA 6 save editor. Tap it, then the download button (↓), and open it in any browser on your phone, tablet or computer. Nothing to install, and it works offline.
+> Everything else in this repository (`src`, `data`, `tools`, `research`) is only the source it's built from. You don't need any of it to use the editor.
+
 A single-page, offline save editor for **Grand Theft Auto VI** on PS5 (title ID `PPSA01547`).
-Open `index.html` in any browser. Nothing is uploaded anywhere: the zip is read and rebuilt in your browser.
+Open `GTA6-Save-Editor.html` in any browser. Nothing is uploaded anywhere: the zip is read and rebuilt in your browser.
 
 ## How to use
 
 1. Export your saves from the PS5 (e.g. with GarlicTransfer) and run them through **Garlic Saves → Decrypt**.
-2. Open `index.html` and load the decrypted zip (`…_dec.zip`).
+2. Open `GTA6-Save-Editor.html` and load the decrypted zip (`…_dec.zip`).
 3. If the zip holds several saves, pick one on the **Files** tab (each shows its save picture, money and vehicles).
 4. Make your changes, then **Download edited zip**.
 5. Run the edited zip through **Garlic Saves → Encrypt** (and **Resign** if the save isn't from your account), copy it back, fully close the game and load it.
@@ -41,7 +45,7 @@ Always keep your original zip as a backup.
 
 ## Build
 
-`index.html` is generated. Edit `src/engine.js` or `src/template.html`, then run:
+`GTA6-Save-Editor.html` is generated. Edit `src/engine.js` or `src/template.html`, then run:
 
 ```
 python3 build.py

@@ -1,5 +1,5 @@
 This project includes data derived from the SaveRift GTA VI catalog
-(https://github.com/SaveRift/SaveRift-Ecosystem), used in data/cars.json and index.html.
+(https://github.com/SaveRift/SaveRift-Ecosystem), used in data/cars.json and GTA6-Save-Editor.html.
 That data is licensed under the Apache License, Version 2.0
 (https://www.apache.org/licenses/LICENSE-2.0). Its notice reads:
 
@@ -10,10 +10,10 @@ That data is licensed under the Apache License, Version 2.0
   This community project is not affiliated with Rockstar Games, Take-Two Interactive,
   Microsoft or Sony Interactive Entertainment.
 
-The wallet and car badge images embedded in index.html are designs by @achagamestudio,
+The wallet and car badge images embedded in GTA6-Save-Editor.html are designs by @achagamestudio,
 used with permission.
 
-The story-cheat list in data/cheats.json and index.html (each cheat's name, unlock id, tracker id and buttons) is
+The story-cheat list in data/cheats.json and GTA6-Save-Editor.html (each cheat's name, unlock id, tracker id and buttons) is
 from EizoVoid's GTA-VI-61-CheatCodes-Unlocker (https://github.com/Eizovoid/GTA-VI-61-CheatCodes-Unlocker),
 licensed under the GNU General Public License v3.0, as used by NotHGM's Save Garage 1.36. Thanks to EizoVoid
 for finding and testing it.
