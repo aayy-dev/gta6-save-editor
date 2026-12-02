@@ -18,7 +18,9 @@ cheats = json.dumps(json.load(open(os.path.join(root, "data", "cheats.json"), en
 def builds_blob():
     b = json.load(open(os.path.join(root, "data", "vehicle_builds.json")))
     l = json.load(open(os.path.join(root, "data", "learned_standouts.json")))
-    b["specials"] = [x for x in b["specials"] if x["preset"] not in {y["preset"] for y in l["specials"]}] + [{k: v for k, v in y.items() if k != "source"} for y in l["specials"]]
+    b["specials"] = [x for x in b["specials"] if x["preset"] not in {y["preset"] for y in l["specials"]}] + [{k: v for k, v in y.items() if k not in ("source", "about")} for y in l["specials"]]
+    for y in l["specials"]:  # versions learned from players' saves that aren't among the game's named standouts
+        if "about" in y: b["presets"]["%08x" % (y["preset"] & 0xffffffff)] = [y["model"], y["name"], y["about"]]
     return json.dumps(b, separators=(",", ":"))
 def blob_of(name):
     return json.dumps(json.load(open(os.path.join(root, "data", name), encoding="utf-8")), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
