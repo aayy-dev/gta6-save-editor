@@ -1,0 +1,78 @@
+This project includes data derived from the SaveRift GTA VI catalog
+(https://github.com/SaveRift/SaveRift-Ecosystem), used in data/cars.json and index.html.
+That data is licensed under the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0). Its notice reads:
+
+  SaveRift GTA VI game connector and public catalog scaffold.
+  Copyright 2026 SaveRift contributors.
+  Licensed under the Apache License, Version 2.0.
+  Grand Theft Auto and related marks are the property of their respective owners.
+  This community project is not affiliated with Rockstar Games, Take-Two Interactive,
+  Microsoft or Sony Interactive Entertainment.
+
+The wallet and car badge images embedded in index.html are designs by @achagamestudio,
+used with permission.
+
+The story-cheat list in data/cheats.json and index.html (each cheat's name, unlock id, tracker id and buttons) is
+from EizoVoid's GTA-VI-61-CheatCodes-Unlocker (https://github.com/Eizovoid/GTA-VI-61-CheatCodes-Unlocker),
+licensed under the GNU General Public License v3.0, as used by NotHGM's Save Garage 1.36. Thanks to EizoVoid
+for finding and testing it.
+
+This project is licensed under the GNU General Public License v3.0; see LICENSE.
+
+The 100% completion features in src/engine.js (checklist and overall figure, meditation, hoops, races and other
+activities, fencing, robberies, challenges, stunts and the compendium), the map reveal and place discovery, character capacities, levels, skills,
+criminal profile and relationship, time of day, health, armour, the vest, gym memberships, collectibles (magazines, cards, watches), copying edits
+between saves and adding guns are a JavaScript port of the corresponding
+modules of NotHGM's Save Garage 1.36.2 (https://github.com/NotHGM/save-garage), licensed under the GNU General Public
+License v3.0, including its data tables (hoop counties, robbery locations, stunt, compendium, map region, place and gun lists).
+
+Created by StarOcean101.
+
+data/names.json includes stat, item and key names from Twiggy4K's GTA VI Story Workbench
+(https://github.com/Twiggy4K/gta-vi-save-tools), used under the MIT License:
+
+  MIT License
+  Copyright (c) 2026 GTA VI Save Tools contributors
+  
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+  
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+  
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+The house stash location (box f03af3b9) was found by Vice Editor (iforgottosave) and ViceHex (spk-c); only that fact is
+used. The tool records follow the Chapter 4 example save in LilBigJP's ztrx-ps5-save-import (GPL-3.0).
+
+The vehicle build table (data/vehicle_builds.json), the weapon stock kits (data/weapon_builds.json) and the garment
+catalogue and outfit presets (data/wardrobe.json) are research tabled in NeonTideVI's Neon Tide
+(https://github.com/NeonTideVI/neon-tide, GPL-3.0): builds.rs, vehicles.rs, weapons.rs, garments.rs and
+outfit_presets.rs, extracted with tools/extract_*.py. The vehicle builds come originally from the SaveRift vehicle
+generator credited to Malygos and the native vehicle catalogue in Joshhooger/HTOS-web (static/gta6-cars/native and
+car_library.json). The code that builds vehicle records, weapon rows, clothing rows and outfits from these tables is
+this project's own.
+
+The two saved positions (player Position and ScriptInitialSpawn LastSavePosition), moved together with their offset kept
+and the same safety checks, follow ViceHex (spk-c, GPL-3.0, engine/world_position.py); our code.
+
+The mod-shop option lists in data/vehicle_mods.json (part ids grouped into the game's option lists, with mod-type labels)
+are research from Vice Editor by iforgottosave (vehicle_parts_data.py), credited here; the code using them is ours.
+Special-version names come from Neon Tide's presets.rs (from the SixStarMods vehicle list); police markings and
+special-version parts from Neon Tide's builds.rs.
+
+Item names and stack limits (data/item_data.json) are research from Vice Editor by iforgottosave (item_data.py).
+Gun finishes and extra parts (data/weapon_variants.json) come from Save Garage 1.42's gunvariants.py (NotHGM, GPL-3.0);
+the plate rule and the missed-event re-offer (method by eversi1ver, written up by Kumima) also from Save Garage 1.42.
+The full base-model vehicle compendium list (data/vehicle_compendium.json) is from Save Garage 1.42's vehicles_compendium.py.

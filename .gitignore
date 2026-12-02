@@ -1,0 +1,9 @@
+# Save files and exports stay out of the repo (they contain your account ID)
+*.zip
+SARC0*
+memory.dat
+Player
+SettingsProfileSettings
+sdimg_*/
+node_modules/
+__pycache__/

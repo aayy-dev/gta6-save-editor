@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTA 6 Save Editor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c5a5f'/%3E%3Crect x='12' y='34' width='40' height='14' rx='3' fill='%23cbe7bf'/%3E%3Crect x='12' y='24' width='40' height='14' rx='3' fill='%23cbe7bf' stroke='%230c5a5f' stroke-width='2'/%3E%3Crect x='12' y='14' width='40' height='14' rx='3' fill='%23c81f5b' stroke='%230c5a5f' stroke-width='2'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;1,700;1,800&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Kaushan+Script&display=swap">
+<style>
+/* VOICE work tool for a hobbyist, carrying Leonida's colours
+   IDEA a cash count: the save's money shown as the money boxes the game actually stores
+   PICTURE full-width teal band of bill stacks, one per money box, each filled to its share of that box's capacity, previewing edits live
+   COLOUR white ground, Vice-water teal field, flamingo pink actions, bill green and paper cream
+   TYPE Anton for title and figures + IBM Plex Sans, Plex Mono for hashes and paths
+   LAYOUT title row; teal band (figures + controls left, stacks right; stacked on phone); tabs; sticky save bar */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1314);--ink:light-dark(#121416,#edf2f1);--dim:light-dark(#5b6568,#9aa6a8);--line:light-dark(#d8dfdd,#2a3336);--panel:light-dark(#f4f7f6,#161c1e);--teal:#0c5a5f;--teal2:#0a4a4f;--pink:light-dark(#d92766,#ff5c93);--pinkbg:light-dark(#fde7ef,#3a1424);--good:light-dark(#1e7a45,#6fd39a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{padding-top:22px;padding-bottom:18px}
+.head{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+h1{font:400 clamp(34px,5vw,48px)/1.05 Anton,Impact,sans-serif;letter-spacing:-.01em;margin:0}
+.status{margin:6px 0 0;color:var(--dim);font-size:15px;overflow-wrap:anywhere}
+.open{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);max-width:100%}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px "IBM Plex Sans",sans-serif;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--ink)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.tab:focus-visible,.rec:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.btn.primary{background:#c81f5b;border-color:#c81f5b;color:#fff}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.cash{background:linear-gradient(180deg,var(--teal),var(--teal2));color:#fff;padding-top:22px;padding-bottom:22px}
+.cashgrid{display:grid;gap:18px 28px}
+@media(min-width:900px){.cashgrid{grid-template-columns:minmax(280px,340px) minmax(0,1fr);grid-template-rows:auto 1fr}.pic{grid-column:2;grid-row:1/3;min-height:320px}}
+.recs{display:flex;flex-wrap:wrap;gap:8px}
+.rec{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font:500 14px "IBM Plex Sans",sans-serif;cursor:pointer}
+.rec b{font:400 18px Anton,Impact,sans-serif;letter-spacing:.01em}
+.rec.on{background:#fff;color:var(--teal)}
+.total{margin:14px 0 0;font:400 clamp(44px,6vw,64px)/1 Anton,Impact,sans-serif;letter-spacing:-.01em;white-space:nowrap}
+.sub{margin:6px 0 0;color:#d4ecea;font-size:15px}
+.pic{position:relative;min-height:210px}
+.pic>svg{position:absolute;inset:0;width:100%;height:100%}
+.slot{fill:rgba(255,255,255,.1)}
+.bill{fill:#c9e9bd}
+.bill.new{fill:#ffc9db;stroke:#ff5c93;stroke-width:1.2}
+.bill.chg{fill:#eaf9cf;stroke:#fff;stroke-width:.8}
+.strap{fill:#f4ebcf;opacity:.95}
+.none{fill:#d4ecea;font:15px "IBM Plex Sans",sans-serif}
+.slot.unk{fill:rgba(255,255,255,.06);stroke:rgba(255,255,255,.55);stroke-dasharray:3 3}
+.slot.ghost{fill:none;stroke:rgba(255,255,255,.4);stroke-dasharray:4 4}
+.cap{fill:#d4ecea;font:12px "IBM Plex Mono",monospace}
+.xtra{fill:#ffc9db;font:600 12px "IBM Plex Sans",sans-serif}
+.glab{fill:#d4ecea;font:500 13px "IBM Plex Sans",sans-serif}
+.glab.on{fill:#fff;font-weight:600}
+.gline{stroke:rgba(255,255,255,.35);stroke-width:2}
+.gline.on{stroke:#fff;stroke-width:3}
+.accts{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.saves{display:grid;gap:10px}
+.save{display:flex;align-items:center;gap:14px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.save.on{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal) inset}
+.save img,.save .noimg{width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;flex:none;background:var(--line)}
+.save .meta{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.save .meta span{font-size:14px;overflow-wrap:anywhere}
+.save .btn{flex:none}
+@media (max-width:520px){.save{flex-wrap:wrap}.save img,.save .noimg{width:96px}}
+.badge{width:22px;height:22px;vertical-align:-6px;margin-right:6px;border-radius:50%}
+.btn.small{min-height:34px;padding:0 10px;font-size:13px;margin-top:6px}
+.seg svg{width:18px;height:18px;vertical-align:-4px;margin-right:6px}
+.seg{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font:600 14px "IBM Plex Sans",sans-serif;cursor:pointer}
+.seg.on{background:#fff;color:var(--teal);border-color:#fff}
+.seg:disabled{opacity:.4;cursor:not-allowed}
+.seg:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.money label{font-weight:600;font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.money input#amount{flex:1 1 180px;font:400 22px Anton,Impact,sans-serif;letter-spacing:.02em;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff;min-height:44px}
+.money input#amount::placeholder{color:#a9cfcc}
+.presets button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font:500 14px "IBM Plex Sans",sans-serif;cursor:pointer}
+.presets button:hover{background:rgba(255,255,255,.12)}
+.check{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px;font-weight:400}
+.check input{width:18px;height:18px;accent-color:var(--pink)}
+.msg{margin:10px 0 0;font-size:15px;min-height:1.5em;color:#fff}
+.msg.bad{color:#ffd0df}
+.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);padding-top:6px;scrollbar-width:thin}
+.tab{flex:0 0 auto;min-height:44px;padding:0 16px;border:0;border-bottom:3px solid transparent;background:none;color:var(--dim);font:600 15px "IBM Plex Sans",sans-serif;cursor:pointer}
+.tab.on{color:var(--ink);border-bottom-color:var(--pink)}
+main{padding-top:20px}
+.cols{display:grid;gap:18px}
+@media(min-width:760px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.warnbox{border:1px solid #ff9d3c;padding:10px 12px;border-radius:6px;background:rgba(255,157,60,.08)}
+.csec{display:grid;gap:18px;margin-top:18px;align-items:start}
+@media(min-width:900px){.csec{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.cline{padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.ctop{display:grid;grid-template-columns:minmax(0,1fr) auto 90px auto;gap:10px;align-items:center}
+.ctop .meter{min-width:60px}
+.citems summary{cursor:pointer;font-size:13px;opacity:.85;margin-top:4px}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 12px;max-height:320px;overflow:auto;margin-top:6px}
+.cit{font-size:13px;margin:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+h3{margin:0 0 10px;font:600 17px "IBM Plex Sans",sans-serif}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--dim);font-size:13px;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px;overflow-wrap:anywhere}
+.q{width:9.5em;font:inherit;font-size:16px;text-align:right;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
+.plate{width:8.5em;text-align:left;font-family:"IBM Plex Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.tools input:not([type=checkbox]){flex:1 1 220px;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.hint{color:var(--dim);font-size:15px;margin:0 0 12px}
+.chip{display:inline-block;margin:1px 4px 1px 0;padding:1px 8px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:13px;white-space:nowrap}
+.chip.t{background:var(--pinkbg);border-color:transparent}
+.dim{color:var(--dim)}
+.steps{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;counter-increment:s}
+.steps li::before{content:counter(s);display:block;font:400 28px Anton,Impact,sans-serif;color:var(--pink)}
+details{margin-top:14px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+.tree{font-size:15px}
+.tree .kv{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+.tree details{margin:4px 0 4px 14px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom,0px));z-index:5}
+.barin{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.barin .grow{flex:1 1 240px}
+#count{font-weight:600}
+#note{display:block;font-size:14px;color:var(--dim);overflow-wrap:anywhere}
+#note.bad{color:var(--pink)}
+#note.good{color:var(--good)}
+#loglist{margin:6px 0 0;padding-left:18px;font-size:14px;max-height:30vh;overflow:auto}
+.drop{outline:3px dashed var(--pink);outline-offset:-10px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.q{width:7.5em}.pic{min-height:190px}}
+@media(prefers-reduced-motion:no-preference){.bill{transition:fill .2s}}
+/* PAUSE MENU THEME (layout C): 80s Miami night. Purple-black ground, sunset pink-orange for the current section,
+   ocean teal for actions, HUD green money. Kaushan Script title, Barlow Condensed italic caps for menus and figures. */
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;--bg:#0d0716;--ink:#fdf1ff;--dim:#b99ad6;--line:#3a1c58;--panel:rgba(26,11,46,.88);--card:rgba(26,11,46,.88);--teal:#3ef2e0;--teal2:#00bfb3;--pink:#ff5fa8;--pinkbg:#3a0f3a;--good:#7dffb0;--hot:linear-gradient(90deg,#ff2e88,#ff6a3d)}
+body{background:radial-gradient(120% 60% at 90% 0%,#ff6a3d33 0%,transparent 55%),radial-gradient(90% 60% at 0% 100%,#00bfb333 0%,transparent 60%),linear-gradient(160deg,#2b0f4d,#0d0716 60%) fixed #0d0716;font-family:Barlow,"IBM Plex Sans",system-ui,sans-serif}
+.top{border-bottom:2px solid #ff2e88;padding-bottom:12px}
+h1{font:400 clamp(38px,6vw,58px)/1.1 "Kaushan Script",cursive;color:#ff5fa8;text-shadow:0 0 8px #ff2e88;letter-spacing:0}
+h1 small{display:block;font:italic 700 18px "Barlow Condensed",sans-serif;letter-spacing:.14em;color:var(--teal);text-shadow:none;text-transform:uppercase}
+.btn{border-radius:0;border:2px solid var(--teal);background:transparent;color:var(--teal);font:700 17px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.03em}
+.btn:hover{border-color:#fff;color:#fff}
+.btn.primary{background:var(--hot);border-color:transparent;color:#fff;clip-path:polygon(0 0,100% 0,95% 100%,0 100%);padding-right:26px}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.tab:focus-visible,.rec:focus-visible,.seg:focus-visible{outline:3px solid #ffe36e;outline-offset:2px}
+select,.q,.tools input:not([type=checkbox]){background:#140822;color:var(--ink);border:1px solid #6b3a99;border-radius:0}
+.layout{display:flex;flex-wrap:wrap;gap:28px;max-width:1320px;margin:0 auto;padding:24px max(3vw,16px) 0}
+.layout>.col{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:22px}
+.tabs{flex:1 1 230px;max-width:270px;display:flex;flex-direction:column;gap:2px;border:0;padding:0;overflow:visible}
+.tabs .wrap{display:flex!important;flex-direction:column;gap:2px!important;max-width:none;margin:0}
+.tab{min-height:48px;padding:0 16px;text-align:left;border:0;background:transparent;color:#d9c6ee;font:italic 700 26px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.01em}
+.tab:hover{color:#fff}
+.tab.on{background:var(--hot);color:#fff;border:0;clip-path:polygon(0 0,100% 0,93% 100%,0 100%);font-weight:800}
+.tab .badge{display:none}
+@media(max-width:900px){.tabs{max-width:none;flex-basis:100%}.tabs .wrap{flex-direction:row;overflow-x:auto;scrollbar-width:thin}.tab{flex:0 0 auto;font-size:22px}}
+.cash{background:rgba(20,8,36,.85);border:2px solid #4a2370;padding:20px 22px;color:var(--ink)}
+.cash .wrap{max-width:none}
+.total{font:italic 700 clamp(44px,6vw,64px)/1 "Barlow Condensed",sans-serif;color:var(--good);text-shadow:0 0 12px #7dffb055}
+.sub{color:var(--dim)}
+.rec{border-radius:0;border:2px solid #6b3a99;font-family:"Barlow Condensed",sans-serif}
+.rec b{font:italic 700 20px "Barlow Condensed",sans-serif}
+.rec.on{background:var(--hot);color:#fff;border-color:transparent}
+.seg{border-radius:0;border:2px solid #6b3a99;font:700 16px "Barlow Condensed",sans-serif;text-transform:uppercase}
+.seg.on{background:var(--teal);color:#05302c;border-color:var(--teal)}
+.money input#amount{border-radius:0;font:italic 700 26px "Barlow Condensed",sans-serif;background:#140822;border-color:#6b3a99}
+.presets button{border-radius:0;border-color:#6b3a99;font-family:"Barlow Condensed",sans-serif;font-size:16px}
+.msg{color:var(--teal)}.msg.bad{color:#ff9cc8}
+main.band{padding:0}
+#panel{max-width:none}
+.card{border-radius:0;border:2px solid #3a1c58;background:var(--panel)}
+h3{font:italic 800 26px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.01em}
+th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.12em;text-transform:uppercase}
+.chip{border-radius:0;background:#1a0b2e;border-color:#4a2370}
+.chip.t{background:#3a0f3a}
+.steps li{border-radius:0;border:2px solid #3a1c58}
+.steps li::before{font:italic 800 34px "Barlow Condensed",sans-serif;color:#ff5fa8}
+.bar{background:rgba(13,7,22,.95);border-top:2px solid #ff2e88}
+.save{border-radius:0;border:2px solid #3a1c58}
+.save.on{border-color:#ff2e88;box-shadow:none}
+.slot{fill:rgba(255,95,168,.1)}.cap,.none,.glab{fill:#d9c6ee}.glab.on{fill:#fff}.gline{stroke:#6b3a99}.gline.on{stroke:#ff5fa8}
+.hud{display:flex;gap:26px;flex-wrap:wrap;text-align:right}
+.hud span{display:block;font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
+.hud b{font:italic 700 30px/1.1 "Barlow Condensed",sans-serif;color:var(--good)}
+:root[data-motion=full] .hud b{animation:hud .6s ease-out both}
+.pic{max-height:340px;align-self:start}
+.cash[hidden]{display:none}
+.meter{height:10px;background:#2a1240;overflow:hidden}.meter i{display:block;height:100%;background:var(--hot)}
+.fx{display:flex;align-items:center;gap:8px;font:600 15px "Barlow Condensed",sans-serif;text-transform:uppercase;color:var(--dim);letter-spacing:.08em}
+/* Effects: data-motion=full|subtle|off on <html> */
+@keyframes flicker{0%,18%,22%,62%,64%,100%{opacity:1}20%,63%{opacity:.5}}
+@keyframes glowp{0%,100%{text-shadow:0 0 6px #ff2e88}50%{text-shadow:0 0 18px #ff2e88,0 0 30px #ff6a3d}}
+@keyframes slidein{from{transform:translateX(-18px);opacity:0}to{transform:none;opacity:1}}
+@keyframes rise{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+@keyframes hud{from{letter-spacing:.25em;opacity:.2}to{letter-spacing:0;opacity:1}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 #ff2e8800}50%{box-shadow:0 0 18px #ff2e88aa}}
+@keyframes savedflash{0%{opacity:0;transform:scale(.8)}20%{opacity:1;transform:scale(1.05)}80%{opacity:1}100%{opacity:0}}
+:root[data-motion=full] h1{animation:glowp 3s ease-in-out infinite,flicker 7s infinite}
+:root[data-motion=full] .tab{animation:slidein .35s ease-out both}
+:root[data-motion=full] .tab.on{animation:pulse 2.4s ease-in-out infinite}
+:root[data-motion=full] #panel>*{animation:rise .35s ease-out both}
+:root[data-motion=full] .total{animation:hud .6s ease-out both}
+:root[data-motion=subtle] #panel>*{animation:rise .25s ease-out both}
+:root[data-motion=subtle] .tab{transition:color .2s,background .2s}
+:root[data-motion=off] *{animation:none!important;transition:none!important}
+.saved{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:9;font:400 clamp(48px,10vw,110px) "Kaushan Script",cursive;color:#ffe36e;text-shadow:0 0 20px #ff2e88,0 0 40px #ff6a3d;animation:savedflash 1.6s ease-out forwards}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div class="wrap head">
+    <div>
+      <h1>Save Editor<small>for GTA VI · PS5</small></h1>
+      <p id="status" class="status">Open the zip Garlic Saves gave you (PPSA01547). It's read and rebuilt in this page; nothing is uploaded.</p>
+    </div>
+    <div class="hud" id="hud" aria-live="polite"></div>
+    <div class="open">
+      <select id="target" aria-label="Save file to edit" hidden></select>
+      <label class="btn primary" for="file" tabindex="0" id="openbtn">Open save zip</label>
+      <input id="file" type="file" multiple hidden>
+      <label class="fx" for="motion">Effects <select id="motion" aria-label="Animation effects"><option value="full">Full neon</option><option value="subtle">Subtle</option><option value="off">Off</option></select></label>
+    </div>
+  </div>
+</header>
+
+
+
+<div class="layout">
+<nav class="tabs" id="tabs" role="tablist" aria-label="Sections"></nav>
+<div class="col">
+<section class="cash" aria-label="Money">
+  <div class="wrap cashgrid">
+    <div>
+      <div id="recs" class="recs" role="tablist" aria-label="Character record"></div>
+      <p class="total" id="total">$0</p>
+      <p class="sub" id="sub"></p>
+    </div>
+    <div id="pic" class="pic" aria-hidden="true"></div>
+    <form id="moneyform" class="money" autocomplete="off">
+      <div class="accts" id="accts" role="group" aria-label="Which money to change"></div>
+      <label for="amount" id="amountlabel">New amount</label>
+      <div class="row">
+        <input id="amount" inputmode="numeric" placeholder="e.g. 1,000,000">
+        <button class="btn primary" id="applymoney" type="submit">Apply</button>
+      </div>
+      <div class="row presets" id="presets"></div>
+      <p id="moneymsg" class="msg" role="status"></p>
+    </form>
+  </div>
+</section>
+<main class="band"><div class="wrap" id="panel"></div></main>
+</div>
+</div>
+
+<div class="bar" id="bar">
+  <div class="barin">
+    <div class="grow">
+      <span id="count">No changes yet</span>
+      <span id="note" role="status"></span>
+      <details id="logwrap" hidden><summary>Change log</summary><ol id="loglist"></ol></details>
+    </div>
+    <button class="btn" id="reset" type="button" disabled>Reset</button>
+    <button class="btn primary" id="dl" type="button" disabled>Download edited zip</button>
+  </div>
+</div>
+
+<script type="application/json" id="names">/*NAMES*/</script>
+<script type="application/json" id="cars">/*CARS*/</script>
+<script type="application/json" id="cartpl">/*TEMPLATES*/</script>
+<script type="application/json" id="cheatdata">/*CHEATS*/</script>
+<script type="application/json" id="builddata">/*BUILDS*/</script>
+<script type="application/json" id="weapondata">/*WEAPONS*/</script>
+<script type="application/json" id="wardrobedata">/*WARDROBE*/</script>
+<script type="application/json" id="vmoddata">/*VMODS*/</script>
+<script type="application/json" id="itemdata">/*ITEMS*/</script>
+<script type="application/json" id="gvardata">/*GVAR*/</script>
+<script type="application/json" id="compdata">/*COMPENDIUM*/</script>
+<script>/*ENGINE*/</script>
+<script>
+{
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const usd = (n) => "$" + Math.round(n).toLocaleString("en-US");
+const short = (n) => n.split("/").pop();
+const folder = (n) => n.split("/")[0];
+G6.setNames(JSON.parse($("#names").textContent));
+G6.setCars(JSON.parse($("#cars").textContent));
+G6.setTemplates(JSON.parse($("#cartpl").textContent));
+G6.setCheats(JSON.parse($("#cheatdata").textContent));
+G6.setBuilds(JSON.parse($("#builddata").textContent));
+G6.setWeapons(JSON.parse($("#weapondata").textContent));
+G6.setWardrobe(JSON.parse($("#wardrobedata").textContent));
+G6.setVehicleMods(JSON.parse($("#vmoddata").textContent));
+G6.setItemData(JSON.parse($("#itemdata").textContent));
+G6.setGunVariants(JSON.parse($("#gvardata").textContent));
+G6.setCompendium(JSON.parse($("#compdata").textContent));
+const MOTION_KEY = "g6.motion";
+function setMotion(m) { document.documentElement.dataset.motion = m; $("#motion").value = m; try { localStorage.setItem(MOTION_KEY, m); } catch (e) {} }
+{ let m = null; try { m = localStorage.getItem(MOTION_KEY); } catch (e) {}
+  if (!m) m = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches ? "off" : "full";
+  setMotion(m); $("#motion").addEventListener("change", (e) => setMotion(e.target.value)); }
+function savedFlash() { if (document.documentElement.dataset.motion !== "full") return; const d = document.createElement("div"); d.className = "saved"; d.setAttribute("aria-hidden", "true"); d.textContent = "Saved!"; document.body.appendChild(d); setTimeout(() => d.remove(), 1700); }
+const BRANDS = new Set("albany annis benefactor bf bollokan bravado brute buckingham canis declasse dewbauchee dinka dundreary emperor enus fathom grotti hijak hvy imponte invetero jacksheepe jobuilt karin lampadati maibatsu mammoth mtl nagasaki obey ocelot pegassi pfister principe progen schyster shitzu stanley truffade ubermacht vapid vulcar weeny western willard zirconium coil".split(" "));
+const ACCT = [["cash", "Cash"], ["checking", "BuckMe"], ["savings", "Family Savings"]];
+const CAR_BADGE = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAABClElEQVR42u29eZRl2XXW+dv7nHvfezFHZEbONWTNVVJJ1mxkqWRkNHkCbIGXAWPawKIXtumGZtFAd9N2Nw1ebrNYiz/A3TQsY8wkhGdsgzUjy5rKkkpSqeasKeeMjIiMiDfce87Z/ce578WLyMjMyKyoqpTtV7qVFaGXb7hn2vvb3/4++Y8P/jQ300MNTMC2/d6AJCDNc0iKiYGACogYUSCqUalRSaQbu3RD13oa6OuAdetShQrZ4cUFEBG89xTOM0mHDiVT0pIZJmiZw1uBNyA5JAERouX3TgJJE2qKiFzx+0nz/W6Wh+cmfxjNDbN8JTHwDkmCV+hLxSpdlujaUr3GRuixFtdZtz49qwhWESVRpwrTlGfLtkca/qoZVIASpZSCktIKSlrm2ednOOTnmJcJZmRCJlsdCoQUE4JDBCzl/77i93mFBr9ZG9eeAGb2ag8v4x81srn8bfhvMxRBnGNQKKs6YMku2Pn+EktpnZW4zmq9QS0DoiZqCSRnmFOSA21W95XuSBrbcYZ/9ixgVkPqYpaXrU9nmNhQJkOLGZ2whXKKmXKS/e159uu8zMYJfO2xmEZfS8a/XrP683y+/L7v5VBsvatXmwBir+hwb93ubWzpGZAwUaIImGxu7SVc1B7nwyU7213l9OA8F91F1l1F3yWsZfgWFFiznQteFGtus4lgCGaQdrj1Yls/mwCYosMfmi3dCui1I+tpg3NpHW8X8HXBTLfFgk3bwfZ+DpYLHGrNyVQocdGRUgIzHK4ZeEUSmBo7H3R7u7R2cQSkV2jwZeft77JpH1EcsTTWfM1yWuPF7lk7kc5xjlX6DGBSyAtaKBBMEwkIw/NV8goTAx8FJSGWUDNsh51gp48VRQlOmt0hTyZJkCyhKuCViIIaK9JjNW3wZDpDe6PgqOyz462DHC73yYxOMVF7pMqfF4SkVxrs3U2Aq8UY17ud+N1tFHsQ3CFjh23zGTWSl4MgSVApMV+zIV1eDEv2eH2Op+vz9LVHdDWooc6RSCQUtYQaaEx4DDWagXY4MwozSoO2Ge0U8RZxeSruHAOM9iOhi9L1wsAJISlRhcoJSZRkQkpgRIyIiqEenEBXA9+IL/J0fYa5wYTd4Y9ylx7mcGtG2qmgCIFERMyRD6drTUVu4DnD5117EvhdzaY9i0xSMzmt2XoTiBElIC3PQGoeD8/bE+kUp6slujIgeYd6j8dhJCwlHJBwIAmXaiZCYioJU8lop8BMqplMRitFNFmz8vKfYoZc49gzE4yYY0IVBmpsOGVDHSsqXHKODQ+Va44rn99Bk1E6h3OKISzHLl+un+JpO8nhas7ubR3hLr9fJlOLFPPeK1tWtu7drZa0uwnwSoZ8w/suopgZHocUcMn3ebb/gj3bPc0LnGOt7GIthxPBpUBMiSQeMUUJlDEwH2AyBmbqwBxCy6BMCZcSpUV8SnmHSHno0/UsHkCbo9EEosCCCCYFPYWej2yosKaOVfWse2OjMILmLEXMIU30aW1hxbpshA1OrZ/lqXLR7uncwp16WCaSI6TY3JtXJzf0YnsTA4x//p0XmDQRcMjBnSobZc2T8Yx9/dJznK+X6JeBugBoIUYeeCKC0akjU9GYj4nZEJiNiUkz2jFRmCHNrpIMhDQauO3nbZLdb5429rNPhlhNITAVYJ8olTo2XKLrhdUqsaHGhhNWnGdDFY9DcYgIsaWsloHV6iQn1i9wlztj93aOcrRYkOlBAUlJLoIJzvI9jHqlNSy7iB12HQPYnq1uk3y+DqPd7UmJmoEk+q3AEut8beNZe6R+kY1WTdmynIJbmScLkdIS7WjMhsi+OjAfA/MRJqMRJeajRLaFseM3zS4/Zq8n6ZFtE3yYMQngLNKJkTLVzAbhoCiVCF3nOF9EzvrAhnp6WlNrgVEgoqTScakIfKV+nue757inOGyvad8mB6op1ArUhqHiVY58k52RrMueI69sDCDWJL5qeSkizf8Us0AqjHVf8Vh90r6y8RQXdI3UEbwakiKoAhEfE1OhYqGO7AuJgwNjOiQKy+daAnC284DuIrPSPcxtnBku5dCxFGW6Nhb7yhGvnGtFzjrhYlHRt0jE450HUcwLSwz4XHyO59cv2hvbt3J3eZtM9wtSsLEPqVc+S68aA7DbCRD3LsdvJpMgTcCXQAQxIXSUE3aWL60/Yc/Hs1QtAwdihqVESJFOgpZVLATjaD+ybxBop0iZml1FhNTM9hsdxOZTXXNTlevYI2S0KPOrlybsrx1TSdnnleVaOFcYSz5SW6JWJXiX8QlVztVrfKz3Dc5UG/bWiTtkoehAZbjoLlvsguwuDcQ2Yc2rTYBkcU/Of7U80EmUhKHSxN2aQZ3Hqhftv1WPspq6WKtAqCGlEQjUMjg8gNv6NbMpUFqiiE3uPo4KyvVv5VtWv1w9QL1xuDYxXHQZzTScOeZiYj44DldwtoQXW3CurdREXPSoQCiFOka+3H2GC/VFe+Pc3dw5cUhaPUHSdkzvcojHdkz7jd1gPF7F7cHKB5cENU9EiZrAJUwTK67PV9aeta/Vz7LaWQcHyfKK9gYTwVisEovBmA8Vc4OKwhJJUgZ0RHbYy+WGI5fdTJzrLdjY2HY7fH3THIxqMhyJaZSy9syYsK+OnGoZy6VSMdwohTgFLwyWWbv4FVanlu117dtlsj+NpBzQIvme7bwD2GU7BdvH1l6GNFCb9F6RUbXOLBFK44yu8vDSY/aEnSV0IoUZtRlJwUdjroocqyKHK2M21LgUEUmbr9MMtd1ghPvKFmNkh3uTP2eQhGC0g9AOMKeOuQinQ+RsEVkthUo1Q9gtYdlXfHb9SS6ur9gf2f96ma9nsbo5YeU6JrXtphbwUrOAYcwniSiJZEZoK8/aBfvsha9zxq9QaYVGAy0gGu0Q2D+ouL1vHImJMtYocVQKvh4s+6arXu4wQG64K1hASbRi4NjAM1875kvhBRMulEZPlYCiKvQ7BY8NLlKvfsXeOH0/h9kvrrbmDJNdZYa7GVuv+tJj4kQTzGmkKowT8Zx9cuXrrPg1qiJhYljKa7pdBY7UNXdWiX1VokgRIQKJJDqqno0Ha45v7oc2KXJSSM1EdykyY47WwDNjyqkIp1pwUfOwaTJSy/FkXGZp+WEemnu93VEekNiPON/aOrgyrDNw9d+9fEhgBIy6ZTzWP2OfW32cCxNrRF83xZSMDkwPKu6oa26tAtMh4C2NneZ6OaD0Mhagd3O0vZTX1234SN4J8jG5WawKFCkyXzlKCjrmoDRWNANZlSl45az0+fjFL2Ozr7N72sck1Ym9St+93sBtjg2mrykPbHBG1Yl8tfe8/e7K19mYDEgREQu4Jg2cCcadVeJ4FZgIIUe3Y/WhV2rrF17e8pfsACCNw7wyRnLRJsZppUA5SLSj4KPn6bZwvhBMFJcqRDyrRcV/W34UWfB2d3lYtG7K6UNw6irBzdUmi08p3QDRIOFMEJTaRfqdyCP9Z+2Ly4+xMZGIhYAmfFC0Ng6GwO194+Ag0Qlx9MFNdj6lhN+fDxtOeBvHDjYP0okabksOn8B1AueKNEwuGRSJc9rl4ytfIs6b3V8clVgniiSIDSHv8YKW7fjflx8B10tDaXL+ZIa5SOhEHq9O2hcvPsZ6JxCdJ6WEopRJONKtuTMYB+qA1rGBVC/H2/cepbt5Hmn4nQ005e8YBYKM7RoGzpROHTlKwAFFEk6XJQNnmBoqiaVY88nlR5B5sfvKw0IvXXvJXG0CyHUFgbmuJpZz/cGE8XQ4a59deZSNdqRyjqiJMiU6VWT/wLh/kJiPFaQwQgUbSkwDnBi/3x/jcYGOrX4ZCxK1QX8TQhEDhwYRT4FJ5JRChSIo0vIs+S6fWHuEctrZXeV+kToh25bOlm3/akfAVVOFndAlSUQMOspJluyTy49zsazBeySBj4F2qjg8qLlzEJmOkZACakrR7HlmWytt18pp7Zv8THAjQmuu8Mk4fmJjxSaE6PJzvQX21ZF7EBDhbMtT4TKxpoALss6n1r7O1MKb7bBNi0W7oaPTX42DYLZ9o044hNCG036Vz174OhfLS8TCgYEjUsaaw1Xg3grmQkRCyLiUuCatSxkiuUI0Zr8PAwCTyyf7cKIPCakZTqc5zw0sUsbEfgQocWacKYXghCiGFXA2LPO7y1/j2+e+hX3VBBZqHC4DabvMEvxuuWdmTTLnjEtlj8+uPmEn3EVCK5JMKWKgsMihuuKufi7dSorkUFExS5vMW9lkB/1BfdgOvETThg8QFZOCJIEy1ixaRKWFIpwqIZmnhWAFPF6dZWrtSXvn1H3SwkPMFUpDr7r177ocbLY5GUyEQWF86dIJe7I+TTXR5LQWEAsc7fe5sx+YDxGx2CDSenmw9wfg3H9ptDlDzCOUWDMJ9lcZJq0RXmxDSh4nRmrB19ee5oCbsDdM3CH1ICDpysn99vHe1Q5gkCt3Xvla/0X7WvcFwmRALXN4i1RzKOQz/0BISLJRUCI7166ug7m+Y6H7Jl7a9hJ4+/m+ZOAooOZI4jCJFDGyGAesa2KlMNbUiBQ4NQYT8PDqE8yVU3ZLsShpAE6H60yueuuumgYaCTHJ/JwCzhcbfHH1GS6160yGSOAtMRcr7upHFkLAmaFNrpdke6iXxlb/zmGgbKkHWBMwCU7yMRJjJKV0850gAiqKegdiJLNRDn+1+Fp2QAzzLzI8rqkgqkct4QkcqoyuKk90hA1VkBLxcKHT5zMbj/PeuQkW3ASaMm/AmhdPGGJ62afYRALlSo0KAhboTQQ+vfoNO62XCK4p54oyFfrcMQgsxkRphibb8s3SKHuwrV/wChn/sF9iWP50KGBc6m6g7RYyNQWtDi4NK4+2500VNzL6AtShprd6ERl0WZiZzosgDaHfrb2PuiOnYjwwlOZ5CR8dSfNROlcl7rLIwHmeaxmDkBBRQpl4rrrAl3on7B3lfdLqK6K5LJ3EcnndHJq2kjf91ZaSAEkisWM8vX7Knumepe4kjIgDyhg4WBnHuka7CfKiXA5L2nXgr6kBTHwUxBVsVBV1q+De7/8T3PeB93Dbax+kfeAw5lxmxwxxjD1iNl1vgi/DLxcDy+fO8fQXv8Czv/WbPPHxT+JCoONLSJt7wdWyHNsBDTUxRAMuuUy2EZiOkbv6AzZc4rRXguXYoS6ERwenuMsvWsctiI+5dUa14RmOQcdjjCC7aqhq3jhjK3xx7Vl6RQKLODJzdTZEbuknpmLESEQBN6KFDc+z66wzqOGTgis5HwMH3/Q6vud//pvc9u6HwHkMqEj4ZoOVBlG/4ZjiJVT8jc2Km5E4sDDHwfvu4e0/8EGe+Ogn+dDf/fusPf8s862SGKsbrrUOj3ITbRDFyHSI3N03QstztsisCU9iTbp88dJT7N/3Oub6JSRFTUlXuD1er3LPohl1YTy6dtJOujUoBE3NB6gCRweBuRgwSXnVpjHWltiWAs+u+14MVJWlfp+j73mIv/BP/m/ah44QUo3UsVkF1gy+NQ0QMnZ8yHVRwLnOsu7WzqYGFBt9yYgmSCLc8/738mO33cW//Ct/jdVvfIWZQrlW3cVkZ3paEmkCuDTCY31MHBrAutRsiLHhHSIJK+C5uMSj/RftrZ3jUvRzpVZtNJXYgUSdET4kgkRMIhBxXjnDuj1en6UuE8nyKi8scnAQOFzn7ps4tv50h9ar60LNROkOKuYeuIs/9zP/F+1Dh6nqLioOJxkJG/4bG155lssYpVqGCJzs4WW29UoZ2takOMsULFOHM6Gueszdfwd//h//FHZgkUGIqEhD04xXiFmu/ObbjwcxxcXE4UHFwTpk7qQlQgpslDWP9k5yng1D88ALhljK3VVjl+5EI7SmObJbBr6yeoIl30U0YSkgElmoE0eiYzrkhgwZ8mFlkz+/va6/68VoSrco+O6/+deZuvU4g7qP0wkwR8AIkgiWe/JEGV1owxwZu8zZZV/4ei/EciOqgPmmk6K5xOUuZGmKYzSwLao4XxCrAfvf9Fre/9f+KsuDkCetWBOvXHkCmGxemy2l23sU8o4wFxOHkzCR8iHg8CRnnJJ1Hls/RWjA/iTNtNs2h9XY/CenaQkxIxaOJ8MFe3pwmqgRiYZLiZkqcDgk9sWAjxEbo0a/1IK7qLLeqzj4rW/h7vd8OykO0AbdkpibMdHIhPeUCjLo5avqQ9XHBlsvqStyS8aNX66ukKrfvMcAqwYwvAYDrB/QQvCFb5pVU7Pa8vexlHjLH/9e9r32NXQHNX64c+1RvJLMWKgih2qaXTGBJQZF4hvrJzljK6Z65VjMD4PoUTpljijCRjHg6xefZc0NKExJZhSWOFAnDldGJ9TN2ZK5+npFyYfri7LWxXjv930PMjVDGnRR1yKqUJNoOZDegK9+5Dd47r/8NiefeZoqRArvUZEcgzRrJlmimOgwv39fnuoiIxmY3eE5OZe/uLTEoKrwImhII6xHBKIp1prkyAP3cs973s3d3/4OUoOdWPNeKda4Q4u87YN/kt/+ib/PpAoxyBjb+aU/pqvEbQIrReRsMQJ4uKAbfKn3AoszM7QGfsi5uhIULJgZZkIslZPVkp2ploitpqULw2Es1sJ0GDZdXh7ADYsbct18faHbHzD/hvt543e9jxQGOHGkpjiiROKlDX7x//xpPvOv/g3zoYcb1igkgx7bg7SEcSINP6htbRnbRXOgCBRFQUz5rHRNjDHCOARwjhc+8Qk+8vM/x3f+jR/jPT/+oyRXoMNzW3OY9frvei8f/1f/ivVTp5gUtxk87klHljFfBY73PCvi6Ps8S0Pb8VTvLA9MHra7/QGx+vJQ3G9+Z4eJB4nUvubR9VOs+T6ijmS5Rr2/qjlQZyJn7oK9POKWMYLDZc2hOyiEJE3Uanjn6fUi7/n+76PYf5BYDTApm+A6UBYln/g3v8Cn//m/5JbODIVX0qjesNOks01lj+Z8Hs713XJgti/ScWaNbDapMTVZMhkj//Uf/DRHbj/Oa77/g6RehbQKDAghMXf33Tz4vvfx1X/2c+iEI9kup8Au6iYmUKbIQh2Yrz3nXEYPE8KyDHiie4Zbp/fRrh021itgMtbBaZLzaS0cF+Ile36wRCg2ue0tSxyrjZk6oSk2Cl05CNShvpLsnC5dfaHlCuMgBGZuv503f9d35Z2IgiQ5v215R3X+DJ/70IdZ9IpixBSbHStnJ8M/Ny8jpURKafN5o593dw2fv/V1bHQ8mAlmwiBFWt4zH4zP/sK/J61dAu+IllO25jzgoQ/+KfzMLHWKewxZJIRAh8jhVNO2SGzeNhXCs70lllPXRHMaPx6o6egLERAClat5rHeaASHr2pjhUs1UqFkw0LF+M5MstqBpjPt+xSCwQaHGrqiQVHBJ6XVr7n7/e5i8/XZCqHHNlm4WEXE8/pFPcPGRx5gqS1KqbqquAQFiCLQnJznx8O9x8vNfRAuX278aYbIYE/tf9xpu/fa3s9IfoKqX3Y8dr13uEiZGGYz9NUxFwxv5vRWWrceJ/jnqoslsmp1LMgsp/0IxnIeVtMGzg6WGh6ZEgU6IHK5hKtSIhS2fzUYcdEZ97bsdmwQZpQqKP3CId/7gD+TSj/mGfGY4UeJGl9/5Dx9mKuUv4IjcjA8B3MoGn/0P/wmsHvVwqDgsgrQ83/YXfpA4M5Xh2z1DpA2ThLPEdEzMhUQ7RFyTkQy05snBeVa1zgnIWJVGNwOoRNTAmcGyLYU1gsugT9DEVEocCaCxyvnx2CofCjGM2sR2uCsiimrueMkXDLWaCvWsdge85o+9m/0PPkgdQk6fBCwZWnie+53P8+zDv0e7LJAUx9TFbrZKsDHVbvG1j32MMw//HqU4zGKTbwupMu58xx/h+JvfxPqgl7vhyTiDCmP3Zxiv2K4XUpS8ZMpoHKqEqTo33KgZ6h0v1iucqlYsuc3XzZ38zREQzegWkWf75xi4mkQCC/iYmDNhJoRGNk130CfQbfOxaQsXT6qNwaDLened9Y0+6+s9NroVg0EgGQxqw+3bx1s++L2YanPuN0eJCoTEFz78i+j6Ot7r5gS8SSdA4YV4/iyPfPjXcnYy5EE6IVqEdoc3ft+foOt9zqvEMagivUFNtzdgvdtnfaPHoApEM8RFXCMjk+MJ3VZRsoZsmptOnEX2VzULIaANICcCAwm80D9PX+uM1jZEVD/cy9UL59OGnQhLmE94ExKJ+TqxWBtFDFkubYf89TLVLc3Tq9uvkUMHmL/9EJOz0yTzqFO63Q1WV1dZW11j+eQ5XvO2N3H7Q99GL9U4cQ3zJVI64cKXv8o3PvbbzJUF1mDp6WYmhaTEQtHiy7/+W3zrX/nLzNx2GzFlHqSqYnXgdd/znXz0X/9bnnvkq8wcPcjk3AxT09PMzM4QQ0SACxcvsvTcs7TPXmCqbDVah0NW8TjNxkYSWMO6czsF5pPjTIRLTUooAs9VS6xIz2Z0WlLIk8PLkJSowtneGstSgRNcyoHFfEjM1xWRwBW7zcS21caV5ari7T/0Qzz0136c1nwL3y6R5BAVQgjUdaDuDeheuEC708G8gySoKcNmMifKZz70H6mWzjDXmSKlCN8EFHDvPBdffJEv//Iv8dBf/x8IMeFUM7fBDD87yV/8mZ8i1oH24gJFp6QoClxRjFCmqhrQPX+Rj/zMP+Erv/LrzPgsrGVil8WGoxR4bGeYCzAVAqtF1mxwznEhdjldr3BMJhoMfYQDGAMPZy6tElyWGBOENon5lJiMNcElnLlrBqaqwkYv8MC7v4Pv+qn/AzodIhU1hk9+RDVri9ABZo4dy42hdaQUzU2mZrQKx6XnnuZrv/WfmWqVeftsZrkMBR9vxg2ADEy1nfHor/4ab/+hH8TvO0CMNuqmipbY9/rXDBkX+VizoaxOfrQmOrQWFvngz/wUZ556huVHHqFTtpojJVy9k8qypM58NM5aIooSnVFJ4Fxap9822iENi+kZ5VqRys5Uq0AkNqH8ZGXMxohayGfzFUc/jSF6jpUQee13fy90OgwGA1LIKps1IV9WM0gVg1hRhwF1iESn1NowV4iICJ/91V9m9flnaTvfoDeZ1qSmNzXdN1liqiw49dVHePxjH8OJZEnJJrC1JNRhwCD26KeKQQpUFgkSGf4TUk1V95HZaV7/Rx+iVw9wjfrK5QdwA0mZZsFNMyZDYiFAp4Gva0kkhRfXL3DJ15ZcVjhXtbxqz1TLXNA1zBmKR8Qzk4yJEDMMmhQX3RXSUN0SAtYuUU3m7U4wlAJnJR6PF9dcglNFnEOcIGI4yQ2neEd9/iyP/uJvMS0lGqV5D8GkUQ/ZKQkzffUvpCnVKs7g0//2F2BtGa8ZOUxOMXWgJU5aeMp8SYHgcOZwyeUAujkypg4cJqBZEtfV2yj1Q+J9ZgWZ5t0xSZbQm0yGaMIDDuFS3WWlv4bD526kJBCdcHawyjp9VBWxvBVPx0TLMjVTN2uQV+e4GxQk2qnGAJd8Q3jMWMOoDcrksoiiifFxqjz6kY9y4ZFHmW53RtjC1bER2x2w8jJfNgS4gKmyw6mHv8yJz3+BQnVLDJOZTLolnx6KVicdahymHPzVg1yOxhokb3eoRGlZUk8sjXwWulJxrruCVyFZRE2EniRW6m7e+nNuiFpiKhktS82RsDuM1zAmRXjqU/8t5/pOSU3fwLDobKOodYdgxgl0+3z2F3+NdgpYioRG/P7a4Ji96ldqOoATRksUWRvwmQ/9MlQVhdNrqnYENWoFS5ESh4TAVz/5CSadoNFwuz3+JHdizwajSCkH2EDXJy6kdQYawQkqKqzFylb6a7hCR8wXb5HJZLgUt9C0r0VmTCkx3Zng87/2G3zqn/4sWiq+LHGuyJijpRGh4TIOcoo4pzzzmc/y7O9+jlanIG5TMhWuZwK8XJPjyq/nhtQ4IITIjG/z1Mc+xcWvfz0LXVu64hRIllPcQgpavoOPwn/+yZ/iiU/8DjNlC0tp1zS3RB746ZgV2PyQDOISy6nHigwMlSxzvGEVa7EPLpeExaAdImXKVKMhp9W2VQB3anIYVgLngvDRf/CPeOZLj/Ct3/e9HHvD65k6dAAoSDFkQIl8NIxvixYqPvsff5FibQOdmcBizBDzmOSJYvnv26YJw2YgumnHMOy1M3mJqgMyTv4evrpsVhjHbG6cSRbOkLzflYWnPnOOz/3Sr/CBb3k9aomEu6x6KWZ4X1KkAatnT/Pcl77GZ/71f+D5//IR9vkCUt1QvHdXbDMxnCUmotFK0PNCUsNHZb3a4JJUzEqJF/VciGv0fY002vuCMRcSrebscNbc3ivEANtFYTGjIDEda57+8Ic58Su/yvSh/Rx757fxuj/9A9z3jndgTb6f2z4EI+GdZ/lLX+GJj3+KmYkpQpXTnW5dkULEqRKAmHKqpc6DZv58tIg2na6iuYlEEQpzm1Eymxz93a4ka7hTZhmXQCDFnKUMf48IFrMVRUsdPmbtFSNReJianOKLv/FRHvrvfoTJ228l1Al1suU8E+Dh3/wVHvvlX+eZT3+e7vllfIwslCWkmImhlokeV4JhTMbtNwRFaAOdKFyQRCoUr0I39FlPXVQm8VHgUtVrmLZGMlAxJhN4yy4bN7SALNssLExM5NLsuRU+9v/+W/rFDA+88yGi2ZajZZgC/9ef/TkuPvkU7SNHSJMtJqanKFsl5dQUMj1JVTimZuaY3rcf3yrZd2CRwnkoCxYPH8Y5N3r/1tws7fl5LEZs+Puxm35VgWsD1NG7uERvdTUHxwlCVXPhzBnUhKq3wdkzp1CElfNLbHR7FN0uxaV11i9dIlU1vUuraIBnH/4qn/r5D/OB//1vgMXMvxibZCrCF3/zI3z+5z/MPXP7mFSPU0fYziS+DraNYXgzOtEQl0Yw/sAZK/U6lIt4EWO96pLUcg6pjRCyJfx1ysdsoXY3u0YVIhSOi1XFe/7yj/B9P/G/khp9INlWTayrinu++wPc997vYG7/LOVMi8nJKTrTMxQTEzDRhqJ1pbLTy/S4+/qe3q+gW9FfXWbQr9hYv0Svu87KuWX85AR13QcvW4gZw8H6iz/5ExTn1njyI59gsfCkWN1wL6Q2LX2ajMlkeMtgkyaIHi6FDbQEn5KxEQYEzX8pC3pH2nGo4CU3JpTUnNvqlPXuBq/5zvfyJ//B38PNTWUxZNlK0RIRzDve8D3v3d4qmYUTiJlFExJicQv2MBSptqbSZcnG691bF09D8U3XOMY2dwe7LOTb8bsOv0fpkVZJe2GKNjC77fl17DY9e2noo5JVQi3h5uf4M//o7/P//fB/z/LDv8d0u7hhR59h6uxItJPgJJNoBKWWRC/2SJLQLgPbsAFRG5w55Ui2TY5mhxG7Xod+j43d7DokZu68kz/1v/0d/NwcNgjNqb+TQLPQjxV11SdWA1KoSSliKSJR0ORRHCoFqhnFUjWcJkSb5kxxo0vUYW6HK//lLZeNXag2r7X5ek4cBY6iAbLcsE+heR9Rh4yOn0gMgVgNiFWfUFXUg5oQBqj6BsncJoErSqgT7aPH+DP/8CdxBxep6yzIYdfZ5LLZSZAZQJ2UJWTiqO5jbKSKSqLpmhsw8BXJpVzwEaOFUpo0MuhD/P0qOfj2crDELCCliZ5zvO/v/m069z5IGtSI06brNR8TzrZq57TweFeirsg33hTX+OsImt1GcvEc1IE6knON1PzwXsrmJZuXyubE023X9laMayl9XOnvq0lT9FLEF1B4xDucd6j47BUkRQbbxpaLmiDqqfuBhbe8iW//0R9lbZBw6jCVTbLttnEY78e4vK9QcWZ0YkBNCE3PQkLpWaIionUKxNQ0KjSpmWvUrF5KScyh9DYqjn/Hu3jtd76XVPcRp5sYgLBrYUiT1HQuJUTSyM7l5iwFWDaoHIPJZRjkjIv9yrhApoz4leIcsY687c/9AAtve5DVutfwCq7vMM5EHRvpLXuVzQ4OgZASVYhoCIEUDG+aOWTR8KnxvrQbT5sNBxMzvO8v/UVotXak2drvV0HAG4Ybct3FkuHmZ3nHj/wgPTGc0xGELtcTiI8w18wRzPJ+TcyRIr1YoSk0nEBrbNdEsiT5S/giTh3r9YCjb38zh9/4BiyGvHWPr37ZoSXarsJ5GweRzW7uHWA8v79iDWU7izaNNAIcmUr2+ve8m2N33k6/18ej17kDbN6zrE9oo85da7oTgxhaWSA0T861AKNIjYvnDZ8DxnoccOyd34rOzJBipneNwx4JIQ6RvNTUwm1neDVq/mypaVu7+UkhwwxHLqdJNw4pxMBIPSKNHw15owwxUOw7xO3vfAf9UFG4HFxe7gtw7VZ2IRtrjTqERQgWqYlorZFgMStZizVK1ltToaHww+62bCGkSGt2lrve8C3Nr4otJlIZ+MnlICeaAySXFS2SNZ+nwbOGDBgRG2kOyE18dgy7hTcHP0/wFBMWs4Kq8x4tPOry4OSJn13HTXMAnXPoggNvfUsm1cQ6t3/vsvF2iMUM3XuKZFmn0Yaq5Vne3xu56aFBNjf1bF8Cbl6HRDk9yy0PPNC8poxwgSxVkihcgfUrVl84zbnnn+fw3ceZPLAf1+6M5OEtBIgJJyMKc/Nt09CS46YkhlqShtRuiDhcIaMmrLSxztqZU5x/8QUO3nIr07fchhQlKdZbYiRtIqnj99zDxNQk4eIyWrjrN5i2Ma7+DrCOz2nV5TWul1Q3SdCZmcNNzWyaNze2rkLAeccLv/M7/NJP/WOWvv44EgJSOm67/27ueOtbmLj7OLfefx8H7rsXaU1ufjILpBjzceH0pusJiDGh3uHc2F1eX+PkY49x6sknOfe1r/PsF77IxWeeoarA+w7H3/Zmvuvv/I/se/A1mTwqYym3GZOLByjaE4gs56LcrpHB5hBqYhK9rGKXJ6t3XnDaVAFHVb+X5FlKTIm5hf2o87m2YJtymOqFauUi/+bv/R+sfP4RFqcmcSmRupGzv/sFHv/EJ0jtNrNHjzJ75Ai3veZB7n7b25m/717mjxyiWJgmWLXr9rNX6tQXdXhVBsvLXHz6BBeffIbHf/cLnPrq11g7e47ls2eg7jPtoVN6OtrC6sg3fvFXiVXND//7f54BqSFI1kCLbm6BULgGb5DrCgJ38/BeHIUpakZsAId4vbI7st2MuWlClE30QhAsJVRbPP3wIyw//TyLU5MjRps4aLmSg0XunR+cPMvyc6c585kv8smf+wU6+xc5eNut3PmuN/HeH/1LyNQiyeRVlQ1MjYxOKTA4fYr//LP/nBe+8Hucfuxx0qUNJhIUlmgXLY4ULShbJAubUmhqHJyd4vRXv8qZrz7KkTe+kRCqjEYO8TyzXDuxfEwPq+fXkt8Ra0QmMEyFQZFxARXXuLoJLXF4TTRwo4y+VNAb8g7bigPIUKrURn9aQ+44+8IZuuvr+FaHGAaj2WqpGok+Fd5ReM/kUBHj4jnWT5/ko5/+CLccO8hrfugvYyHsqeHyjbRlW4pIUfL5n/93fOKn/zGHJqZYLBQph9U+ByllYouNHDdwNiTaGBvdNc6fWeLIDm5s2ZT6KiaiVwwCZcskGWgmm7hh3UGUjnrUNbX1NHY+RNnZjfSlWssOX6+YbFMUxWXBxubRM+zQbQpAKWIqdCY7HHBtPvfvfi0TTlVf9XO/lILUDTz86x/hyOQ0rVYxMj2SlGsrO6W3w8DYEohz+IlyxyKTsReOnpukldTEhR6lUIdOlm3EuU3HCdm0f9szSd8hY6Z5j8O33crk1BSxCo2l+9Uph9Lkr4NQo6IsvXCS/sWLOSt4FXGBZIZ64dyTz9C7uERLBQkBS/nENtOG+CI7IAUJFUgpMrMwz9Fbb9kES/f8O2VkIg2VxjG8KIU4tKUedbKl3SrJHsO0Q/6fKCEFjr/2fvYfO0wdarxzuXm0sUTV3IDWQEWpcQJv4Eyn1Jqw6ZKi1SI0Pfuv5haQUmJyfppIoA4B54qm9y6NrhwkZth/JGwloM4Rg3Ho9tuZu+02YmOqMVIosT0LUbfELWaZeV2oohPi6VBSJMU1TRdJhK531Cp7pqk3nN0xJmRihjd88Ad4MSZWezUbdWQj1vRSvvopEDRbqtRiBBVECi51+yx3PB/4Wz+Om5rK0YLqqNr3io+/OOpoTN96mPf9Tz/GixJZqWqCCSExmsLRIAQYBGMjRLrJ2AjKhY2KMw7+yJ/90+AEYtps/pRcls4xjmzN4carr9Iomdl2PoMgSYmq9JzLdrap0XJIMC0lHVF8WwuZ0Zb5ONwFhNqUdRVmVSjTHmrZYLkcGWq+7Yf/LJdW1jj55a9waX2ZXtXFScIZhEHN+YtLpKZRUpot9ba3vZk/81d/OCuIpYCqe9W7gFSVEAa85Uf+POXCLL/xT/8lp556rmmBbyp83nHg4MGsF+CUlGBqco7p2Wlu/7Y3c+cH/hgWKpBiB2xPd9Rc3x4rXGYbLQ2XU/JY1iMhzYwIThctChPxXmDatdFKsCKDrZUYGxhJFUlpT7Q4bAzhipLQSc93/+0fx7o9qmqQ0fOUZ7LFRFVVo25gMnjIzOEFdGqKFKtXNfq/bFpLQawDr/8T388DD/1RuheXs1Cz5SKPOKXV7mAmmaRChr+LdgGTbUKKaMyL3vbcsEqzI6luciF8MGbLCRDBK5HZ1gR+XbDSEVIkitBTJQ6DrD3YXtOYSVJSoHkfN92hxcRl06S9Qw4SCdT1AK/liH38KgP/TbYkIJ44qPDzM8wuzF6hNKPbrF0TKWY2s7g9u9VbaG1Boe+EoDkFcAguGjNlK08AorGvmKRISkXW/EmStehrGTp+3Jgh0eX2qTkIcSmzjUxytBmbjhppNPZ2IsJZQ65QKYlyc9jLSSOsmRpSlAdijAQd2sCNG29Ibnq1MSxWchwxNOOUPUq9hWF3EtQibDjdFIU1oyMF076NmuRawAHtMCMFq9bPNiQ41r3RI5Akt3QNWabXnx3ICAtSXAY2xGd0Y6Qs3hBQcKOMQbaZR4xT0+UlWMPv9RRww6NozNZdx0Ccy6B1udIC0etSLLdxfGUnvQDL2rZddVxqKr1QUFlivpxg0aaQ2HhRT/sJ5jpTuRhhGRXsemXNK7Vr9CguM3y4cbt57OpKmXKDjKFxwskrdW0RdN6WPttep9NXkq3fgROolrf9NScMNBeRnOVMY641yZyfIJmgKSYmnJPpooXGhLpMJKrVWPdKrW6TtPlNQMb4wwejTuC+gxUHlcqova+MsM+1aScVYsIL4KJxpDPD1IZj0DgLiAkbKgxEmErGNwN/z27iAXklvrtse9OuUy45JYkHEwLGNJ5bJueROru+ZM+gYBydWGAmec6mOmPTBj0Ruij7RJsmTn3FgmsarQC5KlFbbsLBv4LvkryCE90y56+nQs+7LFjRNP3MS4v95RTWT6gKPifZME+bQ8UcZ9N5cJnTtl44Vr3jYOVwWOa0M64GOe6Ku1fYylgmIBGSQ3Zyt9u2JQk3i+24bLXLs9z4YGZbjLT0pdd2Rnd+yLayUd1EqdRzySkbKiSUwoBoHO3MMEMry9yK5TtryZhOXo5OzduXV8/hilwQ2hBY8krXO2br0BR1dk7T9uqhKYPlYhFXD7LC5o6I302qE9Q0sQzLxWjWExbvrikOcSMBtWyr9oGg5uh6x7IzatWGWKuUtXF0Yp6J6MRsM3UFoBXgaHuGyUsFXYtN/5qy5h2rzjEbxtUt5GXbdFOKuEL5xsc/z2/8w3/IwtQMVVVdE+u/adxoZTMlVKfEGPnAT/wvHH3zGzK0/VJL2GNaBLKDz1AUUHMse2W5yMGfl1ybmJMWR1ozuDorQzNiKkpm6xyenOOYn+QbdpHkSjQ5ui6x7OCQOJCEN3tZd9qhIMj66bOc/u1PEefmqerBrnyI5CYRioNND4NkRlz50TH/5T0GImVTJlLJ9ZyeU5YKpeebhhKEsjKOtSfZ35okVJklJI1yCApEEpN4uWdy0Z68tELwOR0cOFgqhUu1ZzqGHbnpV14Jstk2e51naOkKZjptJqfblOHaO851ZSl7JTN3RbUy2exCFtDCb1EYeblCT01QiHCuFJZ8IqpDm+FqmXDX5AGKpBLdZqroZdQwaZSDyB1TB5hfeYHl2NimiLLmPUtlYKrv0LQpFj2O1F2pRVgsq5DuehLIcEAjKQQsRCymvUsBbe+OL7tCKW4UlCkEt6mtZJYV2IYmlzv2N9ju7o8bra8s4RNFKBHMHEulsOG14Uw6LMF00eK2zn5aQYmyKbvjh4WaJAKWWPQTcs/kon2uexorMnrUV8fFInFwECllzHlDrh2l2JDhIjd+k9NeBnxqL2sQy45RkoztGJsMIZOrJ/NyjRk/LLANg7+IY8UrKwUEXK7jeMUNau7qzDFXtsU24qjlXLa7h4vBRFTundzHI2tnWCvB40gCqy6x4iKdCKXtoPs/hksrYw0c4m7IHHzoBaTX45uw+2X7svQBDm+iNJFaiilrDthOchTpJbmR25jWkYrgY079zrY8yy67jguCWWQmKA/OHKZTb3YLDZdBcwTkThYQqCK3Ty6w2JlmPa6ivkSAdRHOtI19SWhVl8/eLQUcywYGCcv2Lc2e6G13QaAB3rmxSWE3bSPoFQmwZqhKtpqRy6lrxlV8I21cN9FtrRHbiHPaVP1kxOHrOeVc29F1LjOCBNyg5nh7kVs7C7gN23QUH+kcSL7Balm8TDBmrJC3TB9lpm9YqBCMWoULhbJSOKrR4OSDTrbF6E5g9cJ5tO7nEmhDR9psAE2XOxjamPx5TCx/4zGcd40Agt2U15UnhmQTbVXWL61x5skTOStoHMyGnkP5lmzaVNro/0sjT6SwukwKg4YAY1uMOoaydGJC5TwXSmXFa1YqtUjCmIrKt8zdQqt2gtkWEYyGpphdOIeRi6jgg/Gm9kFuK+ZIMZHUSM6x4TynioL1siCKNjNdRpat+bxOtNotlp4+wRc+9J/wrsBjFNLoAmujnqFu6+Vcbk1vFXS/8SSf+9CH6XQyW+ab6mENlbWxbJ1qT/Hpn/sQ9QsXcK0SlayGqs7hneCd4hW85tNSFNTlvggV4dP/4l+wfv40RdlqqqjbLOeToHhWveeFUlkXMvtHHVonjhSzHO/sowipWe2Nz1NDPnA/cvu3NUdAI3Tc8JIKV/zkRik/8eylC9RlMZJArchW8TO10UqJpCn74tgYHqtZ9//Jzz7MxNQki7ffioUIdcCqeoerIg1qYgic+fIj/Pu/9XfY+MbjtMuyURT7ZqpCNk02zWcunOfSqSVOPnWC46+9H51ok0JABhUMamxQYVUNdb4XhHw/4uoqH/unP8tn/9n/Q8csI6RpmHU0e24D+lTS4vmO8uyko+c8UYXShJmu8c7D93K7m5GyygyV1MQtwy5j+dQf/ZtbthSafFJVONNK9qHnv8gTrJFKn+FZCxwcVLx+o+JwvyIQG0lCRiLJCQMtoDb6SZg5fisTc1No2NkuzRpRiX6/z4WTz+O6faZ8QYgxK5dp3NMVuneQ0c6T07YRNpM6Nqqa1uwsE0eOIq2S0sDF7EAuYzWC4MAs0b+wzOpzzzNVepy4TP4dVzCThJiScJxslzw65TlbOqJqTu/6kTf6Rf7ksdczMUB8cJimy+BoP5Rev4y1koyFUMhr9x2z5898nYEniww5Yd0Jp70w4R1TIeYgZ4h/IxQpk0lFoN1SqudPsHwiZiGIqxFBRJgqHYU6QsyaBZrSy1BqfDl3lKGOgY7J6w6YLZSwvsqlxy4hyWdHL9u0696M6rNZR+mEhdI35lnDLCs16XqG6SUpwQlLhXHJZ68AEXApMZWEB/ffwlwspbIAzeBvEf0wwct4yLk9bQ0Vr51c5Jn2Al8KyxStkpgCA/WcLoyJJBw3cKkas4xt3LatCd4soS7bqNhVgIM0tIDFiA0VfSd72puPNSC7+Dm7LYpztL2gUUaCEJdPSNviXSzNtp9Gu00iDXmEDs5MFJwpHT2yelphgvQib5w8xv3tRepeyHxMhs2l26xj5Qofe/i8fdHLOw7cZc++8Hus+7zSaxWWSzidYDYa+6vYCB82AyhjK92GmjR21aNchvIp23mAe1540ldgQsnO72nW2N2kMV3la4EiMlJJydSvXI1NOFZKz9Nt5WKj8m4iWBU4IhO8df+ddAYiAUOtEc/eYffVqxs6Z5er29pz8pbZo8SNfh5iEWp1XCgdL7SEtcIh4kZ8PxmjcVxLe+9VIWzsGSHQXjGsYYj2iQkkR98VPNPynC8EE6Ww3MRTJnjzwq0suo5kpXVpMIGdR8BfrcqaO3lA68Cb9x3jybVzPFt1oZWtyAfOc7JMTIhx50aijHX+wFdaFFvMnF/FCSDxm4bwtYU80vQgDJznVKG82Fb6XvGpYW0PIvdO7OcNi7fS2cgLODULFtk5mdJxJc3t12ga1JH90pbvOHQPC9FBE81XqqyWnlPecbFwJHUjPbvLFoxBSo3YwatesN/L6+X+uGm73hdLzvNUJ5M+JClmjmCJGSl454E7malFLMatWsZ2AwfisGPXqaOoEvdPLsrb992B7ycGkg0e1BxLRcFzLc+aKxFrtPptU9ItS9A1ap+a/7TmYjfXH+THqHQtJClYKktOTBYsl9nYU5uyy0Qv8dD+49zqpiRVde40avR4RVPuU9zh0t3W2NWEcpB4y/wt3De5SFFZFi+0XIQ4WXqeajuWyhIRj0uMlLLSiCQxVjTiphT5ujkZxaaQHMuF5+kJ5WSZckpOhg6LXsWbZ4/yLXNH8IPYiErKFoLK1Qq2XOmycfKnGi4a+5KX9x++j1tSm9BImxlK3xWc6JQ82SlY8y3UfG5EaBjpOgrAriS8/oePK6MKwnrhea4lPN+GvlNMHE4d0qu4U2d4x6G7aFXI6PiW3fkf6WYp4vKL8Z8te9IRIseZkHcfvYepMNT8zMO8USjPdRxPdhyXihLM4dMQZB5KvI7Lvf7hJLi2K7iw7gue6SjPtYV+U0dxKNYbcCR2+I7bH2TBSimH/sQyFuxe49Jrxh+21YnKgFgHXjdxQN6z7y6Kbp1dKDRr0fWccmLC8VTHs+YKrFEgG+dj6B+O+65R6w3neK6lPNPWnG4nwaG4mJirHO++9TXc4qdE6uypNDTJMLKf0bUufz08u8wja6zM+xXvmr0F16/4pdWnCbMlRHDiWEc50VHMKXd0hekanKUtGPaIHWNuFzy734dn+zY63TipJrfPCwNX8MxkwYnS0S2KRkhasnlGL/KuxXt57eQBXK/KbbchB97DcpHugijpr5ceNXpNM1wV5e2H77BliXzy0nMMOtkNQ8RYd8YzHUiUHN+AubpCiJtiVENje/nD7WALsbPxR75UFjzbUl4oHd2i1TiLGkkNtzHgj+27m3cs3oEfRJFGXGAcX7FhUe5aE+C6lDbGZu1wmymqJO87dK/1woAv9M4Q22WDAwgbGCfailFwR0+YqQdNqfSboaPv1ZkASZQlJzzVMk5OeHrOZ53/lIhOKLo175i5lXct3kG7tsw+iynTvEU2/ZKEXekm+etKxmRsAljDRomJKQvyvmP3WzwFX14/S5womn3FsaaJZ1pCVOV4T5irKtTiGJ3Kbkp2/6sx+skJF5zjmZbwfMezUXgcgo9ZGrmoIm+duZX3H7qPTp1vlEdIooRtO8BuF9Z1HQE23oduW9Wh9wcn33n0AXMn4eG108SJbM4kSVgv4IQEIo7bpGC+hjJuEiq3nod/cCbA8HtHEQaFsqTKiZZwvlVQF+VIOBoSZa/mW2dv5T2L9zAV8jbqbIwfsAPCupteCX+9H9jZ1oph1kEUtI7sx8kfv/W11npB+Z21U4QyO2+hRuUcL5SJdfHc7jwHqppOiHgLiMXMVLlZ+/32SrNnKHNjw3pEJnSslZ6TLcfzRcElbdTbGw9iHxITlfGOA3fzrsU7mOkmEbNGY3mzN8DrDu9nXLP2Mk6+fUliRM4LliJTfeR9x+6zyXNtPn7uaQYdxeFIJvTVc6YFGy5xzivH+8ZC3ceZNUZQ6eZu/HwJKz01ErwqCRfzTatdwYWyzYm2croQ1oqc4mGWj9cQmRrA+w/ex5v238ZEL4qLua3Ltnkh7mTBN3Qu0av0I/o9UaNIm/VrF43Zvsm79h+36VaLT5x6kvNS49sF0SQzWJyyrom+SxwbtDhYKdN1hZGVMuX3YT6v5C5hs1xE65fKqdLxQgkXnRDUjSz3nBTYoOaItXjvLffx4MQByvUgKtLoSNrljiGyM51ArhEP+L2MwkVyWm8YE3WSt00fY+74pH30xSd4brCGtdwogKy9ckoSayosO+WYtlgIjlaKe95G/Wo/YsPedeQK3sWWcrrtOOUil4o8QJqySWTCoRt97vNzfOftD3K7Tknq1bixXsMdeo5u+LEnE8BkU9k66pBYapR1zf3lrMze+Tr75Kmn+NLaGXptxYuQGgnYZaf0vGfdCUf6nsUYmA4RlyIiaRsjyMY8Ma/dkLVnciu7vAnSiC5s121N4hkUnq53nPHCqZZwoeWpcJuBnBe0Tkz0E2+bv4X37LuL/dGL1dlhZVhH2fyGe7NI/J6Sbdk0nBpuPb6uuV0LmTt2vx25NMdnzj3DGeuTOr5htyiVCedKZakwDgyUI4PIvmR0Uk0RIt7GC1ObHkRblehkcyZe1Urh2qjc9UyATaXzHBHnlrYMmtdOCc6z5j3nSuWMV1acsuE0a/c2q1kNtEocSSXvuOUO3jR9hOlBkigRdW4T0pFxDyBurglwZcsywWJkaoA8NHOUO9qz9punH+fJ9RXqQkgqTWtKQpzwvHecawn7qsixynNAlYkQsi5BE/36tI27aC9t7W9Pl/Q6XdKHOqZIQHAk9dSirHrH+VJ4sQ3LXjA8Yoq33CWlqqQQaUXj9VMHeOfinRwrp8T1azDw9vK3scrvvv/HXjEvvYihvmDdYV9YepHPrTzPqdSF0hMUYkqjiLaIickQmU3GXITFKrGvCrQsQUqjGFcua8hI170DvJSzommnyQOVhJ4vuFAUnCvhQtkorRWOKK6hbWt28g41hMhRN8lDB+7g9bOHmayQFOtMwjHDpdyeby9FC+HV2AGu/GaChchcEHnX/lu5Y9+ifeHsCb66epoLRcR5xRpJutrBujg2DC5EOO0is4UwZ7CQEgvVgCI1AIhdztG8nm087YLgtX06DSPvJLDhhGVfsKaOZaesOGFQFPQLR2yYUZkNrDn2qWoWo+N188d464HbOWYdKfqBlPI9Gr5ZkpcfKPevFPKmaBMoZr570QvcWXbkyOEH7IG5g3z+wnM8uXY+K1uWDWfecvdrz8O6Vy60oB0Cs8GY856pJEwFmEhKy4QiJnyK+JRwDf3aJPfTxWYX0qYJ7to1D9vk06EjZdNahYFCrUpXjHUHa165WHhWnKPvHagfKZw7FJFEIOCrigPW4vjUQd68eCt3tGbo1CYSGjKtjsuFN84tL/MM8K+07LowJjBRRzoV8i3FPm4/OmdPbCzxyPIpnthYYsUFotMGF1AUJaqx4aBbKielTSskpmtjMsJEMqZNmErCRAi0zXAWRwLNuZSdPXx0G2zqxq3YtVH2ECU4RyRv38FlocVVAhsqrIux5h0b3hO9I4oQUMyyqIaqALnfsYywaMp904d4y/5bOF7O0gki1o+NuaSMq0ttuVc75vd7uwOkVxQQYQe1Fgs1s1HkjROL3Du1354dXOJLyy/wxNp5VgYDoioUPkOnmk1lxITaKcsOLlpmLRUmdJIwERwTCJ3kaYVEkXIja2lGa4Q6bhUNEcspbGjctXooa6psqKOrSiXQd46BlDlwdUpSQcxlqNWymEZ+oUAZatoxMlmW3Dt/gLdMH+G21gyaEBuELa10r+bD8ypDpMO0DoAq0BaR1/g57t4/a+fmNvjapTN8beMMZ3vrVM4RXDaywPvchm2WdQVRgsAlNTbU45LhkkO8Nisr05uUMAzZLvMyGGcrBcm6O7ERgY6imLXzNj1My2Jm3DqR7BAWBogFJhCOt2Z57cIB7plcZL4oKYIJ3QCuaZvRy4f+1eiX8PYK7gDbz7PhDZch+9AJ3gQZ1LRAjhUdDh26mzfbbXaqd4knVi7wXHeZM/U66/UA9dlXx9RthTybAlTQrMOvQ+tckWxoidtlm4du8c9UQgZ7hrYspKxrWEWmxbGv1eHO9iwPzBzgUGeWWfOi/YB061zPdbrZ+pZsB1HZV2ECvNoK4GMxT0MUHYrYAzHg12sOeCeLrQXuObzPVmOfM71Vnu+ucnJjlXPVBsuxpu9itrhRRRunDMHw0gR9aUhxlcu23e2GS4zKq3noh/Z0lgbEBrLtSMm0OI60Z7h1bpaj7RkOdqaZpaAdRKyfEItZ/KJ0eacas4ffcbXvMuLby8DQ26t4BsUr5F5bkO6hzk6/og0yIcrRcpEHJhatexiW6i6n1lY4273EctVjbTBgJfZZTxWVGNFnv5woEMQQ3GUd6sNdyJoaqjQyrz6Cj0YrZV+lfeUMU60WC50p9k/OcHBiin1aMBkdnSji+onKEmGsSpMsjbmeXyuSs1e8v9mLfnO0R4zaHAxSDLTNyURU9skE98xMUU8n66fIRgqsE1i3mnPVBithwFrVY60aUBNJyajruIUupUgj6qQ45xCD6VabuXKChXKC+dYEU+JZoGBGStq5nUJiHSHFHFQahLH6/I1E7Lu2vpM9nQDpm7BTJmNvGTQyYoiIIVOqTGsLpZ3VjzrzmIrlhtrMlx/EmqraWnbWZvW7xq8YA9c4mLlhkpayqJMGI6WakS7OuM3ukOe6/YjZaQe4Yuz1yh7J/z9ncVVaVmOJNgAAAABJRU5ErkJggg==";
+const ICON = {
+  cash: '<img class="badge" src="data:image/png;base64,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" alt="">',
+  checking: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18" stroke="currentColor" stroke-width="2.5"/><path d="M6 15h5" stroke="currentColor" stroke-width="2"/></svg>',
+  savings: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M6.5 10v9h11v-9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.5 19v-4.5h3V19" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+};
+const box = (row, amount, cap) => ({ row, item: row, amount, cap, extra: 0 });
+const EXAMPLE = { total: 520000, wallet: { rows: [0], amount: 20000, cap: 20000 }, other: [], accounts: {
+  checking: { label: "Checking", total: 400000, min: 0, max: 1985000, boxes: [box(1, 85000, 85000), box(2, 315000, 400000)], missing: [{ item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] },
+  savings: { label: "Family Savings", total: 100000, min: 0, max: 2000000, boxes: [box(5, 5000, 5000), box(6, 95000, 95000)], missing: [{ item: 2, cap: 400000 }, { item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] } } };
+const kfmt = (n) => (n >= 1e9 ? `$${+(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${+(n / 1e3).toFixed(1)}K` : `$${n}`);
+const TABS = [["money", "Money"], ["ammo", "Ammo"], ["items", "Items"], ["stats", "Stats"], ["look", "Look"], ["vehicles", "Vehicles"], ["cheats", "Cheats"], ["complete", "100%"], ["map", "Map"], ["people", "Jason & Lucia"], ["find", "Find & set"], ["settings", "Settings"], ["files", "Files"], ["credits", "Credits"]];
+const S = { zip: "", entries: [], info: {}, work: {}, log: [], file: "", rec: 0, money: [], acct: "cash", preview: null, tab: "money", statQ: "", statNamed: true, statRows: [], findQ: "", hits: [] };
+const inClaude = !!(window.claude && window.claude.use);
+let dl = null, dlState = inClaude ? "pending" : "local";
+if (inClaude) window.claude.use("downloads").then((x) => { dl = x; dlState = x ? "ready" : "none"; bar(); }, () => { dlState = "none"; bar(); });
+
+function note(t, kind) { const n = $("#note"); n.textContent = t || ""; n.className = kind || ""; }
+
+async function load(files) {
+  try {
+    note("Reading…");
+    const list = [...files];
+    let entries = [], zip = "";
+    for (const f of list) {
+      const u8 = new Uint8Array(await f.arrayBuffer());
+      if (u8[0] === 0x50 && u8[1] === 0x4b) { entries = entries.concat(await G6.readZip(u8)); zip = zip || f.name; }
+      else entries.push({ name: f.name, data: u8 });
+    }
+    if (!entries.length) throw new Error("Nothing to read in that file.");
+    entries.forEach((e) => { e.kind = G6.kind(e.data); });
+    S.info = {};
+    entries.forEach((e) => { if (/param\.sfo$/i.test(e.name)) { const s = G6.sfo(e.data); if (s) S.info[folder(e.name)] = s; } });
+    if (URL.revokeObjectURL) Object.values(S.icons || {}).forEach((u) => URL.revokeObjectURL(u));
+    S.icons = {};
+    if (URL.createObjectURL) entries.forEach((e) => { if (/icon0\.png$/i.test(e.name)) S.icons[folder(e.name)] = URL.createObjectURL(new Blob([e.data], { type: "image/png" })); });
+    Object.assign(S, { entries, zip: zip || list[0].name, work: {}, log: [], rec: 0, preview: null, hits: [] });
+    const js = entries.filter((e) => e.kind === "jsav");
+    S.file = (js.find((e) => /SARC\d+$/.test(e.name)) || js[0] || {}).name || "";
+    const locked = entries.some((e) => e.kind === "locked");
+    if (js.length > 1) S.tab = "files";
+    if (js.length) note(js.length > 1 ? `${js.length} saves in ${S.zip}. Pick one under Files.` : `Loaded ${entries.length} files from ${S.zip}.`, "good");
+    else note(locked ? "These saves still have GTA 6's second layer on. Run them through Garlic's Decrypt again first." : "No GTA 6 game save found in that file.", "bad");
+    $("#amount").value = "";
+    render();
+  } catch (e) { note(e.message, "bad"); }
+}
+
+function work(name) {
+  if (!S.work[name]) {
+    const en = S.entries.find((e) => e.name === name), isJ = en.kind === "jsav";
+    S.work[name] = { type: isJ ? "jsav" : "settings", obj: isJ ? new G6.Jsav(en.data) : new G6.Settings(en.data), dirty: false };
+  }
+  return S.work[name];
+}
+const cur = () => (S.file ? work(S.file).obj : null);
+
+function edit(name, fn) {
+  const w = work(name), o = w.obj;
+  const snap = { buf: o.buf, entries: o.entries ? o.entries.map((e) => e.slice()) : null };
+  try {
+    const text = fn(o);
+    if (w.type === "jsav") G6.verify(o.toBytes());
+    w.dirty = true;
+    S.log.push({ file: name, text, fn });
+    note(text, "good");
+  } catch (e) {
+    o.buf = snap.buf; if (snap.entries) o.entries = snap.entries; o._doc = null;
+    note(e.message, "bad");
+  }
+  render();
+}
+
+function header() {
+  const js = S.entries.filter((e) => e.kind === "jsav"), sel = $("#target");
+  sel.hidden = js.length < 2;
+  sel.innerHTML = js.map((e) => `<option value="${esc(e.name)}"${e.name === S.file ? " selected" : ""}>${esc(short(e.name))} · ${esc((S.info[folder(e.name)] || {}).SUBTITLE || "")}</option>`).join("");
+  if (S.file) {
+    const i = S.info[folder(S.file)] || {};
+    $("#status").textContent = `${S.zip} · editing ${short(S.file)}${i.SUBTITLE ? ` (“${i.SUBTITLE}”)` : ""}${i.ACCOUNT_ID ? ` · account ${i.ACCOUNT_ID}` : ""}`;
+  }
+  $("#openbtn").textContent = S.entries.length ? "Open another" : "Open save zip";
+}
+
+function band() {
+  const js = cur();
+  S.money = [];
+  if (js) for (let r = 0; r < G6.playerRecords(js); r++) { try { S.money.push(G6.money(js, r)); } catch (e) { S.money.push(null); } }
+  else S.money = [EXAMPLE];
+  if (S.rec >= S.money.length) S.rec = 0;
+  $("#recs").innerHTML = S.money.map((m, r) => `<button type="button" role="tab" class="rec${r === S.rec ? " on" : ""}" data-rec="${r}" aria-selected="${r === S.rec}">${js ? "Record " + r : "Example"}<b>${m ? usd(m.total) : "?"}</b></button>`).join("");
+  const m = S.money[S.rec], parts = [];
+  { const A = (m && m.accounts) || {}, cell = (l, v) => `<div><span>${l}</span><b>${v == null ? "—" : usd(v)}</b></div>`;
+    $("#hud").innerHTML = m ? cell("Cash", m.wallet ? m.wallet.amount : null) + cell("BuckMe", A.checking ? A.checking.total : null) + cell("Savings", A.savings ? A.savings.total : null) : ""; }
+  $("#total").textContent = m ? usd(m.total) : "$0";
+  if (m) { if (m.wallet) parts.push(`Cash ${usd(m.wallet.amount)}`); for (const [k, a] of Object.entries(m.accounts)) if (a) parts.push(`${k === "checking" ? "BuckMe" : "Family Savings"} ${usd(a.total)}`); }
+  $("#sub").textContent = (parts.join(" · ") || "No money on this record") + (js ? (S.money.length > 1 ? ". Match totals to in-game to tell Jason from Lucia." : "") : ". Example: open your save to see yours.");
+  const has = (k) => !!m && (k === "cash" ? !!m.wallet : !!m.accounts[k]);
+  if (!has(S.acct)) S.acct = (ACCT.find(([k]) => has(k)) || ["cash"])[0];
+  $("#accts").innerHTML = ACCT.map(([k, l]) => `<button type="button" class="seg${k === S.acct ? " on" : ""}" data-acct="${k}" aria-pressed="${k === S.acct}"${has(k) ? "" : " disabled"}>${ICON[k]}${l}</button>`).join("");
+  const r = range();
+  $("#amountlabel").textContent = r ? `New ${S.acct === "cash" ? "cash" : ACCT.find(([k]) => k === S.acct)[1]} amount, ${usd(r.min)} to ${usd(r.max)}` : "No money of this kind on this record";
+  const pre = js && r ? [["Max", r.max], r.min ? ["Min", r.min] : ["Empty", 0]].filter(([, v]) => v !== r.now) : [];
+  $("#presets").innerHTML = pre.map(([l, v]) => `<button type="button" data-v="${v}">${l} ${usd(v)}</button>`).join("");
+  $("#amount").disabled = $("#applymoney").disabled = !js || !r;
+  preview();
+}
+function range() {
+  const m = S.money[S.rec];
+  if (!m) return null;
+  if (S.acct === "cash") return m.wallet ? { min: 0, max: m.wallet.cap, now: m.wallet.amount } : null;
+  const a = m.accounts[S.acct];
+  return a ? { min: a.min, max: a.max, now: a.total } : null;
+}
+
+function target() { const v = $("#amount").value.replace(/[$,_\s]/g, ""); return /^\d+$/.test(v) ? Number(v) : null; }
+function extraNote(m) {
+  const b = m && Object.values(m.accounts).flatMap((a) => (a ? a.boxes : [])).find((x) => x.stack);
+  return b && b.stack ? `BuckMe uses the big box (${(b.extra + 1).toLocaleString()} cash rows of up to $1.5M). Every row counts. Hundreds of rows can make paying slow in game; the editor adds at most 100.` : "";
+}
+function preview() {
+  const msg = $("#moneymsg"), v = target(), m = S.money[S.rec];
+  S.preview = null; msg.className = "msg";
+  if (!cur()) { msg.textContent = "Your characters' money appears here once a save is open."; return draw(); }
+  if (v === null) { msg.textContent = $("#amount").value ? "Enter a whole dollar amount." : extraNote(m); return draw(); }
+  try {
+    if (S.acct === "cash") {
+      if (!m || !m.wallet) throw new Error("No wallet cash on this record.");
+      if (v > m.wallet.cap) throw new Error(`The wallet holds at most ${usd(m.wallet.cap)} at this point in the story; the game cuts anything above it.`);
+      S.preview = { kind: "cash", amount: v };
+      msg.textContent = `Preview: cash ${usd(m.wallet.amount)} → ${usd(v)}. Apply to write it.`;
+    } else {
+      const a = m.accounts[S.acct], plan = G6.planAccount(a, G6.ACCOUNTS[S.acct], v), adds = plan.filter((p) => p.adds).length;
+      S.preview = { kind: S.acct, amount: v, plan };
+      msg.textContent = `Preview: ${a.label} ${usd(a.total)} → ${usd(v)}${adds ? `, adding ${adds} money box${adds > 1 ? "es" : ""} (pink)` : ""}. Apply to write it.`;
+    }
+  } catch (e) { msg.textContent = e.message.replace(/^./, (c) => c.toUpperCase()); msg.className = "msg bad"; }
+  draw();
+}
+
+function groups() {
+  const m = S.money[S.rec], P = S.preview, out = [];
+  if (!m) return out;
+  if (m.wallet) {
+    const amt = P && P.kind === "cash" ? P.amount : m.wallet.amount;
+    out.push({ key: "cash", label: "Cash", total: amt, boxes: [{ amount: amt, cap: m.wallet.cap, state: amt !== m.wallet.amount ? "chg" : "" }] });
+  }
+  for (const [k, a] of Object.entries(m.accounts)) {
+    if (!a) continue;
+    const plan = P && P.kind === k ? P.plan : null;
+    const byRow = new Map((plan || []).filter((p) => p.cur).map((p) => [p.cur.row, p])), adds = new Map((plan || []).filter((p) => !p.cur).map((p) => [p.box, p]));
+    const boxes = a.boxes.map((b) => { const p = byRow.get(b.row), amt = p ? p.amount : b.amount; return { amount: amt, cap: b.cap, extra: b.extra, state: amt !== b.amount ? "chg" : "" }; });
+    (a.missing || []).forEach((x) => { const p = adds.get(x.item); boxes.push(p && p.amount ? { amount: p.amount, cap: x.cap, state: "new" } : { amount: 0, cap: x.cap, ghost: true }); });
+    out.push({ key: k, label: k === "savings" ? "Savings" : "BuckMe", total: plan ? P.amount : a.total, boxes });
+  }
+  return out;
+}
+function draw() {
+  const el = $("#pic"), W = el.clientWidth, H = el.clientHeight;
+  if (!W || !H) return;
+  const G = groups(), n = G.reduce((s, g) => s + g.boxes.length, 0);
+  if (!n) { el.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="none">No money on this record</text></svg>`; return; }
+  const gap = Math.max(10, Math.min(28, W * 0.04)), slot = (W - gap * (G.length - 1)) / n, bw = Math.min(70, slot * 0.74);
+  const top = 18, bh = Math.max(30, H - top - 52), y0 = top + bh;
+  let x = 0, s = "";
+  for (const g of G) {
+    const gx = x, gw = slot * g.boxes.length, on = g.key === S.acct;
+    for (const b of g.boxes) {
+      const cx = (x + (slot - bw) / 2).toFixed(1), fill = b.cap ? Math.min(1, b.amount / b.cap) : b.amount ? 1 : 0, h = b.amount ? bh * Math.max(0.03, fill) : 0;
+      s += `<rect x="${cx}" y="${top}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" class="slot${b.cap ? "" : " unk"}${b.ghost ? " ghost" : ""}"/>`;
+      if (h) s += `<rect x="${cx}" y="${(y0 - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="4" class="bill${b.state ? " " + b.state : ""}"/>`;
+      if (h > 16 && bw > 12) s += `<rect x="${cx}" y="${(y0 - h * 0.58).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(2, h * 0.12).toFixed(1)}" class="strap"/>`;
+      if (slot >= 30) s += `<text x="${(x + slot / 2).toFixed(1)}" y="${y0 + 15}" text-anchor="middle" class="cap">${b.cap ? kfmt(b.cap).slice(1) : "?"}</text>`;
+      if (b.extra) s += `<text x="${(x + slot / 2).toFixed(1)}" y="${top - 5}" text-anchor="middle" class="xtra">+${b.extra}</text>`;
+      x += slot;
+    }
+    const lab = `${g.label} ${kfmt(g.total)}`, short = gw >= lab.length * 7.2 ? lab : gw >= g.label.length * 7.2 ? g.label : g.label[0];
+    s += `<line x1="${(gx + 2).toFixed(1)}" x2="${(gx + gw - 2).toFixed(1)}" y1="${y0 + 24}" y2="${y0 + 24}" class="gline${on ? " on" : ""}"/>`;
+    s += `<text x="${(gx + 2).toFixed(1)}" y="${y0 + 42}" class="glab${on ? " on" : ""}">${esc(short)}</text>`;
+    x += gap;
+  }
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${s}</svg>`;
+}
+
+function tabs() {
+  $("#tabs").innerHTML = `<div class="wrap" style="display:flex;gap:4px">${TABS.map(([k, l]) => `<button type="button" role="tab" class="tab${k === S.tab ? " on" : ""}" data-tab="${k}" aria-selected="${k === S.tab}">${k === "vehicles" ? `<img class="badge" src="${CAR_BADGE}" alt="">` : ""}${l}</button>`).join("")}</div>`;
+}
+
+function intro() {
+  return `<ol class="steps">
+<li>Get your save from Garlic Saves with the second layer decrypted. Inside the zip, <span class="mono">SARC0000</span> and <span class="mono">memory.dat</span> start with JSAV.</li>
+<li>Open that zip here. Set cash, checking and savings in the teal band; ammo, stats, cars and settings are in the tabs.</li>
+<li>Download the edited zip and run it through Garlic's Encrypt, then Resign if the save came from another account. Back up first and try a small change before a big one.</li>
+</ol>`;
+}
+
+function pAmmo(js) {
+  let h = '<div class="cols">';
+  for (let r = 0; r < G6.playerRecords(js); r++) {
+    const rows = G6.ammo(js, r), miss = G6.missingAmmo(js, r);
+    h += `<section class="card"><h3>Record ${r}</h3><div class="scroll"><table><thead><tr><th>Ammo</th><th class="num">Quantity</th></tr></thead><tbody>${rows.map((a) => `<tr><td${a.named ? "" : ' class="mono"'}>${esc(a.label)}</td><td class="num"><input class="q" inputmode="numeric" aria-label="${esc(a.name)} quantity" data-act="ammo" data-rec="${r}" data-i="${a.i}" data-name="${esc(a.name)}" value="${a.qty}"></td></tr>`).join("")}</tbody></table></div><div class="row"><button class="btn" type="button" data-act="ammomax" data-rec="${r}">Fill bullets to a full load</button></div>${miss.length ? `<div class="row" style="margin-top:10px"><select id="addammo${r}" aria-label="Ammo type to add">${miss.map((a) => `<option value="${a.hash}" data-q="${a.thrown ? 10 : 999}">${esc(a.label)}</option>`).join("")}</select><input class="q" id="addammoq${r}" inputmode="numeric" aria-label="Amount to add" value="${miss[0].thrown ? 10 : 999}"><button class="btn" type="button" data-act="addammo" data-rec="${r}">Add</button></div>` : ""}</section>`;
+  }
+  return h + `</div><p class="hint" style="margin-top:12px">Add puts in an ammo type this character doesn't have yet, laid out like the ammo already there. Only types seen in real saves are offered. Rockets and machine-gun ammo aren't listed yet: their IDs haven't turned up in a save. The game cuts ammo back to a full load when it loads (pistol, revolver and shotgun 100, marksman 120, sniper 80, sporting 200, MG 200, rifle and SMG 300), so Fill sets exactly that; more is thrown away. Throwables are safest around 5 to 25.</p>` + gunsCard(js) + attachCard(js) + finishCard(js);
+}
+
+function pStats() {
+  return `<div class="tools"><input id="statq" aria-label="Filter stats" placeholder="Filter: kills, timedriving, stolen, vapid…" value="${esc(S.statQ)}"><label class="check" style="margin:0"><input type="checkbox" id="statnamed"${S.statNamed ? " checked" : ""}> Decoded names only</label></div><div id="statwrap"></div>`;
+}
+function fillStats() {
+  const all = G6.stats(cur()), q = S.statQ.toLowerCase();
+  const list = all.filter((s) => (!S.statNamed || s.named) && (!q || `${s.cat} ${s.field} ${s.sub}`.toLowerCase().includes(q)));
+  S.statRows = list.slice(0, 300);
+  const brands = all.filter((s) => BRANDS.has(s.field) && s.value).length;
+  $("#statwrap").innerHTML = `<p class="hint">${list.length.toLocaleString()} of ${all.length.toLocaleString()} stats${list.length > 300 ? ", first 300 shown" : ""}. Names come from cracked hashes; ${brands} non-zero stats are tracked per vehicle brand.</p><div class="scroll"><table><thead><tr><th>Category</th><th>Stat</th><th>For</th><th>Type</th><th class="num">Value</th></tr></thead><tbody>${S.statRows.map((s, n) => `<tr><td>${esc(s.cat)}</td><td>${esc(s.field)}</td><td${s.sub.startsWith("0x") ? ' class="mono dim"' : ""}>${esc(s.sub)}</td><td class="dim">${s.type}</td><td class="num"><input class="q" aria-label="${esc(s.cat + " " + s.field)}" data-act="stat" data-n="${n}" value="${esc(String(s.value))}"></td></tr>`).join("")}</tbody></table></div>`;
+}
+
+const CLOTHES = { 0x711ebc42: "Shorts", 0x6a658c14: "Flip-flops", 0x0211d64c: "Swim shorts", 0x14d06dca: "Sunglasses", 0xc338e233: "Black headwear" };
+const cname = (h) => CLOTHES[h] || "";
+const titleCase = (w) => (w || "").replace("player_", "").replace(/^./, (x) => x.toUpperCase());
+function pItems(js) {
+  const nm = (w) => (w === "lucia" ? "Lucia" : "Jason"), P = G6.pocketList();
+  const card = (who) => { let I, M; try { I = G6.itemsOf(js, who); M = G6.missingAmmo(js, who); } catch (e) { return `<section class="card"><h3>${nm(who)}</h3><p class="hint">This inventory can't be read.</p></section>`; }
+    const groups = [...new Set(I.map((x) => x.group))];
+    return `<section class="card"><h3>${nm(who)}</h3>
+${M.length ? `<div class="warnbox" style="margin-bottom:12px"><b>${M.length} weapon${M.length === 1 ? "" : "s"} with no ammo row:</b> ${M.map((a) => `${esc(a.weapon)} (${esc(a.name)})`).join(", ")}. The game only arms launchers and thrown weapons through an ammo row, so they show empty without one.<div class="row" style="margin-top:8px"><button class="btn small primary" type="button" data-act="missingammo" data-who="${who}">Add ${M.length} at the game's limit</button></div></div>` : ""}
+<div class="row"><select id="pocket-${who}" aria-label="Pocket item for ${nm(who)}">${P.map(([h, n, l]) => `<option value="${parseInt(h, 16)}">${esc(n)} (max ${l})</option>`).join("")}</select><button class="btn small" type="button" data-act="pocketadd" data-who="${who}">Add to pocket</button></div>
+${groups.map((g) => `<h3 style="font-size:20px;margin-top:14px">${esc(g)}</h3><div class="scroll"><table><thead><tr><th>Item</th><th class="num">Amount</th><th class="num">Limit</th><th></th></tr></thead><tbody>${I.filter((x) => x.group === g).map((x) => `<tr><td>${esc(x.name)}</td>
+<td class="num">${x.editable ? `<input class="q" data-act="itemqty" data-who="${who}" data-row="${x.row}" value="${x.qty}" inputmode="numeric" aria-label="${esc(x.name)} amount">` : x.qty}</td><td class="num">${x.limit == null ? "?" : x.limit < 0 ? "no limit" : x.limit}</td>
+<td>${x.editable && x.limit > 0 && x.qty < x.limit ? `<button class="btn small" type="button" data-act="itemmax" data-who="${who}" data-row="${x.row}" data-q="${x.limit}">Max</button>` : ""}</td></tr>`).join("")}</tbody></table></div>`).join("")}</section>`; };
+  return `<section class="card"><h3>Items</h3><p class="hint">What each character carries: pocket items (Adrenaline, Zombix, cigarettes, lures...), tools, ammo and the safehouse storage, with the game's stack limit for each (from Vice Editor's research). Amounts above a limit are cut to it, as the game does. Add to pocket puts a full stack in, or tops up one already there. Experimental: keep your original zip.</p></section>
+<div class="cols" style="margin-top:18px">${["jason", "lucia"].map(card).join("")}</div>`;
+}
+function pCheats(js) {
+  const c = G6.cheats(js);
+  if (!c) return '<p class="hint">This save has no cheat trackers to unlock.</p>';
+  const done = c.list.filter((x) => x.unlocked && x.trackerDone).length, arrows = { UP: "↑", DOWN: "↓", LEFT: "←", RIGHT: "→" };
+  return `<section class="card"><h3>Story cheats: ${done} of ${c.list.length} unlocked</h3><p class="hint">Unlocks a cheat the way the game does when you meet its condition. Cheat list from EizoVoid's GTA-VI-61-CheatCodes-Unlocker (tested by its author on a PS5), as used by Save Garage 1.36. Super Jump, the 62nd, can't be unlocked yet. Unlocked cheats are listed in the pause menu under Progress → Cheats. To use one in gameplay: press D-pad Up for the phone, hold L1 + R1, and press the arrows in order (each arrow is one press). Using a cheat turns off trophies and saving until you restart the game. Experimental: keep your original zip.</p>
+<div class="row"><button class="btn primary" type="button" data-act="cheatsall">Unlock all ${c.list.length}</button><label style="margin-left:12px"><input type="checkbox" id="cheatstory"${c.storyFlag ? " checked disabled" : ""}> Also let cheats work before the story ends${c.storyFlag ? " (already on)" : ""}</label></div>
+<div class="scroll"><table><thead><tr><th>Cheat</th><th>Buttons</th><th></th></tr></thead><tbody>${c.list.map((x) => `<tr><td>${esc(x.name)}</td><td class="mono">${x.buttons.split(" ").map((b) => arrows[b] || b).join(" ")}</td><td>${x.unlocked && x.trackerDone ? '<span class="dim">unlocked</span>' : x.known ? `<button class="btn" type="button" data-act="cheat" data-id="${x.id}">Unlock</button>` : '<span class="dim">not in this save</span>'}</td></tr>`).join("")}</tbody></table></div></section>`;
+}
+const SOON = new Set([]), PARTIAL = { magazines: "the 9 known magazines", styles: "the 34 luxury watches", cardsets: "the 480 cards; the line fills when every card is found" };
+const SECTIONS = [["Story & tasks", 0, 12], ["Exploration & activities", 12, 32], ["Discovery", 32, 35]];
+function pComplete(js) {
+  const c = G6.completion(js), can = c.lines.filter((l) => l.can);
+  const fmt = (l, v) => (v == null ? "—" : l.unit === "$" ? usd(v) : Number(v).toLocaleString("en-US"));
+  const items = (l) => { let r = null; try { r = G6.completionItems(js, l.key); } catch (e) {} if (!r || !r.items.length) return "";
+    const done = r.items.filter((x) => x.done).length, open = S.compOpen && S.compOpen.has(l.key);
+    return `<details class="citems" data-key="${l.key}"${open ? " open" : ""}><summary>${done} of ${r.items.length} items${r.pickable ? " · tick to complete" : " · view only"}</summary>
+<div class="cgrid">${r.items.map((x) => `<label class="check cit"><input type="checkbox" value="${esc(x.id)}"${x.done ? " checked disabled" : r.pickable ? "" : " disabled"}> ${esc(x.label)}</label>`).join("")}</div>
+${r.pickable && done < r.items.length ? `<div class="row" style="margin-top:8px"><button class="btn small" type="button" data-act="ctick" data-key="${l.key}" data-v="all">Tick all</button><button class="btn small primary" type="button" data-act="complete1" data-key="${l.key}" data-only="1">Complete ticked</button></div>` : ""}</details>`; };
+  const line = (l) => `<div class="cline"><div class="ctop"><span class="cl">${esc(l.label)}</span><span class="num">${l.of ? `${fmt(l, l.shown)} / ${fmt(l, l.of)}` : l.percent != null ? l.percent.toFixed(1) + "%" : "—"}</span>
+<div class="meter"><i style="width:${Math.max(0, Math.min(100, l.percent || 0))}%"></i></div>
+<span>${l.done ? '<span class="dim">done</span>' : l.can ? `<button class="btn small" type="button" data-act="complete1" data-key="${l.key}">Complete</button>` : SOON.has(l.key) ? '<span class="dim">coming soon</span>' : '<span class="dim">play it in game</span>'}</span></div>
+${PARTIAL[l.key] && !l.done ? `<span class="dim" style="display:block;font-size:13px">only ${PARTIAL[l.key]}</span>` : ""}${items(l)}</div>`;
+  return `<section class="card"><h3>100% completion: ${c.overall == null ? "—" : c.overall.toFixed(2) + "%"}</h3>
+<p class="hint">The game's own 100% checklist, line by line. Complete writes the same stat rows, counters and percentages the game writes when you finish that activity for real, then refreshes the overall figure (ported from Save Garage). Open a line to see each item and what this save says about it; where a line can be done item by item, tick the ones you want and press Complete ticked. Rewards, trophies and prize money aren't given. Experimental: keep your original zip.</p>
+<div class="row"><button class="btn primary" type="button" data-act="completeall"${can.length ? "" : " disabled"}>Complete all ${can.length} available</button>
+<label class="check" style="margin:0 0 0 8px">Meditations and sales by <select id="compchar"><option value="jason">Jason</option><option value="lucia">Lucia</option></select></label></div></section>
+${(() => { let M; try { M = G6.missedEvents(js); } catch (e) { return ""; } return `<section class="card" style="margin-top:18px"><h3>Missed events</h3><p class="hint">Re-offers a time-limited side activity you missed by marking its announcement post read, the method eversi1ver found on a GTA forum (Save Garage 1.42). Confirmed in game, even on a save past the story.</p>${M.map((e) => `<div class="row"><span><b>${esc(e.name)}</b> <span class="dim">· ${esc(e.state)}. ${esc(e.about)}</span></span>${e.state === "missed" ? `<button class="btn small" type="button" data-act="reoffer" data-key="${e.key}">Re-offer</button>` : ""}</div>`).join("")}</section>`; })()}
+<div class="csec">${SECTIONS.map(([name, a, b]) => `<section class="card"><h3>${name}</h3>${c.lines.slice(a, b).map(line).join("")}</section>`).join("")}</div>`;
+}
+function attachCard(js) {
+  let W; try { W = G6.weaponParts(js); } catch (e) { return ""; }
+  if (!W.length) return "";
+  const nm = (w) => (w === "lucia" ? "Lucia" : "Jason");
+  return `<section class="card" style="margin-top:18px"><h3>Weapon attachments</h3><p class="hint">Fit suppressors, optics, grips, magazines and other parts to a gun a character owns, written the way the game wrote the suppressor you bought for Jason's Goodwin Comshot 12: a row under the gun's fitted kit, switched on. An empty slot gets a new part; a filled one is swapped. Part lists from Neon Tide's research; ones marked * weren't seen in a real save there. Experimental: keep your original zip.</p>
+${["lucia", "jason"].map((who) => { const L = W.filter((x) => x.who === who); return L.length ? `<h3 style="font-size:22px;margin-top:12px">${nm(who)}</h3>${L.map((g) => `<details><summary>${esc(g.label)} · ${g.slots.filter((x) => x.part).length} of ${g.slots.length} slots fitted</summary><div class="scroll"><table><thead><tr><th>Slot</th><th>Fitted</th><th>Fit</th></tr></thead><tbody>${g.slots.map((x) => `<tr><td>${esc(x.slotName)}</td><td>${x.part ? esc(x.partName) : '<span class="dim">empty</span>'}</td><td>${x.options.length && !x.shared ? `<select id="wp-${who}-${g.w}-${x.slot}" aria-label="${esc(x.slotName)} part">${x.options.map((o) => `<option value="${o.part}">${esc(o.name)}${o.seen ? "" : " *"}</option>`).join("")}</select> <button class="btn small" type="button" data-act="wpart" data-who="${who}" data-spec="${g.spec}" data-w="${g.w}" data-slot="${x.slot}">${x.part ? "Swap" : "Fit"}</button>` : '<span class="dim">no other option</span>'}</td></tr>`).join("")}</tbody></table></div></details>`).join("")}` : ""; }).join("")}</section>`;
+}
+function finishCard(js) {
+  let F; try { F = G6.gunFinishes(js); } catch (e) { return ""; }
+  if (!F.some((x) => x.finishes + x.parts + x.named)) return "";
+  return `<section class="card" style="margin-top:18px"><h3>Gun finishes &amp; extra parts</h3><p class="hint">Gives the guns a character owns every finish (camos and kits) and extra part seen under that gun in a game-written save, written the way the game keeps them: unequipped rows you can pick at a gun shop. "Also named" adds the finishes the game names but no save has shown yet. Table from Save Garage 1.42. Not tested on a PS5; keep your original zip.</p>
+<div class="cols">${F.map((x) => `<div><h3 style="font-size:20px">${x.who === "lucia" ? "Lucia" : "Jason"}</h3><p>${x.finishes} finishes and ${x.parts} parts to add${x.named ? `, plus ${x.named} named finishes` : ""}.</p><div class="row">${x.finishes + x.parts ? `<button class="btn small" type="button" data-act="finishes" data-who="${x.who}">Add seen</button>` : ""}${x.named ? `<button class="btn small" type="button" data-act="finishes" data-who="${x.who}" data-named="1">Add seen + named</button>` : ""}</div></div>`).join("")}</div></section>`;
+}
+function gunsCard(js) {
+  let g; try { g = G6.guns(js); } catch (e) { return ""; }
+  return `<section class="card" style="margin-top:18px"><h3>Add guns</h3><p class="hint">Adds a weapon the character doesn't have, written the way the game writes a gun it gives you: the gun, its standard kit and parts, the owned-weapons history and the compendium. Plain chips are kits seen in real saves (Save Garage 1.36.2 and the stock-kit table). Chips marked * are built from part names only and haven't been confirmed in game. Guns come without ammo; the grenade and sticky bomb come with 5 and 4. Experimental: keep your original zip.</p>
+<div class="cols">${g.map((c) => { const can = c.offered.filter((x) => !x.owned), safe = can.filter((x) => x.tested); return `<div><h3 style="font-size:22px">${c.who === "lucia" ? "Lucia" : "Jason"}: ${c.offered.length - can.length} of ${c.offered.length}</h3>
+<p>${c.offered.map((x) => `<span class="chip${x.owned ? "" : " t"}">${esc(x.label)}${x.tested ? "" : "*"}${x.owned ? "" : " (missing)"}</span>`).join(" ")}</p>
+<div class="row">${safe.length ? `<button class="btn" type="button" data-act="addguns" data-who="${c.who}" data-which="seen">Add ${safe.length} seen in saves</button>` : ""}${can.length > safe.length ? `<button class="btn" type="button" data-act="addguns" data-who="${c.who}" data-which="all">Add all ${can.length} missing</button>` : ""}${can.length ? "" : '<span class="dim">Has them all.</span>'}</div></div>`; }).join("")}</div></section>`;
+}
+function pMap(js) {
+  const m = G6.mapState(js), left = m.places.filter((p) => !p.done);
+  return `<section class="card"><h3>Map: ${m.regions} of ${m.total} areas uncovered</h3><p class="hint">Reveal adds every map area Save Garage knows (${m.known} of the map's ${m.total}: the 52 named regions and 670 smaller areas seen in real saves), the way the game writes them. The rest stay covered until you explore them. Only adds; nothing you've uncovered changes.</p>
+${!m.ok ? '<p class="hint">This save\'s map data has an unexpected layout, so it is left alone.</p>' : m.missing ? `<button class="btn primary" type="button" data-act="revealmap">Reveal ${m.missing} areas</button>` : '<p class="dim">Every known area is already uncovered.</p>'}</section>
+<section class="card" style="margin-top:18px"><h3>Places discovered: ${m.places.length - left.length} of ${m.places.length} kinds</h3><p class="hint">Marks every location of a kind of place as discovered, as the game does when you've found them all (shops, banks, gas stations, gyms...). Stunts and gang locations are left to their own features.</p>
+<div class="row">${left.length ? `<button class="btn" type="button" data-act="discover">Discover all ${left.length} kinds</button>` : '<span class="dim">All discovered.</span>'}</div>
+<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Places</th><th class="num">Found</th></tr></thead><tbody>${m.places.map((p) => `<tr><td>${esc(p.label)}</td><td class="num">${p.done ? `${p.bits} / ${p.bits}` : `${p.found} / ${p.bits}`}</td></tr>`).join("")}</tbody></table></div></section>`;
+}
+function stashCard(js) {
+  const s = G6.stash(js);
+  if (!s.length) return "";
+  if (s.length > 1) return '<p class="hint">This save has more than one house stash; use Find & set.</p>';
+  return `<section class="card" style="margin-top:18px"><h3>House stash: ${usd(s[0].amount)}</h3><p class="hint">The cash kept in your safehouse stash, up to $20,000. Works from $0 too (the cash row is added the way the game adds it). Where the stash lives was found by Vice Editor and ViceHex.</p>
+<div class="row"><input class="q" id="stashamt" value="${s[0].amount}" inputmode="numeric" aria-label="Stash cash"><button class="btn" type="button" data-act="stash">Set stash</button><button class="btn" type="button" data-act="stashmax">$20,000</button></div></section>`;
+}
+function toolsCard(js) {
+  let t; try { t = G6.tools(js); } catch (e) { return ""; }
+  return `<section class="card" style="margin-top:18px"><h3>Tools</h3><p class="hint">Gives a character the tools a Chapter 4 game save holds (slot slotid_tool) and sets their "acquired" flags: screwdriver, prybar, police scanner, Slim Jim, snap gun, cut-off tool, relay box, key cloner and dye pack jammer. Whether "Clone Key" also needs the story mission is untested: try it on a spare save.</p>
+<div class="cols">${t.map((c) => { const miss = c.tools.filter((x) => !x.owned); return `<div><b>${c.who === "lucia" ? "Lucia" : "Jason"}: ${c.tools.length - miss.length} of ${c.tools.length}</b><p>${c.tools.map((x) => `<span class="chip${x.owned ? "" : " t"}">${x.label}${x.owned ? "" : " (missing)"}</span>`).join(" ")}</p>${c.ok && (miss.length || c.tools.some((x) => x.flag === false)) ? `<button class="btn" type="button" data-act="tools" data-who="${c.who}">Give all tools</button>` : ""}</div>`; }).join("")}</div></section>`;
+}
+function pPeople(js) {
+  const ch = G6.characters(js), pl = G6.playerInfo(js), w = G6.world(js), opt = (n, v) => Array.from({ length: n + 1 }, (_, i) => `<option${i === Number(v) ? " selected" : ""}>${i}</option>`).join("");
+  const card = (c) => { const p = pl && pl.chars.find((x) => x.key === c.key);
+    return `<section class="card"><h3>${c.label}</h3>
+<table><thead><tr><th>Capacity (bar length)</th><th class="num">Now</th><th></th></tr></thead><tbody>${c.caps.map((x) => `<tr><td>${x.label}</td><td class="num">${x.value ?? "—"}</td><td>${x.ok && x.value < 100 ? `<button class="btn small" type="button" data-act="cap" data-who="${c.key}" data-key="${x.key}">Max (100)</button>` : ""}</td></tr>`).join("")}</tbody></table>
+<table style="margin-top:12px"><thead><tr><th>Level</th><th class="num">Now</th><th>Set</th></tr></thead><tbody>${c.levels.map((x) => `<tr><td>${x.label}</td><td class="num">${x.value ?? "—"} / ${x.max}</td><td>${x.ok ? `<select data-act="level" data-who="${c.key}" data-key="${x.key}" aria-label="${x.label} level">${opt(x.max, x.value)}</select>` : ""}</td></tr>`).join("")}</tbody></table>
+${p && p.ok ? `<div class="row" style="margin-top:12px"><button class="btn small" type="button" data-act="meter" data-who="${c.key}"${p.meter >= 100 ? " disabled" : ""}>Special meter ${p.meter} → 100</button><button class="btn small" type="button" data-act="skills" data-who="${c.key}"${Math.min(...p.skills) >= 99 ? " disabled" : ""}>Skills ${Math.min(...p.skills)} → 99</button></div>
+${(() => { const v = G6.vestState(js, c.key); return v === "can_add" ? `<button class="btn small" type="button" data-act="vest" data-who="${c.key}">Put on vest (150 armour)</button>` : v === "no_vest" ? '<span class="dim">No armour vest in the wardrobe yet.</span>' : ""; })()}
+<label class="check">Criminal profile (−100 to 0.25) <input class="q" data-act="profile" data-who="${c.key}" value="${p.profile}" inputmode="decimal"></label>` : ""}</section>`; };
+  return `<p class="hint">Capacities, levels, skills and the criminal profile are written to every place the game keeps them (ported from Save Garage 1.36.2). Capacity 100 was kept by a PS5 after saving; the rest is experimental. Keep your original zip.</p><div class="cols">${ch.map(card).join("")}</div>
+<section class="card" style="margin-top:18px"><h3>Together & world</h3>
+${pl ? `<label class="check">Relationship (${pl.relMin} to ${pl.relMax}${pl.relLocked ? ", locked by the story" : ""}) <input class="q" data-act="relationship" value="${pl.relationship}" inputmode="numeric"${pl.relLocked ? " disabled" : ""}></label>` : ""}
+<label class="check">Time of day <input class="q" data-act="time" value="${String(w.hour).padStart(2, "0")}:${String(w.minute).padStart(2, "0")}" aria-label="Time of day, hh:mm"></label>
+<label class="check">Health (1 to 250) <input class="q" data-act="health" value="${w.health}" inputmode="decimal"></label>
+${(() => { const L = G6.location(js); if (!L) return ""; const P = [["Safehouse (your manual saves)", "-2353.04,-5530.98,7.00"], ["Second spot in your saves", "-1849.80,-2906.55,4.87"], ["Inland spot from another save", "-5279.73,3576.46,64.97"], ["Chapter 4 save's spot", "1643.57,1745.54,2.94"]];
+  return `<div style="margin:12px 0 4px"><p><b>Location</b> <span class="dim">· playing as ${esc(L.character === "lucia" ? "Lucia" : L.character === "jason" ? "Jason" : L.character)}</span></p><p class="hint">The save keeps two copies: where the player stands, and the point the game spawns from (ScriptInitialSpawn's last save position${L.spawn ? `, now ${L.spawn.x.toFixed(1)}, ${L.spawn.y.toFixed(1)}, ${L.spawn.z.toFixed(1)}` : ""}). Setting a location moves both, as ViceHex does. Autosaves keep wherever you were; your manual saves were made at the safehouse, which is why you load there. Not a live teleport, and loading somewhere else is untested: pick ground you know, and test on a copy.</p>
+${L.editable ? `<div class="row"><label class="check">x <input class="q" id="locx" value="${L.spawn.x}" inputmode="decimal"></label><label class="check">y <input class="q" id="locy" value="${L.spawn.y}" inputmode="decimal"></label><label class="check">z <input class="q" id="locz" value="${L.spawn.z}" inputmode="decimal"></label><button class="btn small" type="button" data-act="loc">Set location</button></div>
+<div class="row">${P.map(([n, v]) => `<button class="btn small" type="button" data-act="locpreset" data-xyz="${v}">${esc(n)}</button>`).join("")}</div>` : `<p class="dim">Can't be moved in this file: ${esc(L.why)}.</p>`}</div>`; })()}
+${(() => { const g = G6.gyms(js), left = g.filter((x) => !x.owned); return `<p style="margin:12px 0 4px">Gym memberships: ${g.length - left.length} of ${g.length}${left.length ? ` <button class="btn small" type="button" data-act="gyms">Add ${left.length}</button>` : ""}</p><p class="hint">Ajax and Dynamix memberships have been seen in real saves; the other six are named from the game's text.</p>`; })()}
+<div class="row"><button class="btn small" type="button" data-act="armour"${w.armour >= w.armourMax ? " disabled" : ""}>Armour ${Math.round(w.armour)} / ${Math.round(w.armourMax)} → full</button></div></section>` + toolsCard(js);
+}
+function wardrobeCard(js) {
+  let C, O; try { C = G6.clothes(js); O = G6.outfits(js); } catch (e) { return ""; }
+  const nm = (w) => (w === "lucia" ? "Lucia" : "Jason");
+  const cl = C.filter((c) => c.readable).map((c) => `<section class="card"><h3>${nm(c.who)}: ${c.catalogue - c.missing} of ${c.catalogue} catalogue garments</h3>
+<div class="scroll"><table><thead><tr><th>Group</th><th class="num">Owned</th><th></th></tr></thead><tbody>${c.groups.map((g) => `<tr><td>${esc(g.group)}</td><td class="num">${g.owned} / ${g.total}</td><td>${g.owned < g.total ? `<button class="btn small" type="button" data-act="garments" data-who="${c.who}" data-group="${esc(g.group)}">Add ${g.total - g.owned}</button>` : '<span class="dim">all</span>'}</td></tr>`).join("")}</tbody></table></div>
+${c.missing ? `<div class="row"><button class="btn" type="button" data-act="garments" data-who="${c.who}" data-group="all">Add all ${c.missing}</button></div>` : ""}</section>`).join("");
+  const of = O.filter((o) => o.readable).map((o) => `<section class="card"><h3>${nm(o.who)}: outfits</h3><div class="row"><select id="ofslot-${o.who}" aria-label="Outfit slot">${o.list.map((x) => `<option value="${x.key}"${x.active ? " selected" : ""}>Slot ${x.i + 1}${x.active ? " (worn)" : ""} · ${x.kits} pieces</option>`).join("")}</select>
+<select id="ofpreset-${o.who}" aria-label="Outfit to put in it">${o.presets.map((p) => `<option value="${p.n}">${esc(p.name || "Outfit from a story save")}${p.detail ? " – " + esc(p.detail) : ""} (${p.kits})</option>`).join("")}</select>
+<label class="check"><input type="checkbox" id="ofwear-${o.who}" checked> wear it</label><button class="btn" type="button" data-act="outfit" data-who="${o.who}">Set outfit</button></div>
+${(() => { const n = G6.upperWorn(js, o.who); return `<div class="row" style="margin-top:10px">${n ? `<button class="btn" type="button" data-act="barechest" data-who="${o.who}">Bare chest (take off ${n} top piece${n === 1 ? "" : "s"})</button>` : '<span class="dim">Bare chest: nothing on top in the worn outfit.</span>'}</div>`; })()}</section>`).join("");
+  const nm2 = (w) => (w === "lucia" ? "Lucia" : "Jason");
+  const piece = (who, which, P, label) => `<div style="margin-top:10px"><p><b>${label}:</b> ${P.on.length ? P.on.map((x) => `<span class="chip t">${esc(x.name)}</span> <span class="dim">${esc(x.detail)}</span>`).join(" ") : '<span class="dim">nothing</span>'}</p>
+<div class="row">${P.list.length ? `<select id="uw-${who}-${which}" aria-label="${label} for ${nm2(who)}">${[...new Set(P.list.map((x) => x.name))].map((n) => `<optgroup label="${esc(n)}">${P.list.filter((x) => x.name === n).map((x) => `<option value="${x.item}">${esc(x.name)} · ${esc(x.detail)}${x.owned ? " · owned" : ""}</option>`).join("")}</optgroup>`).join("")}</select><button class="btn small" type="button" data-act="uwear" data-who="${who}" data-which="${which}">Wear this</button>` : '<span class="dim">none in the catalogue</span>'}${P.on.length ? `<button class="btn small" type="button" data-act="uoff" data-who="${who}" data-which="${which}">Take it off</button>` : ""}</div></div>`;
+  const U = ["lucia", "jason"].map((w) => { try { return [w, G6.underwear(js, w)]; } catch (e) { return [w, null]; } }).filter((x) => x[1]);
+  const bra = U.length ? `<section class="card"><h3>Underwear</h3><p class="hint">Underwear has its own two slots, separate from clothes: a top (bras, bikini tops, sports tops) and a bottom (thongs, G-strings, bikini bottoms, tights). A shirt or pants never replaces them, and many of the game's own outfits simply list none. Wear this swaps whatever is in that slot of the outfit being worn (adding the piece to the closet if needed); Take it off empties the slot. Jason's catalogue is small: no regular boxers were found in the 25 saves, so his everyday underwear is probably part of the unnamed body pieces. Not tried in game yet; keep your original zip.</p>
+<div class="cols">${U.map(([w, u]) => `<div><h3 style="font-size:22px">${nm2(w)}${u.topOn ? ' <span class="dim" style="font-size:15px">· has a top on</span>' : ""}</h3>${piece(w, "top", u.top, "Top")}${piece(w, "bottom", u.bottom, "Bottom")}</div>`).join("")}</div></section>` : "";
+  return bra + `<section class="card" style="margin-top:18px"><h3>Wardrobe</h3><p class="hint">Adds garments to a character's closet the way the game adds a bought one (a row under the wardrobe), and fills a saved outfit slot with a whole outfit copied from a game-written save. Bare chest takes the tops, jackets, one-pieces and armour off the outfit being worn and leaves everything else (underwear included; use the Underwear card to take that off). The catalogue lists ${C.reduce((n, c) => n + c.catalogue, 0).toLocaleString("en-US")} garments read from 25 story saves (Neon Tide's research); adding them all at once is a lot of rows, so groups are offered one at a time too. Changing the worn outfit hasn't been confirmed in game yet. Experimental: keep your original zip.</p></section>
+<div class="cols" style="margin-top:12px">${cl}</div><div class="cols" style="margin-top:12px">${of}</div><div style="height:18px"></div>`;
+}
+function pLook(js) {
+  const L = G6.looks(js), W = G6.wearing(js);
+  if (!L.length) return '<p class="hint">No appearance data in this file.</p>';
+  const wear = `<h3>Wearing now</h3><p class="hint">Exactly what each character has on. Take off removes that piece from the outfit being worn (the game does the same when a piece comes off: it's simply gone from the list, so bare-chested means no top here). Pieces not identified yet are often parts of the body set; taking those off is untested. Keep your original zip.</p><div class="cols">${W.map((c) => `<section class="card"><h3>${esc(titleCase(c.who))}</h3>${c.items.length ? `<div class="scroll"><table><thead><tr><th>Item</th><th>Kind</th><th>ID</th><th></th></tr></thead><tbody>${c.items.map((i) => `<tr><td>${i.label || cname(i.garment) ? esc(i.label || cname(i.garment)) : '<span class="dim">not identified yet</span>'}</td><td>${esc(i.group)}</td><td class="mono">${G6.hex8(i.garment)}</td><td>${c.id ? `<button class="btn small" type="button" data-act="takeoff" data-who="${c.id}" data-item="${i.garment}">Take off</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : '<p class="hint">Nothing listed.</p>'}</section>`).join("")}</div>`;
+  const slots = `<details style="margin-top:18px"><summary>Remembered accessories (${L[0].slots.length} slots, not necessarily worn)</summary><p class="hint">Hats, glasses and similar pieces the game keeps on hand. An item here can be off: Jason's sunglasses stay in slot 2 after he takes them off.</p><div class="cols">${L.map((c) => `<section class="card"><h3>${esc(titleCase(c.who))}</h3><div class="scroll"><table><thead><tr><th class="num">Slot</th><th>Item</th><th>Layers</th><th>Flags</th></tr></thead><tbody>${c.slots.map((s) => {
+    const named = s.layers.filter((l) => !l.startsWith("0x")), other = s.layers.length - named.length, g = s.garment ? parseInt(s.garment, 16) >>> 0 : 0;
+    return `<tr><td class="num">${s.slot + 1}</td><td>${s.garment ? `${cname(g) ? esc(cname(g)) + "<br>" : ""}<span class="mono">${esc(s.garment)}</span>` : '<span class="dim">empty</span>'}</td><td>${named.map((l) => `<span class="chip">${esc(l)}</span>`).join("")}${other ? `<span class="dim">${named.length ? "+" : ""}${other}</span>` : ""}</td><td>${s.tags.map((x) => `<span class="chip t">${esc(x.replace(/_/g, " "))}</span>`).join("")}</td></tr>`;
+  }).join("")}</tbody></table></div></section>`).join("")}</div></details>`;
+  return wardrobeCard(js) + wear + slots;
+}
+
+function stOpts() { const L = G6.standouts().filter((x) => x.ok); return `<optgroup label="Standout vehicles (${L.length} of 280; ★ = real parts known, others may look stock)">${L.map((x) => `<option value="${x.model}|${x.parts ? "special" : "preset"}:${x.preset}" title="${esc(x.about)}">${esc(x.name)}${x.parts ? " ★ real look" : ""} · ${esc((G6.car(G6.joaat(x.model)) || { name: x.model }).name)}</option>`).join("")}</optgroup>`; }
+function verOpts(c) { return `<option value="">Standard</option>${(c && c.versions || []).map((v) => `<option value="${esc(v.id)}" title="${esc(v.about)}">${esc(v.name)}</option>`).join("")}`; }
+function modsCard(js) {
+  let M; try { M = G6.vehicleMods(js); } catch (e) { return ""; }
+  if (!M.length) return "";
+  const any = M.some((m) => m.fitted.length || m.empty.length);
+  const rep = G6.vehicles(js).filter((v) => v.repair > 0);
+  return `<section class="card" style="margin-top:18px"><h3>Mod shop</h3><p class="hint">Swap a car's mod-shop parts (paint and respray colours, rims, spoilers, splitters, seats, calipers...) for another option from the same list in the game's vehicle data, and fill an empty slot where another car of the same model in this save shows what goes there. Options have no names in the game's text, so they read "Spoiler 3 of 7" in the game's list order, which may differ from the in-game menu. Lists from Vice Editor's research. Paint: each colour also has a set of 6 parts in the car's own record, the same set on every model (seen on a fire truck, a Penumbra and a DeVanity). Where both colours' sets are known (so far your Ganado's old colour, Seafoam Gloss and Skydive Blue Gloss), a repaint swaps those too, as the game does; otherwise only the paint row changes, and whether that alone repaints is untested. Experimental: keep your original zip.</p>
+${rep.length ? `<div class="row"><button class="btn small" type="button" data-act="repairs">Clear ${rep.length} repair bill${rep.length === 1 ? "" : "s"}</button></div>` : ""}
+${any ? M.filter((m) => m.fitted.length || m.empty.length).map((m) => `<details style="margin-top:10px"><summary>${esc(m.name)} <span class="mono dim">${esc(m.plate)}</span> · ${m.fitted.length} mod${m.fitted.length === 1 ? "" : "s"}${m.empty.length ? `, ${m.empty.length} empty slot${m.empty.length === 1 ? "" : "s"}` : ""}</summary>
+<div class="scroll"><table><thead><tr><th>Type</th><th>Fitted</th><th>Change to</th></tr></thead><tbody>${m.fitted.map((f) => `<tr><td>${esc(f.type)}</td><td>${esc(f.name)}</td><td>${f.options.length ? `<select id="mod-${m.rec}-${m.row}-${f.row}" aria-label="${esc(f.type)} option">${f.options.map((o) => `<option value="${o.part}">${esc(o.name)}</option>`).join("")}</select> <button class="btn small" type="button" data-act="modset" data-rec="${m.rec}" data-row="${m.row}" data-main="${f.row}">Fit</button>` : `<span class="dim">${f.shared ? "two parts share this slot" : "no other option"}</span>`}</td></tr>`).join("")}
+${m.empty.map((e) => `<tr><td>${esc(e.type)}</td><td><span class="dim">empty</span></td><td><select id="modadd-${m.rec}-${m.row}-${e.slot}" aria-label="${esc(e.type)} part">${e.choices.map((o) => `<option value="${o.part}">${esc(o.name)}</option>`).join("")}</select> <button class="btn small" type="button" data-act="modadd" data-rec="${m.rec}" data-row="${m.row}" data-slot="${e.slot}">Add</button></td></tr>`).join("")}</tbody></table></div></details>`).join("") : '<p class="dim">No car in this save has mod-shop parts to change yet. Cars from the mod shop, or ones the game built with parts, show up here.</p>'}</section>`;
+}
+function replaceCard(js) {
+  const V = G6.vehicles(js).map((v, n) => ({ v, n })).filter((x) => x.v.owned);
+  if (!V.length) return "";
+  const cars = G6.addableCars().filter((c) => !c.air), A = G6.vehicleAccess(js);
+  return `<section class="card" style="margin-top:18px"><h3>Replace a car</h3><p class="hint">Turns a car you own into another model, or one of the standout vehicles, in place: same plate, owner, parking spot and registration. A standout keeps its name in the row; its paint and parts aren't known yet, so it may come out looking like the plain model. The game's vehicle tracking (personal vehicle, where it's parked, last driven) points at a car by serial number, so that moves to the new model too; that's what makes your story car the one waiting by the safehouse. Its old mod-shop parts stay on the row and may be ignored. Experimental: keep your original zip.</p>
+<div class="row"><select id="repfrom" aria-label="Car to replace">${V.map((x) => `<option value="${x.n}">${esc(x.v.car ? x.v.car.name : "Car")} · ${esc(x.v.plate.trim())}</option>`).join("")}</select><select id="repto" aria-label="New model"><optgroup label="Models">${cars.map((c) => `<option value="${c.id}">${esc(c.name)}${c.source === "build" ? " (built)" : ""}${c.tested ? "" : " (untested)"}</option>`).join("")}</optgroup>${stOpts()}</select><button class="btn primary" type="button" data-act="replacecar">Replace</button></div>
+${A ? `<p style="margin-top:12px"><b>Vehicle access stage:</b> ${A.level} <span class="dim">· 1 in every early-story save we have (only the story car), 2 in every later one, including the saves where added cars showed up. Probably the game's personal-vehicle stage; raising it is a test.</span></p><div class="row">${[1, 2].map((l) => `<button class="btn small" type="button" data-act="vaccess" data-level="${l}"${A.level === l ? " disabled" : ""}>Set to ${l}</button>`).join("")}</div>` : ""}</section>`;
+}
+function addCarCard(js, G, V, O) {
+  const cars = G6.addableCars(), taken = new Set(V.filter((v) => v.garage).map((v) => v.garage.hash).concat(O.map((o) => o.spot)));
+  if (!cars.length) return "";
+  const places = [`<option value="outside">Outside, for Jason (My Vehicles)</option>`].concat(G.map((g) => `<option value="${g.hash}"${taken.has(g.hash) ? " disabled" : ""}>${esc(g.name)}${taken.has(g.hash) ? " (occupied)" : ""}</option>`));
+  const copy = cars.filter((c) => c.source === "copy"), built = cars.filter((c) => c.source === "build");
+  const opt = (c) => `<option value="${c.id}">${esc(c.name)}${c.source === "build" ? (c.air ? " (aircraft)" : "") + (c.tested ? "" : " (untested)") : ""}</option>`;
+  return `<section class="card" style="margin-top:18px"><h3><img class="badge" src="${CAR_BADGE}" alt="">Add a vehicle</h3><p class="hint">${cars.length} vehicles. <b>Copied</b> ones are real records from saves the game wrote (Garlic-built), plate and look included. <b>Built</b> ones are made from the model's stock configuration (spec, configuration and parts from public research: SaveRift and the HTOS-web native catalogue), with a fresh VC plate and a full tank; "untested" ones (heavy, military, emergency and aircraft) have not been confirmed on a PS5. ${G.length} garage${G.length === 1 ? "" : "s"} owned in this save, one car each. This save has ${V.length} vehicle${V.length === 1 ? "" : "s"}; Garlic notes the phone lists up to 40${V.length >= 40 ? ", so more may not show up in game" : ""}. Aircraft show in the phone as "Flying ..."; order them somewhere wide open, one at a time. Experimental: keep your original zip.</p><div class="row"><select id="addcar" aria-label="Vehicle to add"><optgroup label="Copied from real saves (${copy.length})">${copy.map(opt).join("")}</optgroup><optgroup label="Built from stock configuration (${built.length})">${built.map(opt).join("")}</optgroup>${stOpts()}</select><select id="addver" aria-label="Version">${verOpts(cars[0])}</select><select id="addcarto" aria-label="Where to put it">${places.join("")}</select><button class="btn primary" type="button" data-act="addcar">Add vehicle</button></div></section>`;
+}
+function pVehicles(js) {
+  const V = G6.vehicles(js), G = G6.garages(js), O = G6.ownedWithoutRecord(js), plates = {};
+  V.forEach((v) => { plates[v.plate] = (plates[v.plate] || 0) + 1; });
+  const dup = V.some((v) => v.plate && plates[v.plate] > 1), guess = V.some((v) => v.car && !v.car.sure);
+  const slots = G6.stats(js).filter((s) => BRANDS.has(s.field)), act = {};
+  slots.forEach((s) => { if (s.value) act[s.field] = Math.max(act[s.field] || 0, Number(s.value)); });
+  const who = (v) => (!v.owned ? '<span class="dim">—</span>' : v.whoHash === 0xffffffff ? "garage" : v.who ? esc(v.who.replace("player_", "").replace(/^./, (x) => x.toUpperCase())) : '<span class="dim">anyone</span>');
+  const carName = (c, h) => (c ? `${esc(c.name)}${c.sure ? "" : '<span class="dim" title="Name from the SaveRift catalog">*</span>'}` : `<span class="mono">${h ? G6.hex8(h) : "unknown"}</span>`);
+  const inGarage = (g) => V.filter((v) => v.garage && v.garage.hash === g.hash).map((v) => `${carName(v.car, v.modelHash)} <span class="mono dim">${esc(v.plate.trim())}</span>`)
+    .concat(O.filter((o) => o.spot === g.hash).map((o) => `${carName(o.car, o.item)} <span class="dim">(no saved record)</span>`));
+  return `<p class="hint">${V.length} saved vehicles. The model comes from each vehicle record, so names show even for cars added by other tools. The plate text stored here doesn't always match what the game shows (your Ganado reads BOB RU in Donnie's Drop but shows J26 4B7 in game), so plate edits may not stick. Treat them as experimental.</p>
+<div class="scroll"><table><thead><tr><th class="num">#</th><th>Plate</th><th>Vehicle</th><th>Class</th><th>Registered</th><th>Where</th><th>Owner</th><th>Damage saved</th></tr></thead><tbody>${V.map((v) => `<tr><td class="num">${v.n + 1}</td><td><input class="q plate" maxlength="8" aria-label="Plate of vehicle ${v.n + 1}" data-act="plate" data-n="${v.n}" value="${esc(v.plate.replace(/\s+/g, " ").trim())}" title="Up to 3, a space, then exactly 3 (like LUC 123)">${G6.plateReverts(v.plate) ? '<span class="dim" style="display:block;font-size:12px">shows its registered plate in game</span>' : ""}${plates[v.plate] > 1 ? ' <span class="chip t">duplicate</span>' : ""}</td><td>${carName(v.car, v.modelHash)}${v.special ? ` <span class="chip t" title="${esc(v.special.about)}">${esc(v.special.name)}</span>` : ""}<br><span class="mono dim">${esc(v.car ? v.car.id : G6.hex8(v.modelHash))}</span></td><td>${esc(v.car ? v.car.cls : "")}</td><td>${v.owned ? '<span class="chip t">yes</span>' : `<span class="chip">no, won't stay</span>${G6.canRegister(v) ? `<br><button type="button" class="btn small" data-act="register" data-n="${v.n}">Register to Jason</button>` : ""}`}</td><td>${esc(v.where)}</td><td>${who(v)}</td><td>${v.damage ? "yes" : '<span class="dim">no</span>'}</td></tr>`).join("")}</tbody></table></div>
+${V.some((v) => G6.canRegister(v)) ? '<p class="hint" style="margin-top:8px">Register to Jason is experimental: it adds the car to his owned list the way Garlic does for a car parked outside. Keep your original zip and test in game.</p>' : ""}
+${dup ? '<p class="hint" style="margin-top:8px">Two records share a plate, model and garage: that vehicle was duplicated in this save.</p>' : ""}
+${guess ? '<p class="hint">* Name from the SaveRift catalog; the others match Garlic Saves\' car list.</p>' : ""}
+${addCarCard(js, G, V, O)}${replaceCard(js)}${modsCard(js)}
+<div class="cols" style="margin-top:18px">
+<section class="card"><h3>Garages</h3>${G.length ? `<p class="hint">Numbered the way Garlic Saves numbers them (by internal ID). Only 7th Avenue has a known name.</p><div class="scroll"><table><thead><tr><th>Garage</th><th>Parked there</th></tr></thead><tbody>${G.map((g) => { const c = inGarage(g); return `<tr><td>${esc(g.name)}<br><span class="mono dim">${G6.hex8(g.hash)}</span></td><td>${c.length ? c.join("<br>") : '<span class="dim">empty</span>'}</td></tr>`; }).join("")}</tbody></table></div>` : '<p class="hint">No garages found in this save.</p>'}</section>
+<section class="card"><h3>Owned, without a saved record</h3>${O.length ? `<div class="scroll"><table><thead><tr><th>Vehicle</th><th>Where</th></tr></thead><tbody>${O.map((o) => `<tr><td>${o.car ? carName(o.car) : "Unknown model"}<br><span class="mono dim">item ${G6.hex8(o.item)}</span></td><td>${esc(o.where)}</td></tr>`).join("")}</tbody></table></div><p class="hint" style="margin-top:8px">These are in the owned list but have no vehicle record, so the model can't be read from the save.</p>` : '<p class="hint">None.</p>'}</section>
+</div>
+<h3 style="margin-top:22px">Vehicle brands in the stats</h3><p class="hint">The game keeps ${slots.length} slots for this: ${new Set(slots.map((s) => s.field)).size} brands × ${slots.length / Math.max(1, new Set(slots.map((s) => s.field)).size)} scopes, in one stat category whose name is still hashed. Only brands this player used are non-zero.</p>${Object.keys(act).length ? `<div class="row">${Object.entries(act).sort((a, b) => b[1] - a[1]).map(([b, n]) => `<span class="chip t">${esc(b.replace(/^./, (x) => x.toUpperCase()))} × ${n}</span>`).join("")}</div>` : '<p class="hint">No brand activity yet.</p>'}`;
+}
+
+function pFind() {
+  return `<form id="findform" class="tools"><input id="findq" inputmode="numeric" aria-label="Number to find" placeholder="A number you see in-game, e.g. 20000" value="${esc(S.findQ)}"><button class="btn primary">Find</button></form><div id="findout">${hits()}</div>
+<details><summary>Set a value by path</summary><form id="pathform" class="tools" style="margin-top:10px"><input id="pathq" class="mono" aria-label="Path" placeholder="Code/3/$0x7a47cb05/…"><input id="pathv" aria-label="New value" placeholder="New value" style="flex:0 1 160px"><button class="btn">Set</button></form></details>`;
+}
+function hits() {
+  if (!S.findQ) return '<p class="hint">Search for any number to see every place the save stores it, then change it in place.</p>';
+  if (!S.hits.length) return `<p class="hint">${esc(S.findQ)} doesn't appear in ${esc(short(S.file))}.</p>`;
+  const js = cur();
+  return `<p class="hint">${S.hits.length}${S.hits.length >= 200 ? "+" : ""} place(s) hold ${esc(S.findQ)}.</p><div class="scroll"><table><thead><tr><th>Path</th><th class="num">Value</th></tr></thead><tbody>${S.hits.map((p, n) => {
+    let v = ""; try { v = js.text(p); } catch (e) { v = "?"; }
+    return `<tr><td class="mono">${esc(G6.pathStr(p))}</td><td class="num"><input class="q" aria-label="Value" data-act="hit" data-n="${n}" value="${esc(v)}"></td></tr>`;
+  }).join("")}</tbody></table></div>`;
+}
+
+function pSettings() {
+  const en = S.entries.find((e) => e.kind === "settings");
+  if (!en) return '<p class="hint">No SettingsProfileSettings file in what you opened.</p>';
+  const o = work(en.name).obj, d = o.doc();
+  const lab = (k) => (k.startsWith("$0x") ? G6.name(parseInt(k.slice(1), 16)) || k : k);
+  const node = (x, p) => Object.entries(x).map(([k, v]) => {
+    const path = p.concat(k);
+    if (v && typeof v === "object" && !Array.isArray(v)) return `<details${p.length < 1 ? " open" : ""}><summary class="mono">${esc(lab(k))}</summary>${node(v, path)}</details>`;
+    if (typeof v === "boolean" || typeof v === "number") return `<div class="kv"><span class="mono">${esc(lab(k))}</span><input class="q" aria-label="${esc(lab(k))}" data-act="set" data-path="${esc(JSON.stringify(path))}" value="${esc(String(v))}"></div>`;
+    return "";
+  }).join("");
+  return `<p class="hint">Option names are hashed; change values here (true/false or numbers). These are menu settings, separate from the game save.</p><div class="tree">${node(d, [])}</div>`;
+}
+
+function pFiles() {
+  const kinds = { jsav: "Game save, editable", settings: "Settings, editable", locked: "Second layer still on", plain: "Profile stub", other: "" };
+  const saves = S.entries.filter((e) => e.kind === "jsav" || e.kind === "locked");
+  const card = (e) => {
+    const f = folder(e.name), i = S.info[f] || {}, on = e.name === S.file, ok = e.kind === "jsav";
+    let facts = "";
+    if (ok) { try { const js = work(e.name).obj, m = [0, 1].map((r) => { try { return G6.money(js, r).total; } catch (x) { return 0; } }), cars = G6.vehicles(js);
+      facts = `${usd(m[0] + m[1])} · ${cars.length} vehicle${cars.length === 1 ? "" : "s"}`; } catch (x) { facts = ""; } } else facts = "Second layer still on";
+    return `<div class="save${on ? " on" : ""}">${S.icons[f] ? `<img src="${S.icons[f]}" alt="">` : '<div class="noimg"></div>'}<div class="meta"><b>${esc(i.SUBTITLE || short(e.name))}</b><span class="mono dim">${esc(short(e.name))}${i.ACCOUNT_ID ? " · " + esc(i.ACCOUNT_ID) : ""}</span><span>${esc(facts)}</span></div>${ok ? `<button type="button" class="btn${on ? "" : " primary"}" data-file="${esc(e.name)}"${on ? " disabled" : ""}>${on ? "Editing" : "Edit this save"}</button>` : ""}</div>`;
+  };
+  const mine = S.log.filter((l) => l.file === S.file && l.fn), others = saves.filter((e) => e.kind === "jsav" && e.name !== S.file);
+  const copy = mine.length && others.length ? `<section class="card" style="margin:14px 0"><h3>Copy edits</h3><p class="hint">Repeat the ${mine.length} change${mine.length === 1 ? "" : "s"} you made to ${esc(short(S.file))} on the other save${others.length === 1 ? "" : "s"} in this zip (${others.map((e) => esc(short(e.name))).join(", ")}), in the same order. A change that doesn't fit a save is skipped and noted in the change log.</p><button class="btn primary" type="button" data-act="copyedits">Copy ${mine.length} change${mine.length === 1 ? "" : "s"}</button></section>` : "";
+  return `${copy}${saves.length ? `<h3>Saves in this zip</h3><div class="saves">${saves.map(card).join("")}</div><p class="hint" style="margin-top:8px">The download keeps every save; only the ones you change are different. If the account isn't yours, Resign the encrypted result in Garlic before loading it.</p>` : ""}
+<details style="margin-top:14px"><summary>All files</summary><div class="scroll"><table><thead><tr><th>File</th><th class="num">Size</th><th>What it is</th><th>Edited</th></tr></thead><tbody>${S.entries.map((e) => `<tr><td class="mono">${esc(e.name)}</td><td class="num">${e.data.length.toLocaleString()}</td><td>${kinds[e.kind] || ""}</td><td>${S.work[e.name] && S.work[e.name].dirty ? '<span class="chip t">yes</span>' : ""}</td></tr>`).join("")}</tbody></table></div></details><p class="hint" style="margin-top:14px">Credits and licences are in the Credits section.</p>`;
+}
+function pCredits() {
+  return `<section class="card"><h3>Save Editor for GTA VI</h3>
+<p style="font:400 30px/1.2 'Kaushan Script',cursive;color:#ff5fa8;margin:6px 0 4px">Created by StarOcean101</p>
+<p class="hint">github.com/Starocean101/Grand-theft-auto-6-game-save-editor- · free and open source under the GNU GPL v3. Unofficial: not affiliated with Rockstar Games, Take-Two or Sony. Grand Theft Auto and related marks belong to their owners.</p></section>
+<section class="card" style="margin-top:18px"><h3>Built with work from</h3><div class="hint">
+<p><b>Save Garage</b> by NotHGM (GPL-3.0): the 100% completion features, map reveal and places, Jason & Lucia (capacities, levels, skills, profile, relationship, vest), time, health, armour, gyms, collectibles, adding guns, copy edits, PS5-tested money rules. This editor's versions are JavaScript ports of its modules and data tables.</p>
+<p><b>gta6-save-editor</b> by CoreyLyu76 (GPL-3.0): the first published money-box and Items registration findings.</p>
+<p><b>GTA-VI-61-CheatCodes-Unlocker</b> by EizoVoid: the story-cheat list, as used by Save Garage.</p>
+<p><b>GTA VI Story Workbench</b> by Twiggy4K (MIT): 4,500 decoded stat, item and key names in Find & set and the tables.</p>
+<p><b>SaveRift</b> GTA VI catalog (Apache-2.0): car names, makers and classes. Notice: “SaveRift GTA VI game connector and public catalog scaffold. Copyright 2026 SaveRift contributors. Licensed under the Apache License, Version 2.0.” Malygos of SaveRift also shared the vehicle research behind Garlic Saves' car generator.</p>
+<p><b>Garlic Saves</b>: decrypting and encrypting saves, and the car list and vehicle records our 105 copied vehicles come from (built in Garlic's generator and sent in by StarOcean101).</p>
+<p><b>Neon Tide</b> by NeonTideVI (GPL-3.0): research gathered there and used here with our own code: the vehicle build table (spec, configuration, row item and stock parts for 194 models, police and aircraft included), the stock kit and parts of 66 weapons, the garment catalogue (2,699 garments read from 25 story saves), the outfits copied from a game-written save, the weapon attachment lists (572 parts for 41 weapons), the '19 Buffalo's police markings, special-version builds and the names of 280 special versions (from SixStarMods' vehicle list).</p>
+<p><b>Save Garage 1.42</b> by NotHGM (GPL-3.0): the full base-model vehicle list (271 models on 17 compendium pages, with page caps), the gun finishes and extra parts table, the plate rule (the right half must be a full 3 or the game shows the registered plate), and the missed-event re-offer, found by eversi1ver on a GTA forum and written up by Kumima.</p>
+<p><b>Vice Editor</b> by iforgottosave: item names and stack limits (pocket items like Adrenaline 3 and Zombix 5, tools, storage and ammo, including launcher and thrown-weapon limits), the mod-shop option lists (1,047 lists of the game's vehicle parts, 66 mod types) and how a car's parts hang under it, used for the Mod shop with our own code; also the repair-bill column.</p>
+<p><b>StarOcean101's saves</b>: the Seafoam Gloss and Skydive Blue Gloss repaints and the Comshot 12 suppressor that confirmed how paint and attachments are written.</p>
+<p><b>ViceHex</b> by spk-c (GPL-3.0): the second saved position (the spawn point) and moving both together safely.</p>
+<p><b>SaveRift vehicle generator</b> by Malygos and the <b>native vehicle catalogue</b> in Joshhooger/HTOS-web: the original source of the vehicle builds, tested on a PS5.</p>
+<p><b>Vice Editor</b> by iforgottosave and <b>ViceHex</b> by spk-c: where the house stash is kept (box f03af3b9).</p>
+<p><b>ztrx-ps5-save-import</b> by LilBigJP (GPL-3.0): its Chapter 4 example save (shared on NextGenUpdate) showed how the game stores the key cloner and other tools.</p>
+<p>Wallet and car badges: designs by @achagamestudio, used with permission.</p>
+<p>Thanks to everyone who tests edits on a real PS5 and reports back.</p></div></section>`;
+}
+
+function panel() {
+  const p = $("#panel"), js = cur();
+  if (!S.entries.length) { p.innerHTML = intro(); return; }
+  if (!js && S.tab !== "files" && S.tab !== "settings" && S.tab !== "credits") { p.innerHTML = '<p class="hint">No editable game save in what you opened. See Files.</p>'; return; }
+  $(".cash").hidden = S.tab !== "money";
+  const f = { money: () => stashCard(js), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles }[S.tab];
+  try { p.innerHTML = f(); if (S.tab === "stats") fillStats(); }
+  catch (e) { p.innerHTML = `<p class="hint">Couldn't read this section: ${esc(e.message)}</p>`; }
+}
+
+function bar() {
+  const n = S.log.length;
+  $("#count").textContent = n ? `${n} change${n === 1 ? "" : "s"}` : S.entries.length ? "No changes yet" : "No save open";
+  $("#reset").disabled = !n;
+  $("#dl").disabled = !S.entries.length || dlState === "pending" || dlState === "none";
+  $("#dl").textContent = dlState === "none" ? "Open in a browser to save" : "Download edited zip";
+  $("#logwrap").hidden = !n;
+  $("#loglist").innerHTML = S.log.map((l) => `<li><span class="mono">${esc(short(l.file))}</span> ${esc(l.text)}</li>`).join("");
+}
+
+function render() { header(); band(); tabs(); panel(); bar(); }
+
+async function download() {
+  try {
+    const out = [];
+    for (const en of S.entries) {
+      const w = S.work[en.name];
+      let data = en.data;
+      if (w && w.dirty) { data = w.type === "jsav" ? w.obj.toBytes() : w.obj.buf; if (w.type === "jsav") G6.verify(data); }
+      out.push({ name: en.name, data, time: en.time, date: en.date });
+    }
+    note("Building zip…");
+    const zip = await G6.writeZip(out, true);
+    const fname = (S.zip.replace(/\.zip$/i, "") || "gta6-save") + "-edited.zip";
+    const blob = new Blob([zip], { type: "application/zip" });
+    if (dl) { await dl.save({ filename: fname, data: blob }); note(`Saved ${fname}. Next: Garlic's Encrypt.`, "good"); }
+    else if (!inClaude) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); note(`Saved ${fname}. Next: Garlic's Encrypt.`, "good"); }
+  } catch (e) {
+    const m = { declined: "Download cancelled.", rate_limited: "A save prompt is already open; try again in a moment.", host_unavailable: "This Claude app can't save files. Open this page in Chrome (claude.ai) to download." }[e && e.code];
+    note(m || (e && e.message) || "Couldn't save the file.", "bad");
+  }
+}
+
+document.addEventListener("click", (ev) => {
+  const t = ev.target.closest("button,[data-rec]");
+  if (!t) return;
+  if (t.matches(".rec")) { S.rec = Number(t.dataset.rec); S.preview = null; render(); }
+  else if (t.dataset.tab) { S.tab = t.dataset.tab; tabs(); panel(); }
+  else if (t.dataset.v) { $("#amount").value = Number(t.dataset.v).toLocaleString("en-US"); preview(); }
+  else if (t.dataset.file) { S.file = t.dataset.file; S.rec = 0; S.preview = null; S.hits = []; S.findQ = ""; $("#amount").value = ""; note(`Editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.`, "good"); render(); }
+  else if (t.dataset.acct) { S.acct = t.dataset.acct; $("#amount").value = ""; band(); }
+  else if (t.dataset.act === "completeall" || t.dataset.act === "complete1") {
+    const character = $("#compchar").value, keys = t.dataset.act === "complete1" ? [t.dataset.key] : G6.completion(cur()).lines.filter((l) => l.can).map((l) => l.key);
+    let only = null;
+    if (t.dataset.only) { const box = t.closest("details"), ids = [...box.querySelectorAll("input:checked:not(:disabled)")].map((x) => x.value);
+      if (!ids.length) { note("Tick at least one item first"); return; } only = { [t.dataset.key]: ids }; S.compOpen = new Set([t.dataset.key]); }
+    edit(S.file, (js) => { const r = G6.complete(js, keys, { character, only }), o = G6.completion(js).overall; return `100%: completed ${keys.length === 1 ? G6.completion(js).lines.find((l) => l.key === keys[0]).label : keys.length + " lines"} (${r.rows} rows${r.trackers ? `, ${r.trackers} tracker${r.trackers === 1 ? "" : "s"}` : ""}); overall now ${o.toFixed(2)}%`; });
+  }
+  else if (t.dataset.act === "itemmax") { const { who, row, q } = t.dataset; edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: amount set to ${G6.setItemQty(js, who, Number(row), q)}`); }
+  else if (t.dataset.act === "pocketadd") { const who = t.dataset.who, it = Number($(`#pocket-${who}`).value); edit(S.file, (js) => { const r = G6.addPocketItem(js, who, it); return `${who === "lucia" ? "Lucia" : "Jason"}: ${r.name} ${r.added ? "added" : "topped up"} (${r.qty})`; }); }
+  else if (t.dataset.act === "missingammo") { const who = t.dataset.who; edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: added ${G6.addMissingAmmo(js, who).join(", ")}`); }
+  else if (t.dataset.act === "finishes") { const who = t.dataset.who, named = !!t.dataset.named; edit(S.file, (js) => { const r = G6.addFinishes(js, who, named); return `${who === "lucia" ? "Lucia" : "Jason"}: added ${r.finishes} finishes and ${r.parts} parts across ${r.guns} guns`; }); }
+  else if (t.dataset.act === "reoffer") { const key = t.dataset.key; edit(S.file, (js) => `Re-offered ${G6.reofferEvent(js, key)}`); }
+  else if (t.dataset.act === "ctick") { t.closest("details").querySelectorAll("input:not(:disabled)").forEach((x) => { x.checked = true; }); }
+  else if (t.dataset.act === "copyedits") {
+    const src = S.file, mine = S.log.filter((l) => l.file === src && l.fn), others = S.entries.filter((e) => e.kind === "jsav" && e.name !== src);
+    let ok = 0, bad = 0;
+    for (const e of others) for (const l of mine) { const before = S.log.length; edit(e.name, l.fn); if (S.log.length > before) { S.log[S.log.length - 1].text = "(copied) " + S.log[S.log.length - 1].text; ok++; } else bad++; }
+    note(`Copied ${ok} change${ok === 1 ? "" : "s"} to ${others.length} save${others.length === 1 ? "" : "s"}${bad ? `; ${bad} didn't fit and were skipped` : ""}`, bad ? "bad" : "good"); bar();
+  }
+  else if (t.dataset.act === "wpart") { const { who, spec, w, slot } = t.dataset, part = Number($(`#wp-${who}-${w}-${slot}`).value); edit(S.file, (js) => { const r = G6.setWeaponPart(js, who, spec, Number(slot), part); return `${who === "lucia" ? "Lucia" : "Jason"}'s ${r.weapon}: ${r.slot} ${r.from ? `${r.from} → ` : ""}${r.to}`; }); }
+  else if (t.dataset.act === "replacecar") { const n = Number($("#repfrom").value), [m, lk] = $("#repto").value.split("|"); edit(S.file, (js) => { const r = G6.replaceVehicle(js, n, m, lk || ""); return `Replaced ${r.from} (${r.plate.trim()}) with ${r.to}${r.built ? ", built from stock" : ""}; ${r.tracking} tracking entr${r.tracking === 1 ? "y" : "ies"} moved`; }); }
+  else if (t.dataset.act === "vaccess") { const l = Number(t.dataset.level); edit(S.file, (js) => `Vehicle access stage set to ${G6.setVehicleAccess(js, l).level}`); }
+  else if (t.dataset.act === "modset") { const { rec, row, main } = t.dataset, part = Number($(`#mod-${rec}-${row}-${main}`).value); edit(S.file, (js) => { const r = G6.setVehicleMod(js, Number(rec), Number(row), Number(main), part); return `Mod shop: ${r.from} → ${r.to}${r.record ? " (the car's own paint parts swapped too)" : ""}`; }); }
+  else if (t.dataset.act === "modadd") { const { rec, row, slot } = t.dataset, part = Number($(`#modadd-${rec}-${row}-${slot}`).value); edit(S.file, (js) => { const r = G6.addVehicleMod(js, Number(rec), Number(row), Number(slot), part); return `Mod shop: added ${r.name}`; }); }
+  else if (t.dataset.act === "repairs") { edit(S.file, (js) => { const n = G6.clearRepairs(js); return `Cleared ${n} repair bill${n === 1 ? "" : "s"}`; }); }
+  else if (t.dataset.act === "garments") { const who = t.dataset.who, gr = t.dataset.group; edit(S.file, (js) => { const n = G6.addGarments(js, who, gr); return `${who === "lucia" ? "Lucia" : "Jason"}: added ${n} garment${n === 1 ? "" : "s"}${gr === "all" ? "" : ` (${gr})`}`; }); }
+  else if (t.dataset.act === "uwear" || t.dataset.act === "uoff") { const who = t.dataset.who, which = t.dataset.which, it = t.dataset.act === "uwear" ? Number($(`#uw-${who}-${which}`).value) : 0, nm = who === "lucia" ? "Lucia" : "Jason";
+    edit(S.file, (js) => { const r = G6.setUnderwear(js, who, which, it); return it ? `${nm}: now wearing ${r.name}${r.removed ? " (swapped)" : ""}${r.addedToCloset ? ", added to the closet" : ""}` : `${nm}: underwear ${which} taken off`; }); }
+  else if (t.dataset.act === "loc") { const [x, y, z] = ["#locx", "#locy", "#locz"].map((q) => $(q).value); edit(S.file, (js) => { const l = G6.setLocation(js, x, y, z); return `Spawn point set to ${l.spawn.x}, ${l.spawn.y}, ${l.spawn.z} (player moved with it)`; }); }
+  else if (t.dataset.act === "locpreset") { const [x, y, z] = t.dataset.xyz.split(","); $("#locx").value = x; $("#locy").value = y; $("#locz").value = z; }
+  else if (t.dataset.act === "takeoff") { const who = t.dataset.who, it = Number(t.dataset.item); edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: took off ${G6.takeOff(js, who, it)}`); }
+  else if (t.dataset.act === "barechest") { const who = t.dataset.who; edit(S.file, (js) => { const n = G6.bareChest(js, who); return `${who === "lucia" ? "Lucia" : "Jason"}: bare chest, took ${n} top piece${n === 1 ? "" : "s"} off the worn outfit`; }); }
+  else if (t.dataset.act === "outfit") { const who = t.dataset.who, key = Number($(`#ofslot-${who}`).value), p = Number($(`#ofpreset-${who}`).value), w = $(`#ofwear-${who}`).checked;
+    edit(S.file, (js) => { const r = G6.setOutfit(js, who, key, p, w); return `${who === "lucia" ? "Lucia" : "Jason"}: outfit slot set to ${r.name} (${r.kits} pieces)${w ? ", worn" : ""}`; }); }
+  else if (t.dataset.act === "addguns") { const who = t.dataset.who; edit(S.file, (js) => { const a = G6.addGuns(js, who, t.dataset.which === "seen" ? G6.guns(js).find((c) => c.who === who).offered.filter((x) => x.tested).map((x) => x.spec) : "all"); return `${who === "lucia" ? "Lucia" : "Jason"}: added ${a.length} gun${a.length === 1 ? "" : "s"} (${a.join(", ")})`; }); }
+  else if (t.dataset.act === "revealmap") edit(S.file, (js) => `Map: revealed ${G6.revealMap(js)} areas`);
+  else if (t.dataset.act === "discover") edit(S.file, (js) => `Places: discovered ${G6.discoverPlaces(js)} kinds`);
+  else if (t.dataset.act === "cap") { const { who, key } = t.dataset; edit(S.file, (js) => { G6.setCapacity(js, who, key, 100); return `${who}: ${key} capacity → 100`; }); }
+  else if (t.dataset.act === "meter") { const who = t.dataset.who; edit(S.file, (js) => { G6.fillMeter(js, who); return `${who}: special meter → 100`; }); }
+  else if (t.dataset.act === "skills") { const who = t.dataset.who; edit(S.file, (js) => { G6.setSkills(js, who, 99); return `${who}: skills → 99`; }); }
+  else if (t.dataset.act === "stash" || t.dataset.act === "stashmax") { const v = t.dataset.act === "stashmax" ? 20000 : Number(String($("#stashamt").value).replace(/[$,\s]/g, "")); edit(S.file, (js) => { const r = G6.setStash(js, v); return `House stash: ${usd(r.before)} → ${usd(r.after)}`; }); }
+  else if (t.dataset.act === "tools") { const who = t.dataset.who; edit(S.file, (js) => { const a = G6.addTools(js, who); return `${who === "lucia" ? "Lucia" : "Jason"}: tools ${a.length ? "added: " + a.join(", ") : "flags set"}`; }); }
+  else if (t.dataset.act === "vest") { const who = t.dataset.who; edit(S.file, (js) => { G6.addVest(js, who); return `${who}: vest on (150 armour)`; }); }
+  else if (t.dataset.act === "gyms") edit(S.file, (js) => `Gym memberships: added ${G6.addGyms(js)}`);
+  else if (t.dataset.act === "armour") edit(S.file, (js) => `Armour filled on ${G6.fillArmour(js)} part(s)`);
+  else if (t.dataset.act === "cheatsall") { const story = $("#cheatstory").checked; edit(S.file, (js) => `Unlocked ${G6.unlockCheats(js, "all", story)} cheats${story ? ", usable before the story ends" : ""}`); }
+  else if (t.dataset.act === "cheat") { const id = t.dataset.id, story = $("#cheatstory").checked; edit(S.file, (js) => { G6.unlockCheats(js, [id], story); return `Unlocked cheat: ${G6.cheats(js).list.find((x) => x.id === id).name}`; }); }
+  else if (t.dataset.act === "addammo") { const r = Number(t.dataset.rec), sel = $(`#addammo${r}`), q = Number(($(`#addammoq${r}`).value || "").replace(/[,\s]/g, "")); edit(S.file, (js) => { const x = G6.addAmmo(js, r, Number(sel.value), q); return `Record ${r}: added ${x.label} ammo × ${x.qty}`; }); }
+    else if (t.dataset.act === "addcar") { const m = $("#addcar").value, to = $("#addcarto").value; edit(S.file, (js) => { const [mm, lk] = m.split("|"), x = G6.addVehicle(js, mm, to === "outside" ? "outside" : Number(to), Date.now(), lk || $("#addver").value); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built${$("#addver").value ? " as that version" : " from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
+  else if (t.dataset.act === "register") { const n = Number(t.dataset.n); edit(S.file, (js) => { const x = G6.registerVehicle(js, n); return `Registered ${x.model} to ${x.who} (experimental)`; }); }
+  else if (t.dataset.act === "ammomax") {
+    const r = Number(t.dataset.rec);
+    edit(S.file, (js) => { const done = G6.fillAmmo(js, r); return done.length ? `Record ${r}: filled to a full load (${done.join(", ")})` : `Record ${r}: already full`; });
+  } else if (t.id === "reset") { S.work = {}; S.log = []; S.preview = null; $("#amount").value = ""; note("All changes discarded."); render(); }
+  else if (t.id === "dl") { download(); savedFlash(); }
+});
+document.addEventListener("change", (ev) => {
+  const t = ev.target, a = t.dataset.act;
+  if (t.id === "file") { if (t.files.length) load(t.files); t.value = ""; }
+  else if (t.id === "target") { S.file = t.value; S.rec = 0; S.preview = null; S.hits = []; S.findQ = ""; render(); }
+  else if (/^addammo\d$/.test(t.id)) { const q = $(`#addammoq${t.id.slice(-1)}`); if (q) q.value = t.selectedOptions[0].dataset.q; }
+  else if (t.id === "addcar") { const c = G6.addableCars().find((x) => x.id === t.value.split("|")[0]); $("#addver").innerHTML = t.value.includes("|") ? '<option value="">(standout picked)</option>' : verOpts(c); }
+  else if (a === "itemqty") { const { who, row } = t.dataset; edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: amount set to ${G6.setItemQty(js, who, Number(row), t.value)}`); }
+  else if (t.id === "statnamed") { S.statNamed = t.checked; fillStats(); }
+  else if (a === "level") { const { who, key } = t.dataset; edit(S.file, (js) => { G6.setLevel(js, who, key, t.value); return `${who}: ${key} level → ${t.value}`; }); }
+  else if (a === "profile") { const who = t.dataset.who; edit(S.file, (js) => { G6.setProfile(js, who, t.value); return `${who}: criminal profile → ${t.value}`; }); }
+  else if (a === "relationship") edit(S.file, (js) => { G6.setRelationship(js, t.value); return `Relationship → ${t.value}`; });
+  else if (a === "time") { const m = /^(\d{1,2}):(\d{2})$/.exec(t.value.trim()); edit(S.file, (js) => { if (!m) throw new Error("use hh:mm"); G6.setTime(js, +m[1], +m[2]); return `Time of day → ${t.value}`; }); }
+  else if (a === "health") edit(S.file, (js) => { G6.setHealth(js, t.value); return `Health → ${t.value}`; });
+  else if (a === "ammo") { const r = Number(t.dataset.rec), i = Number(t.dataset.i); edit(S.file, (js) => { const x = G6.setAmmo(js, r, i, t.value); return `Record ${r} ${t.dataset.name.replace("ammo_", "")} ammo: ${x.old} → ${x.new}`; }); }
+  else if (a === "stat") { const s = S.statRows[Number(t.dataset.n)]; edit(S.file, (js) => { const x = G6.setValue(js, s.path, t.value); return `${s.cat}.${s.field}${s.sub ? `[${s.sub}]` : ""}: ${x.old} → ${x.new}`; }); }
+  else if (a === "plate") { const n = Number(t.dataset.n); edit(S.file, (js) => { const x = G6.setPlate(js, n, t.value); return `Vehicle ${n + 1} plate: ${x.old} → ${x.new}`; }); }
+  else if (a === "hit") { const p = S.hits[Number(t.dataset.n)]; edit(S.file, (js) => { const x = G6.setValue(js, p, t.value); return `${G6.pathStr(p).slice(-40)}: ${x.old} → ${x.new}`; }); }
+  else if (a === "set") { const en = S.entries.find((e) => e.kind === "settings"), path = JSON.parse(t.dataset.path); edit(en.name, (o) => { const x = o.set(path, t.value); return `Setting ${path[path.length - 1]}: ${x.old} → ${x.new}`; }); }
+});
+document.addEventListener("input", (ev) => {
+  if (ev.target.id === "amount") preview();
+  else if (ev.target.id === "statq") { S.statQ = ev.target.value; clearTimeout(S.tq); S.tq = setTimeout(fillStats, 150); }
+});
+document.addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const id = ev.target.id;
+  if (id === "moneyform") {
+    const v = target();
+    if (v === null || !cur()) return preview();
+    const r = S.rec, k = S.acct;
+    const also = (x) => (x.mirrors.length ? `; also updated ${[...new Set(x.mirrors)].map((m) => (m === "stat" ? "the matching stats" : "the last bank-history entry")).join(" and ")}` : "");
+    edit(S.file, (js) => {
+      if (k === "cash") { const x = G6.setCash(js, r, v); return `Record ${r} cash: ${usd(x.before)} → ${usd(x.after)}${also(x)}`; }
+      const x = G6.setAccount(js, r, k, v);
+      return `Record ${r} ${G6.ACCOUNTS[k].label}: ${usd(x.before)} → ${usd(x.after)}${x.added ? `, ${x.added} money box${x.added > 1 ? "es" : ""} added` : ""}${also(x)}`;
+    });
+    $("#amount").value = ""; preview();
+  } else if (id === "findform") {
+    S.findQ = $("#findq").value.replace(/[$,\s]/g, "");
+    S.hits = /^-?\d+(\.\d+)?$/.test(S.findQ) ? G6.findValue(cur(), Number(S.findQ)) : [];
+    $("#findout").innerHTML = hits();
+  } else if (id === "pathform") {
+    let p;
+    try { p = G6.parsePath($("#pathq").value); } catch (e) { return note("That path doesn't parse.", "bad"); }
+    const v = $("#pathv").value;
+    edit(S.file, (js) => { const x = G6.setValue(js, p, v); return `${G6.pathStr(p).slice(-40)}: ${x.old} → ${x.new}`; });
+  }
+});
+$("#openbtn").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#file").click(); } });
+document.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("drop"); });
+document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("drop"); });
+document.addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.remove("drop"); if (e.dataTransfer.files.length) load(e.dataTransfer.files); });
+const ro = new ResizeObserver(() => draw());
+ro.observe($("#pic"));
+window.__g6 = { load, S };
+render();
+}
+</script>
+</body>
+</html>

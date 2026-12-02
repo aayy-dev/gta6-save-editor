@@ -1,0 +1,95 @@
+# GTA VI Save Editor (PS5)
+
+Created by **StarOcean101**.
+
+A single-page, offline save editor for **Grand Theft Auto VI** on PS5 (title ID `PPSA01547`).
+Open `index.html` in any browser. Nothing is uploaded anywhere: the zip is read and rebuilt in your browser.
+
+## How to use
+
+1. Export your saves from the PS5 (e.g. with GarlicTransfer) and run them through **Garlic Saves → Decrypt**.
+2. Open `index.html` and load the decrypted zip (`…_dec.zip`).
+3. If the zip holds several saves, pick one on the **Files** tab (each shows its save picture, money and vehicles).
+4. Make your changes, then **Download edited zip**.
+5. Run the edited zip through **Garlic Saves → Encrypt** (and **Resign** if the save isn't from your account), copy it back, fully close the game and load it.
+
+Always keep your original zip as a backup.
+
+## What it can edit
+
+| Area | What you can do |
+|---|---|
+| **Money** | Cash in hand (up to $20,000, including from $0), **BuckMe** shared checking (up to $999,000,000), **Family Savings** (up to $2,000,000). Shown as the money boxes the game stores, with a live preview. |
+| **Ammo** | Change any ammo amount; **add** ammo types a character doesn't have yet (pistol, revolver, SMG, shotgun, rifle, sniper, marksman, sporting, molotov, grenade, flashbang, bomb, and three unnamed throwables). **Attachments**: fit or swap suppressors, optics, grips, magazines (572 parts for 41 weapons). **Add guns**: 67 weapons per character with their stock kit and parts; kits seen in real saves are separated from ones built from part names only. |
+| **Vehicles** | Car names and classes, plate, registered or not, owner, where it's parked. Experimental **Add a vehicle**, outside for Jason or into any empty garage you own: 105 copied from real game-written records (Garlic-built) plus 99 more built from each model's stock configuration (police, emergency and aircraft included; untested ones are marked). **Versions**: the '19 Buffalo as a police car in 9 department markings, and 7 special versions. **Mod shop**: swap any fitted mod-shop part (paint/respray colours, rims, spoilers, splitters, seats, calipers...) for another option from the same game list, fill empty slots where another car of that model shows what fits, and clear repair bills. Paint can move between both Respray lists, as the game does. Special versions are named (280 known). **Register to Jason** for an unregistered car. |
+| **Look** | **Wardrobe**: add any of 2,699 catalogue garments (1,865 for Lucia, 834 for Jason) by group or all at once, and fill a saved outfit slot with a whole outfit copied from a game-written save (and wear it). **Bare chest** takes the tops, jackets, one-pieces and armour off the worn outfit. **Underwear** for both: wear, swap or take off the underwear top and bottom (their own slots, separate from clothes). **Wearing now** for Jason and Lucia, plus the remembered accessory slots. |
+| **Location** | Moves the saved spawn point and the player's position together (experimental, as ViceHex does); presets from real saves. |
+| **Stats** | Browse and edit the stats tables (names decoded where known). |
+| **Find & set** | Search any value in the save and change it, with type and range checks. |
+| **Settings** | The game's settings file. |
+
+## How the save works (short version)
+
+- Each story save (`SARC0000`, `SARC0001`, autosave `memory.dat`) is a **JSAV** file: a block index plus JSON. Keys are joaat hashes written as `$0x%08x`.
+- Inventory rows are parallel arrays (guid, parent index, item, slot, quantity, flag). **Every row must also be listed in the record's Items array as `(row << 4) | 1`**, or the game ignores it.
+- **Money** lives in "boxes" under the `bank_checking` (BuckMe) and `bank_savings` (Family Savings) items. The game counts every cash row in a box; BuckMe's big box holds rows of up to $1.5M each.
+- **Wallet cash** is one `currency_cash` row in the wallet container; with $0 the row is simply absent.
+- **Ammo** is one item per type in slot `slotid_ammo`; a type you have none of has no row.
+- **Vehicle records** store the model hash at byte 20; the owned-vehicle list decides whether a car is registered and who owns it.
+- **Garages** are owned properties under the property list (`0xbad2e902`); each has an interior item holding a parking container (slot `0x48c26615`). A garage car's owned row hangs under that container and stores the garage's ID.
+- **Health** is a single value in the player-state block (`0xe528fe31`).
+
+## Build
+
+`index.html` is generated. Edit `src/engine.js` or `src/template.html`, then run:
+
+```
+python3 build.py
+```
+
+## Credits
+
+- Car names, makers and classes: the [SaveRift GTA VI catalog](https://github.com/SaveRift/SaveRift-Ecosystem), Apache License 2.0 (see `NOTICE`). Names for five cars come from Garlic Saves' car list.
+- Money box layout and the Items registration rule: findings published with the open-source gta6-save-editor (GPL-3.0, PS5-tested by its author). This project is a separate implementation.
+- Wallet and car badges: designs by @achagamestudio, used with permission.
+- Garlic Saves does the PS5 and Rockstar decryption and encryption; this editor only works on the decrypted files.
+
+Unofficial fan tool. Not affiliated with Rockstar Games, Take-Two Interactive or Sony Interactive Entertainment.
+
+## BuckMe money rules (from Save Garage's PS5 tests)
+- BuckMe only fills its own boxes ($15,000, $85,000, about $123,844), then a box of $1,500,000 rows.
+- The $400K/$500K/$1M boxes belong to Family Savings. The game won't spend them from BuckMe, so the editor never adds them there.
+- The editor adds at most 100 rows of $1.5M. Thousands of rows made paying in game nearly freeze.
+
+## 100% completion
+The 100% tab shows the game's own 35-line checklist and the overall figure, and completes 23 lines the way the game
+records them (robberies, fencing, meditation, hoops, races, ranges, pool, mini golf, drones, video games, Bret's decks,
+challenges, stunts, animals, weapons, vehicles). Ported from Save Garage 1.36.2 (GPL-3.0). Story, optional tasks and
+some collectibles can't be set from the save.
+
+## Map, characters and guns
+- Map: reveal the 722 map areas Save Garage knows (of 889) and mark 28 kinds of places discovered.
+- Jason & Lucia: capacities (health, stamina, melee stamina, focus), strength/cardio/focus levels, special meter,
+  skills, criminal profile, relationship, time of day, health and armour.
+- Ammo tab: add the guns each character is missing, with their standard kit and parts.
+- Vest for a character with none, 8 gym memberships, magazines/cards/watches collectibles.
+- Files tab: copy the edits you made on one save to the other saves in the zip.
+All ported from Save Garage 1.36.2 (GPL-3.0).
+
+## Stash and tools
+- Money: the house stash, $0 to $20,000.
+- Jason & Lucia: give the nine tools a Chapter 4 save holds, key cloner included, with their acquired flags.
+
+## Cheats
+The Cheats tab unlocks 61 of GTA VI's 62 story cheats the way the game does (Super Jump isn't known yet). Cheat list
+from EizoVoid's GTA-VI-61-CheatCodes-Unlocker (GPL-3.0). Using a cheat turns off trophies and saving until you
+restart the game.
+
+## License
+GPL-3.0 (see LICENSE and NOTICE).
+
+## Added 2026-12-02
+- **Items tab**: every pocket item, tool, ammo type and safehouse-storage item per character with the game's stack limit; edit amounts; add pocket items (Adrenaline 3, Zombix 5, cigarettes 40...).
+- **Missing ammo**: launchers and thrown weapons have nothing to fire without an ammo row; one button adds RPG, grenade launcher, speargun, frag, sticky bomb, molotov and flash grenade rows at the game's limits.
+- **100% tab**: sections side by side on tablets; every line opens to its own items (hoops, races, animals, vehicles, cards, robbery locations...) with what the save says about each; tick items and complete just those.
+- **Gun finishes & extra parts** (Save Garage 1.42's table), **missed event** re-offer (1010 x Grotti Collab, tested in game), and the **plate rule** (right half must be a full 3 or the game shows the registered plate).
