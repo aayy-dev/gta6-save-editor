@@ -292,6 +292,49 @@ const G6 = (() => {
   const num = (t) => { const n = Number(t); if (!Number.isSafeInteger(n)) throw new Error(`value ${t} is too large to handle safely`); return n; };
 
   // Exact view of one inventory record: guids stay as text because they are 64-bit.
+  /* Item IDs (GUIDs) are unique across the whole save, not per character: a new row for Jason must not reuse an ID
+     that Lucia's rows (or any other record) already hold. When two rows share one, the game keeps only one of them,
+     which is how rows added by version 1.x could vanish in game (StarOcean101's save: Jason's new tools, ammo and
+     pocket items took IDs Lucia's cash rows held). */
+  const GUID_POOL = new WeakMap();
+  function guidPool(js) {
+    let p = GUID_POOL.get(js); if (p) return p;
+    const set = new Set(), k = js.codeIndex(K.PED_BLOCK), peds = (js.block(K.PED_BLOCK) || {})[K.PEDS] || [];
+    peds.forEach((ped, rec) => { if (!ped) return; const P = (...r) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, rec, ...r];
+      const add = (path) => { try { js.tokens(path).forEach((g) => set.add(g)); } catch (e) {} };
+      if (ped[K.INV] && ped[K.INV][K.ID] && ped[K.INV][K.ID].$data) add(P(K.INV, K.ID, "$data"));
+      if (ped[MONEY.PARENTS] && ped[MONEY.PARENTS].$data) add(P(MONEY.PARENTS, "$data"));
+      for (const s of MONEY.SUBLISTS) if (ped[s] && ped[s][K.ID] && ped[s][K.ID].$data) add(P(s, K.ID, "$data")); });
+    let max = -(2n ** 63n); for (const g of set) { const b = BigInt(g); if (b > max) max = b; }
+    p = { set, next: max + 1n, take() { let g = this.next; while (this.set.has(g.toString())) g++; this.next = g + 1n; this.set.add(g.toString()); return g.toString(); } };
+    GUID_POOL.set(js, p); return p;
+  }
+  // Every ID used by more than one row (or list entry) of different records, apart from ones the game itself shares
+  // (the same item in each record, like the player root).
+  function duplicateGuids(js) {
+    const k = js.codeIndex(K.PED_BLOCK), peds = (js.block(K.PED_BLOCK) || {})[K.PEDS] || [], seen = new Map();
+    peds.forEach((ped, rec) => { if (!ped || !ped[K.INV] || !ped[K.INV][K.ID] || !ped[K.INV][K.ID].$data) return;
+      const P = (...r) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, rec, ...r], ids = js.tokens(P(K.INV, K.ID, "$data")), it = js.tokens(P(K.INV, K.ITEM, "$data"));
+      ids.forEach((g, r) => { if (!seen.has(g)) seen.set(g, []); seen.get(g).push({ rec, row: r, item: Number(it[r]) >>> 0 }); }); });
+    return [...seen].filter(([, l]) => l.length > 1 && new Set(l.map((x) => x.item)).size > 1).map(([g, l]) => ({ guid: g, rows: l }));
+  }
+  /* Gives every clashing row but the first a new ID of its own (and its entry in that record's parent list, if it has
+     children). Nothing else points at an inventory row by its ID. */
+  function fixDuplicateGuids(js) {
+    const D = duplicateGuids(js); if (!D.length) return { fixed: 0, names: [] };
+    const k = js.codeIndex(K.PED_BLOCK), pool = guidPool(js), byRec = new Map(), names = new Map();
+    for (const d of D) for (const x of d.rows.slice(1)) { if (!byRec.has(x.rec)) byRec.set(x.rec, []); byRec.get(x.rec).push({ ...x, guid: d.guid }); }
+    let fixed = 0;
+    for (const [rec, list] of byRec) {
+      const P = (...r) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, rec, ...r], ids = js.tokens(P(K.INV, K.ID, "$data"));
+      const ped = js.block(K.PED_BLOCK)[K.PEDS][rec], par = ped[MONEY.PARENTS] && ped[MONEY.PARENTS].$data ? js.tokens(P(MONEY.PARENTS, "$data")) : null; let pd = false;
+      for (const x of list) { const g = pool.take(); ids[x.row] = g; fixed++; names.set(x.item, (names.get(x.item) || 0) + 1);
+        if (par) { const i = par.indexOf(x.guid); if (i >= 0) { par[i] = g; pd = true; } } }
+      js.setTokens(P(K.INV, K.ID, "$data"), ids); if (pd) js.setTokens(P(MONEY.PARENTS, "$data"), par);
+    }
+    GUID_POOL.delete(js);
+    return { fixed, names: [...names].map(([h, n]) => `${itemName(h) || name(h) || hex8(h)}${n > 1 ? ` ×${n}` : ""}`) };
+  }
   function invRaw(js, rec) {
     const k = js.codeIndex(K.PED_BLOCK);
     if (k < 0) throw new Error("no inventory block in this file");
@@ -301,7 +344,7 @@ const G6 = (() => {
     c[K.FLAGS] = js.tokens(P(K.INV, K.FLAGS));
     if (new Set(Object.values(c).map((a) => a.length)).size !== 1) throw new Error(`record ${rec}: inventory columns disagree in length`);
     const parents = js.tokens(P(MONEY.PARENTS, "$data")), items = js.tokens(P(MONEY.ITEMS, "$data"));
-    const ped = js.block(K.PED_BLOCK)[K.PEDS][rec], used = new Set([...c[K.ID], ...parents]);
+    const ped = js.block(K.PED_BLOCK)[K.PEDS][rec], pool = guidPool(js), used = pool.set; c[K.ID].forEach((g) => used.add(g)); parents.forEach((g) => used.add(g));
     for (const s of MONEY.SUBLISTS) if (ped[s] && ped[s][K.ID] && ped[s][K.ID].$data) js.tokens(P(s, K.ID, "$data")).forEach((g) => used.add(g));
     const rowOf = new Map(c[K.ID].map((g, i) => [g, i])), dirty = {};
     const v = {
@@ -314,15 +357,25 @@ const G6 = (() => {
       registered: (r) => items.includes(String(r * 16 + 1)),
       setQty: (r, q) => { c[K.QTY][r] = String(q); dirty.main = true; },
       parentIndex: (g) => { let i = parents.indexOf(g); if (i < 0) { parents.push(g); i = parents.length - 1; dirty.parents = true; } return i; },
-      freshGuid: () => { let g = c[K.ID].reduce((m, x) => { const b = BigInt(x); return b > m ? b : m; }, -(2n ** 63n)) + 1n; while (used.has(g.toString())) g++; used.add(g.toString()); return g.toString(); },
+      freshGuid: () => pool.take(),
       addItem: (code) => { items.push(String(code)); dirty.items = true; },
       itemCount: () => items.length,
+      // Deletes leaf rows (never a row other rows hang under) and renumbers the item handles that follow them.
+      removeRows: (rows) => {
+        const del = new Set(rows); if (!del.size) return 0;
+        for (const r of del) if (parents.includes(c[K.ID][r])) throw new Error("that row has rows under it");
+        const map = new Map(); let j = 0; for (let i = 0; i < c[K.ID].length; i++) if (!del.has(i)) map.set(i, j++);
+        for (const key of [...keys, K.FLAGS]) c[key] = c[key].filter((_, i) => !del.has(i));
+        for (let i = items.length - 1; i >= 0; i--) { const h = Number(items[i]); if ((h & 15) !== 1) continue; const r = h >> 4;
+          if (del.has(r)) items.splice(i, 1); else items[i] = String(map.get(r) * 16 + 1); }
+        rowOf.clear(); c[K.ID].forEach((g, i) => rowOf.set(g, i)); dirty.main = dirty.items = true; return del.size;
+      },
+      kidsOfGuid: (g) => { const pi = parents.indexOf(g); if (pi < 0) return []; const out = []; for (let i = 0; i < c[K.ID].length; i++) if (Number(c[K.CAT][i]) === pi) out.push(i); return out; },
+      isParent: (r) => parents.includes(c[K.ID][r]),
       addRow: (pidx, item, slot, q, equipped = false) => {
         if (items.length >= 4095 - 300) throw new Error("this character's inventory is nearly full (the game allows 4,095 items)");
-        let g = c[K.ID].reduce((m, x) => { const b = BigInt(x); return b > m ? b : m; }, -(2n ** 63n)) + 1n;
-        while (used.has(g.toString())) g++;
-        const row = c[K.ID].length, gs = g.toString();
-        used.add(gs); rowOf.set(gs, row);
+        const row = c[K.ID].length, gs = pool.take();
+        rowOf.set(gs, row);
         c[K.ID].push(gs); c[K.CAT].push(String(pidx)); c[K.ITEM].push(String(item >>> 0)); c[K.OWNER].push(String(slot >>> 0));
         c[K.QTY].push(String(q)); c[K.FLAGS].push(equipped ? "true" : "false"); items.push(String(row * 16 + 1));
         dirty.main = dirty.items = true;
@@ -728,8 +781,7 @@ const G6 = (() => {
     const used = new Set();
     js.tokens([...base, K.INV, K.ID, "$data"]).forEach((x) => used.add(x)); js.tokens([...base, MONEY.PARENTS, "$data"]).forEach((x) => used.add(x));
     for (const s of MONEY.SUBLISTS) if (ped[s] && ped[s][K.ID] && ped[s][K.ID].$data) js.tokens([...base, s, K.ID, "$data"]).forEach((x) => used.add(x));
-    let g = [...used].reduce((m, x) => { const b = BigInt(x); return b > m ? b : m; }, -(2n ** 63n)) + 1n;
-    while (used.has(g.toString())) g++;
+    const gp = guidPool(js); used.forEach((x) => gp.set.add(x)); const g = gp.take();
     const out = place === "outside";
     const row = arr(O[K.ITEM]).length;
     const vals = { [K.ID]: g.toString(), [K.CAT]: String(pidx), [K.ITEM]: String(ex.item !== undefined ? ex.item >>> 0 : ITEM_OF_MODEL[mid]), [K.OWNER]: "576059957", [K.QTY]: "1",
@@ -959,6 +1011,7 @@ const G6 = (() => {
     const item = src === "copy" ? ITEM_OF_MODEL[mid] >>> 0 : B.item >>> 0, cfg = src === "copy" ? CONFIG_OF_MODEL[mid] | 0 : B.config | 0;
     if (ownedLinks(js).some((o) => o.id !== v.id && o.item >>> 0 === item)) throw new Error(`this save already has a ${B ? B.name : mid}`);
     if (B && B.air) throw new Error("aircraft can't replace a car");
+    let cleared = 0; try { cleared = resetVehicleParts(js, n).removed; } catch (e) {}
     const list = js.block(K.VEH_BLOCK).$0x74b31be3, rec = list[n], old = Uint8Array.from(arr(rec.$0x08ccb621), (x) => x & 255);
     const footer = old.length >= 12 ? new DataView(old.buffer).getUint32(old.length - 8, true) : 0, plate = v.plate.length === 8 ? v.plate : (v.plate.trim() || "VC1  000").padEnd(8, " ");
     let bytes = src === "copy" ? Uint8Array.from(atob(T.b), (c) => c.charCodeAt(0)) : buildRecord(B.spec, B.hash, B.parts.filter((p) => p >>> 0 !== BUILDS.omit >>> 0), plate, footer);
@@ -976,7 +1029,22 @@ const G6 = (() => {
         if (typeof val === "number" && (val | 0) === (oldSerial | 0) && val !== 0) { const [k2, a2, z2] = js.span(path.concat(key)); js.replaceSpan(k2, a2, z2, enc.encode(String(cfg | 0))); moved++; }
         else if (val && typeof val === "object") walk(val, path.concat(Array.isArray(o) ? Number(key) : key)); } };
       const obj = root.reduce((o, x) => o[x], js.doc()); walk(obj, root); }
-    return { from: v.car ? v.car.name : "car", to: vname || (TEMPLATES[mid] && TEMPLATES[mid].name) || (car(joaat(mid)) || B || { name: mid }).name, plate, tracking: moved, built: src === "build" };
+    return { cleared, from: v.car ? v.car.name : "car", to: vname || (TEMPLATES[mid] && TEMPLATES[mid].name) || (car(joaat(mid)) || B || { name: mid }).name, plate, tracking: moved, built: src === "build" };
+  }
+  /* A car's mod-shop parts are rows under its owned-list row. Reset to stock deletes them (the trunk and anything with
+     rows under it stays), so the record's own look shows: a stock model looks stock, a standout looks like itself.
+     A swap does this first, because the game applied the old car's paint and parts to the new model. */
+  const TRUNK_SLOT = joaat("slotid_trunk") >>> 0;
+  function carParts(js, n) {
+    const v = vehicles(js)[n]; if (!v) throw new Error("that vehicle isn't in this save");
+    const link = ownedLinks(js).find((o) => o.id === v.id); if (!link) return { v, link: null, rows: [], inv: null };
+    const k = js.codeIndex(K.PED_BLOCK), g = js.tokens(["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, link.rec, OWNED, K.ID, "$data"])[link.i];
+    const inv = invRaw(js, link.rec), rows = inv.kidsOfGuid(g).filter((r) => inv.slot(r) !== TRUNK_SLOT && !inv.isParent(r));
+    return { v, link, rows, inv };
+  }
+  function resetVehicleParts(js, n) {
+    const { v, link, rows, inv } = carParts(js, n); if (!link) throw new Error("only a registered car has mod-shop parts");
+    const removed = inv.removeRows(rows); inv.save(); return { name: v.car ? v.car.name : "car", removed };
   }
   /* ScriptVehicleTracking > $0x3d57e495: AccessState 7b9efab1 and $0x4bdf9597, which is 1 in every save of an early story
      (where only the story car exists) and 2 in every later one, including the saves where added cars showed up in game.
@@ -2358,6 +2426,6 @@ const G6 = (() => {
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
-      if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
+      if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
 if (typeof module !== "undefined") module.exports = G6;
