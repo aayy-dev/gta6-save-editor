@@ -114,6 +114,18 @@ td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
 .tools input:not([type=checkbox]){flex:1 1 220px;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 .hint{color:var(--dim);font-size:15px;margin:0 0 12px}
+.toolgrid{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.vsec{font-size:24px;margin:22px 0 8px}
+.vcar{display:grid;grid-template-columns:auto 1fr auto;gap:6px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-bottom:8px}
+.vcar.prim{border-color:var(--pink,#ff4fa3)}
+.vcar .vact{grid-column:1/-1}
+.vplate{display:flex;flex-direction:column;align-items:flex-start;font-size:13px}
+.star{font-size:26px;line-height:1;background:none;border:0;color:var(--dim,#999);cursor:pointer;padding:2px 4px;min-width:36px;min-height:36px}
+.star.on{color:#ffc83d}.star:disabled{cursor:default}.star:not(.on):disabled{opacity:.45}
+.primcard{border-width:2px}
+.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.garage.locked{opacity:.6}
+details.vact>summary{cursor:pointer;color:var(--pink,#ff4fa3);font-size:14px}
 .chip{display:inline-block;margin:1px 4px 1px 0;padding:1px 8px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:13px;white-space:nowrap}
 .chip.t{background:var(--pinkbg);border-color:transparent}
 .dim{color:var(--dim)}
@@ -871,7 +883,9 @@ const G6 = (() => {
   let CARS = {};
   const ITEM_MODEL = { [0xd5f56270]: "ganado", [0x89d63c9b]: "dominator7", [0x99ba31c6]: "rumpo", [0xbcacc6fb]: "landstalker2",
     [0xe7812671]: "sentinelclassic2", [0xfa83b7da]: "devanity" };
-  const PROPERTY_SLOT = joaat("slotid_property"), GARAGE_NAMES = { [0xd11302f8]: "7th Avenue Garage" };
+  const PROPERTY_SLOT = joaat("slotid_property"), GARAGE_LIST = [[0x85e736e9, "Jason's safehouse"], [0xd11302f8, "7th Avenue Garage"], [0x1d2920c4, "Washington Beach Garage"],
+    [0x3ce76600, "Starlet Garage"], [0xbb1c2bf6, "Stockyard Garage"], [0x01c675fb, "Billionaire Penthouse"], [0x3bbf01dd, "Bayside Apartment"]],
+    GARAGE_NAMES = Object.fromEntries(GARAGE_LIST); // property_* names from the game's hash list; each has a garage_container_* of its own
   function car(modelHash) {
     const c = modelHash ? CARS[hex8(modelHash)] : null;
     if (c) return { id: c[0], name: c[1], maker: c[2], cls: c[3], sure: c[4] === "g" };
@@ -905,6 +919,38 @@ const G6 = (() => {
     });
     out.sort((a, b) => a.hash - b.hash);
     return out.map((g, i) => ({ ...g, slot: i + 1, name: GARAGE_NAMES[g.hash] || `Garage slot ${i + 1}` }));
+  }
+  /* Every garage the game has (the properties with a garage container), owned or not. A garage not in the property
+     list is still locked: the story or a purchase unlocks it. */
+  function garageList(js) {
+    const own = garages(js), have = new Map(own.map((g) => [g.hash, g]));
+    return GARAGE_LIST.map(([h, n]) => (have.has(h >>> 0) ? { ...have.get(h >>> 0), owned: true } : { hash: h >>> 0, name: n, owned: false }))
+      .concat(own.filter((g) => !GARAGE_NAMES[g.hash]).map((g) => ({ ...g, owned: true })));
+  }
+  /* The story's primary car: ScriptVehicleTracking's personal-vehicle list ($0x0e889caa) names it by serial, the
+     serial an owned-list row keeps in $0x851442d9. Parked position ($0xe2508dec) and last driven ($0x7babc747) use the
+     same serial. */
+  const PERSONAL = "$0x0e889caa", PARKED = "$0xe2508dec", LASTDRIVEN = "$0x7babc747", SERIAL = "$0xfc9de891";
+  function ownedSerial(js, link) { const k = js.codeIndex(K.PED_BLOCK); return Number(js.tokens(["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, link.rec, OWNED, "$0x851442d9", "$data"])[link.i]) | 0; }
+  function primary(js) {
+    const r = trackingRoot(js); if (!r) return null; const o = r.reduce((x, y) => x[y], js.doc()), L = o[PERSONAL];
+    if (!Array.isArray(L) || !L.length) return null;
+    const serial = Number(L[0][SERIAL]) | 0, links = ownedLinks(js), V = vehicles(js);
+    const v = V.find((x) => { const l = links.find((y) => y.id === x.id); return l && ownedSerial(js, l) === serial; });
+    return { serial, n: v ? v.n : -1, name: v && v.car ? v.car.name : "" };
+  }
+  function setPrimary(js, n) {
+    const P = primary(js); if (!P) throw new Error("this save has no personal-vehicle record");
+    const v = vehicles(js)[n]; if (!v) throw new Error("that vehicle isn't in this save");
+    const link = ownedLinks(js).find((o) => o.id === v.id); if (!link) throw new Error("register the car first");
+    const neu = ownedSerial(js, link), old = P.serial;
+    if (neu === old) throw new Error("it's already the primary car");
+    if (!neu) throw new Error("this car has no serial number");
+    const r = trackingRoot(js), o = r.reduce((x, y) => x[y], js.doc()); let moved = 0;
+    for (const key of [PERSONAL, PARKED, LASTDRIVEN]) (o[key] || []).forEach((e, i) => {
+      const s = Number(e[SERIAL]) | 0, to = s === old ? neu : s === neu ? old : null; if (to === null) return;
+      const [kk, a, z] = js.span(r.concat(key, i, SERIAL)); js.replaceSpan(kk, a, z, enc.encode(String(to))); moved++; });
+    return { name: v.car ? v.car.name : "car", plate: v.plate, moved };
   }
   function place(spot, G) { return !spot ? "Outside (My Vehicles)" : G.has(spot) ? G.get(spot).name : `Elsewhere (${hex8(spot)})`; }
   function vehicles(js) {
@@ -1139,12 +1185,20 @@ const G6 = (() => {
     if (lim > 0 && q > lim) q = lim; if (q > 999999) q = 999999;
     v.setQty(row, q); v.save(); return q;
   }
-  function addPocketItem(js, who, item) {
+  function addPocketItem(js, who, item, qty) {
     const P = ITEMDATA.pocket.find((x) => parseInt(x[0], 16) >>> 0 === item >>> 0); if (!P) throw new Error("not a pocket item");
     const nth = WHO_INV[who], v = invRaw(js, nth), lim = P[2] > 0 ? P[2] : 1;
-    for (let r = 0; r < v.n(); r++) if (v.item(r) === item >>> 0 && v.slot(r) === 0xdfb35a06) { v.setQty(r, lim); v.save(); return { name: P[1], qty: lim, added: false }; }
+    const q = qty == null ? lim : Math.max(1, Math.min(lim, Math.floor(Number(qty)) || 1));
+    for (let r = 0; r < v.n(); r++) if (v.item(r) === item >>> 0 && v.slot(r) === 0xdfb35a06) { v.setQty(r, q); v.save(); return { name: P[1], qty: q, added: false }; }
     const root = charRoot(js, nth); if (!root) throw new Error("character root not found");
-    v.addRow(v.parentIndex(root), item >>> 0, 0xdfb35a06, lim); v.save(); return { name: P[1], qty: lim, added: true };
+    v.addRow(v.parentIndex(root), item >>> 0, 0xdfb35a06, q); v.save(); return { name: P[1], qty: q, added: true };
+  }
+  // The pocket items used up in play, shown as counters even at 0.
+  const COUNTERS = [0x11b52f05, 0x2d06662e, 0xd2801c3f, 0x5d2bdb2e, 0x71368dcf, 0x3c9c3511, 0xa1de5a95, 0x2c9435b6, 0xdbeca8c0, 0x98c9086d, 0xa6d437af];
+  function pocketCounters(js, who) {
+    const v = invRaw(js, WHO_INV[who]), have = {};
+    for (let r = 0; r < v.n(); r++) if (v.slot(r) === 0xdfb35a06) have[v.item(r)] = (have[v.item(r)] || 0) + v.qty(r);
+    return COUNTERS.map((h) => { const P = ITEMDATA.pocket.find((x) => parseInt(x[0], 16) >>> 0 === h >>> 0); return P ? { item: h >>> 0, name: P[1], limit: P[2], qty: have[h >>> 0] || 0 } : null; }).filter(Boolean);
   }
   /* Missing ammo: a weapon without its ammo row has nothing to fire (launchers, and thrown weapons, which the game keeps
      at the unowned-weapons slot and arms with an ammo row). Adds the row at the game's stack limit. */
@@ -2594,9 +2648,9 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
-      if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
+      if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
 if (typeof module !== "undefined") module.exports = G6;
 </script>
@@ -2847,15 +2901,18 @@ const cname = (h) => CLOTHES[h] || "";
 const titleCase = (w) => (w || "").replace("player_", "").replace(/^./, (x) => x.toUpperCase());
 function pItems(js) {
   const nm = (w) => (w === "lucia" ? "Lucia" : "Jason"), P = G6.pocketList();
-  const card = (who) => { let I, M; try { I = G6.itemsOf(js, who); M = G6.missingAmmo(js, who); } catch (e) { return `<section class="card"><h3>${nm(who)}</h3><p class="hint">This inventory can't be read.</p></section>`; }
+  let TL = []; try { TL = G6.tools(js); } catch (e) {}
+  const card = (who) => { let I, M, C = [], T = TL.find((x) => x.who === who); try { I = G6.itemsOf(js, who); M = G6.missingAmmo(js, who); C = G6.pocketCounters(js, who); } catch (e) { return `<section class="card"><h3>${nm(who)}</h3><p class="hint">This inventory can't be read.</p></section>`; }
     const groups = [...new Set(I.map((x) => x.group))];
     return `<section class="card"><h3>${nm(who)}</h3>
 ${M.length ? `<div class="warnbox" style="margin-bottom:12px"><b>${M.length} weapon${M.length === 1 ? "" : "s"} with no ammo row:</b> ${M.map((a) => `${esc(a.weapon)} (${esc(a.name)})`).join(", ")}. The game only arms launchers and thrown weapons through an ammo row, so they show empty without one.<div class="row" style="margin-top:8px"><button class="btn small primary" type="button" data-act="missingammo" data-who="${who}">Add ${M.length} at the game's limit</button></div></div>` : ""}
-<div class="row"><select id="pocket-${who}" aria-label="Pocket item for ${nm(who)}">${P.map(([h, n, l]) => `<option value="${parseInt(h, 16)}">${esc(n)} (max ${l})</option>`).join("")}</select><button class="btn small" type="button" data-act="pocketadd" data-who="${who}">Add to pocket</button></div>
-${groups.map((g) => `<h3 style="font-size:20px;margin-top:14px">${esc(g)}</h3><div class="scroll"><table><thead><tr><th>Item</th><th class="num">Amount</th><th class="num">Limit</th><th></th></tr></thead><tbody>${I.filter((x) => x.group === g).map((x) => `<tr><td>${esc(x.name)}</td>
+<h3 style="font-size:20px">Pocket counters</h3><div class="scroll"><table><thead><tr><th>Item</th><th class="num">Amount</th><th class="num">Max</th><th></th></tr></thead><tbody>${C.map((c) => `<tr><td>${esc(c.name)}</td><td class="num"><input class="q" style="width:64px;min-width:0" data-act="pocketset" data-who="${who}" data-item="${c.item}" value="${c.qty}" inputmode="numeric" aria-label="${esc(c.name)} amount for ${nm(who)}"></td><td class="num">${c.limit}</td><td>${c.qty < c.limit ? `<button class="btn small" type="button" data-act="pocketmax" data-who="${who}" data-item="${c.item}">Max</button>` : '<span class="dim">full</span>'}</td></tr>`).join("")}</tbody></table></div>
+<div class="row" style="margin-top:8px"><select id="pocket-${who}" aria-label="Other pocket item for ${nm(who)}">${P.filter(([h]) => !C.some((c) => c.item === parseInt(h, 16) >>> 0)).map(([h, n, l]) => `<option value="${parseInt(h, 16)}">${esc(n)} (max ${l})</option>`).join("")}</select><button class="btn small" type="button" data-act="pocketadd" data-who="${who}">Add to pocket</button></div>
+${T ? `<h3 style="font-size:20px;margin-top:14px">Tools</h3><div class="toolgrid">${T.tools.map((x) => x.owned ? `<span class="chip t">✓ ${esc(x.label)}</span>` : `<button class="btn small" type="button" data-act="tool1" data-who="${who}" data-id="${x.id}"${T.ok ? "" : " disabled"}>+ ${esc(x.label)}</button>`).join("")}</div>${T.tools.some((x) => !x.owned) && T.ok ? `<div class="row" style="margin-top:6px"><button class="btn small" type="button" data-act="tools" data-who="${who}">Give all tools</button></div>` : ""}` : ""}
+${groups.map((g) => `<details style="margin-top:12px"><summary>${esc(g)} (${I.filter((x) => x.group === g).length})</summary><div class="scroll"><table><thead><tr><th>Item</th><th class="num">Amount</th><th class="num">Limit</th><th></th></tr></thead><tbody>${I.filter((x) => x.group === g).map((x) => `<tr><td>${esc(x.name)}</td>
 <td class="num">${x.editable ? `<input class="q" data-act="itemqty" data-who="${who}" data-row="${x.row}" value="${x.qty}" inputmode="numeric" aria-label="${esc(x.name)} amount">` : x.qty}</td><td class="num">${x.limit == null ? "?" : x.limit < 0 ? "no limit" : x.limit}</td>
-<td>${x.editable && x.limit > 0 && x.qty < x.limit ? `<button class="btn small" type="button" data-act="itemmax" data-who="${who}" data-row="${x.row}" data-q="${x.limit}">Max</button>` : ""}</td></tr>`).join("")}</tbody></table></div>`).join("")}</section>`; };
-  return `<section class="card"><h3>Items</h3><p class="hint">What each character carries: pocket items (Adrenaline, Zombix, cigarettes, lures...), tools, ammo and the safehouse storage, with the game's stack limit for each (from Vice Editor's research). Amounts above a limit are cut to it, as the game does. Add to pocket puts a full stack in, or tops up one already there. Experimental: keep your original zip.</p></section>
+<td>${x.editable && x.limit > 0 && x.qty < x.limit ? `<button class="btn small" type="button" data-act="itemmax" data-who="${who}" data-row="${x.row}" data-q="${x.limit}">Max</button>` : ""}</td></tr>`).join("")}</tbody></table></div></details>`).join("")}</section>`; };
+  return `<section class="card"><h3>Items</h3><p class="hint">What each character carries. Pocket counters (Adrenaline, Zombix, first aid...) always show, even at 0: type an amount or tap Max (the game's stack limit, so Adrenaline tops out at 3). Tools: tap one to give it (Slim Jim, Key cloner...). Below them, every item row the save has: pocket items, tools, ammo and the safehouse storage, with the game's stack limit for each (from Vice Editor's research). Amounts above a limit are cut to it, as the game does. Add to pocket puts a full stack in, or tops up one already there. Experimental: keep your original zip.</p></section>
 <div class="cols" style="margin-top:18px">${["jason", "lucia"].map(card).join("")}</div>`;
 }
 function pCheats(js) {
@@ -2991,14 +3048,6 @@ ${any ? M.filter((m) => m.fitted.length || m.empty.length).map((m) => `<details 
 <div class="scroll"><table><thead><tr><th>Type</th><th>Fitted</th><th>Change to</th></tr></thead><tbody>${m.fitted.map((f) => `<tr><td>${esc(f.type)}</td><td>${esc(f.name)}</td><td>${f.options.length ? `<select id="mod-${m.rec}-${m.row}-${f.row}" aria-label="${esc(f.type)} option">${f.options.map((o) => `<option value="${o.part}">${esc(o.name)}</option>`).join("")}</select> <button class="btn small" type="button" data-act="modset" data-rec="${m.rec}" data-row="${m.row}" data-main="${f.row}">Fit</button>` : `<span class="dim">${f.shared ? "two parts share this slot" : "no other option"}</span>`}</td></tr>`).join("")}
 ${m.empty.map((e) => `<tr><td>${esc(e.type)}</td><td><span class="dim">empty</span></td><td><select id="modadd-${m.rec}-${m.row}-${e.slot}" aria-label="${esc(e.type)} part">${e.choices.map((o) => `<option value="${o.part}">${esc(o.name)}</option>`).join("")}</select> <button class="btn small" type="button" data-act="modadd" data-rec="${m.rec}" data-row="${m.row}" data-slot="${e.slot}">Add</button></td></tr>`).join("")}</tbody></table></div></details>`).join("") : '<p class="dim">No car in this save has mod-shop parts to change yet. Cars from the mod shop, or ones the game built with parts, show up here.</p>'}</section>`;
 }
-function replaceCard(js) {
-  const V = G6.vehicles(js).map((v, n) => ({ v, n })).filter((x) => x.v.owned);
-  if (!V.length) return "";
-  const cars = G6.addableCars().filter((c) => !c.air), A = G6.vehicleAccess(js);
-  return `<section class="card" style="margin-top:18px"><h3>Replace a car</h3><p class="hint">Turns a car you own into another model, or one of the standout vehicles, in place: same plate, owner, parking spot and registration. A standout keeps its name in the row; its paint and parts aren't known yet, so it may come out looking like the plain model. The game's vehicle tracking (personal vehicle, where it's parked, last driven) points at a car by serial number, so that moves to the new model too; that's what makes your story car the one waiting by the safehouse. Its old mod-shop parts stay on the row and may be ignored. Experimental: keep your original zip.</p>
-<div class="row"><select id="repfrom" aria-label="Car to replace">${V.map((x) => `<option value="${x.n}">${esc(x.v.car ? x.v.car.name : "Car")} · ${esc(x.v.plate.trim())}</option>`).join("")}</select><select id="repto" aria-label="New model"><optgroup label="Models">${cars.map((c) => `<option value="${c.id}">${esc(c.name)}${c.source === "build" ? " (built)" : ""}${c.tested ? "" : " (untested)"}</option>`).join("")}</optgroup>${stOpts()}</select><button class="btn primary" type="button" data-act="replacecar">Replace</button></div>
-${A ? `<p style="margin-top:12px"><b>Vehicle access stage:</b> ${A.level} <span class="dim">· 1 in every early-story save we have (only the story car), 2 in every later one, including the saves where added cars showed up. Probably the game's personal-vehicle stage; raising it is a test.</span></p><div class="row">${[1, 2].map((l) => `<button class="btn small" type="button" data-act="vaccess" data-level="${l}"${A.level === l ? " disabled" : ""}>Set to ${l}</button>`).join("")}</div>` : ""}</section>`;
-}
 function addCarCard(js, G, V, O) {
   const cars = G6.addableCars(), taken = new Set(V.filter((v) => v.garage).map((v) => v.garage.hash).concat(O.map((o) => o.spot)));
   if (!cars.length) return "";
@@ -3007,27 +3056,57 @@ function addCarCard(js, G, V, O) {
   const opt = (c) => `<option value="${c.id}">${esc(c.name)}${c.source === "build" ? (c.air ? " (aircraft)" : "") + (c.tested ? "" : " (untested)") : ""}</option>`;
   return `<section class="card" style="margin-top:18px"><h3><img class="badge" src="${CAR_BADGE}" alt="">Add a vehicle</h3><p class="hint">${cars.length} vehicles. <b>Copied</b> ones are real records from saves the game wrote (Garlic-built), plate and look included. <b>Built</b> ones are made from the model's stock configuration (spec, configuration and parts from public research: SaveRift and the HTOS-web native catalogue), with a fresh VC plate and a full tank; "untested" ones (heavy, military, emergency and aircraft) have not been confirmed on a PS5. ${G.length} garage${G.length === 1 ? "" : "s"} owned in this save, one car each. This save has ${V.length} vehicle${V.length === 1 ? "" : "s"}; Garlic notes the phone lists up to 40${V.length >= 40 ? ", so more may not show up in game" : ""}. Aircraft show in the phone as "Flying ..."; order them somewhere wide open, one at a time. Experimental: keep your original zip.</p><div class="row"><select id="addcar" aria-label="Vehicle to add"><optgroup label="Copied from real saves (${copy.length})">${copy.map(opt).join("")}</optgroup><optgroup label="Built from stock configuration (${built.length})">${built.map(opt).join("")}</optgroup>${stOpts()}</select><select id="addver" aria-label="Version">${verOpts(cars[0])}</select><select id="addcarto" aria-label="Where to put it">${places.join("")}</select><button class="btn primary" type="button" data-act="addcar">Add vehicle</button></div></section>`;
 }
+function swapOpts() { const cars = G6.addableCars().filter((c) => !c.air); return `<optgroup label="Models">${cars.map((c) => `<option value="${c.id}">${esc(c.name)}${c.source === "build" ? " (built)" : ""}${c.tested ? "" : " (untested)"}</option>`).join("")}</optgroup>${stOpts()}`; }
+function addOpts() { const cars = G6.addableCars(), opt = (c) => `<option value="${c.id}">${esc(c.name)}${c.source === "build" ? (c.air ? " (aircraft)" : "") + (c.tested ? "" : " (untested)") : ""}</option>`;
+  return `<optgroup label="Copied from real saves">${cars.filter((c) => c.source === "copy").map(opt).join("")}</optgroup><optgroup label="Built from stock">${cars.filter((c) => c.source === "build").map(opt).join("")}</optgroup>${stOpts()}`; }
+function accessCard(js) {
+  const A = G6.vehicleAccess(js); if (!A) return "";
+  return `<p><b>Vehicle access stage:</b> ${A.level} <span class="dim">· 1 in every early-story save we have (only the story car), 2 in every later one, including the saves where added cars showed up. Probably the game's personal-vehicle stage; raising it is a test.</span></p><div class="row">${[1, 2].map((l) => `<button class="btn small" type="button" data-act="vaccess" data-level="${l}"${A.level === l ? " disabled" : ""}>Set to ${l}</button>`).join("")}</div>`;
+}
 function pVehicles(js) {
-  const V = G6.vehicles(js), G = G6.garages(js), O = G6.ownedWithoutRecord(js), plates = {};
+  const V = G6.vehicles(js), GL = G6.garageList(js), G = GL.filter((g) => g.owned), O = G6.ownedWithoutRecord(js), plates = {};
+  let P = null; try { P = G6.primary(js); } catch (e) {}
   V.forEach((v) => { plates[v.plate] = (plates[v.plate] || 0) + 1; });
   const dup = V.some((v) => v.plate && plates[v.plate] > 1), guess = V.some((v) => v.car && !v.car.sure);
   const slots = G6.stats(js).filter((s) => BRANDS.has(s.field)), act = {};
   slots.forEach((s) => { if (s.value) act[s.field] = Math.max(act[s.field] || 0, Number(s.value)); });
-  const who = (v) => (!v.owned ? '<span class="dim">—</span>' : v.whoHash === 0xffffffff ? "garage" : v.who ? esc(v.who.replace("player_", "").replace(/^./, (x) => x.toUpperCase())) : '<span class="dim">anyone</span>');
+  const who = (v) => (!v.owned ? "" : v.whoHash === 0xffffffff ? "garage" : v.who ? esc(v.who.replace("player_", "").replace(/^./, (x) => x.toUpperCase())) : "anyone");
   const carName = (c, h) => (c ? `${esc(c.name)}${c.sure ? "" : '<span class="dim" title="Name from the SaveRift catalog">*</span>'}` : `<span class="mono">${h ? G6.hex8(h) : "unknown"}</span>`);
-  const inGarage = (g) => V.filter((v) => v.garage && v.garage.hash === g.hash).map((v) => `${carName(v.car, v.modelHash)} <span class="mono dim">${esc(v.plate.trim())}</span>`)
-    .concat(O.filter((o) => o.spot === g.hash).map((o) => `${carName(o.car, o.item)} <span class="dim">(no saved record)</span>`));
-  return `<p class="hint">${V.length} saved vehicles. The model comes from each vehicle record, so names show even for cars added by other tools. The plate text stored here doesn't always match what the game shows (your Ganado reads BOB RU in Donnie's Drop but shows J26 4B7 in game), so plate edits may not stick. Treat them as experimental.</p>
-<div class="scroll"><table><thead><tr><th class="num">#</th><th>Plate</th><th>Vehicle</th><th>Class</th><th>Registered</th><th>Where</th><th>Owner</th><th>Damage saved</th></tr></thead><tbody>${V.map((v) => `<tr><td class="num">${v.n + 1}</td><td><input class="q plate" maxlength="8" aria-label="Plate of vehicle ${v.n + 1}" data-act="plate" data-n="${v.n}" value="${esc(v.plate.replace(/\s+/g, " ").trim())}" title="Up to 3, a space, then exactly 3 (like LUC 123)">${G6.plateReverts(v.plate) ? '<span class="dim" style="display:block;font-size:12px">shows its registered plate in game</span>' : ""}${plates[v.plate] > 1 ? ' <span class="chip t">duplicate</span>' : ""}</td><td>${carName(v.car, v.modelHash)}${v.special ? ` <span class="chip t" title="${esc(v.special.about)}">${esc(v.special.name)}</span>` : ""}<br><span class="mono dim">${esc(v.car ? v.car.id : G6.hex8(v.modelHash))}</span></td><td>${esc(v.car ? v.car.cls : "")}</td><td>${v.owned ? '<span class="chip t">yes</span>' : `<span class="chip">no, won't stay</span>${G6.canRegister(v) ? `<br><button type="button" class="btn small" data-act="register" data-n="${v.n}">Register to Jason</button>` : ""}`}</td><td>${esc(v.where)}</td><td>${who(v)}</td><td>${v.damage ? "yes" : '<span class="dim">no</span>'}</td></tr>`).join("")}</tbody></table></div>
-${V.some((v) => G6.canRegister(v)) ? '<p class="hint" style="margin-top:8px">Register to Jason is experimental: it adds the car to his owned list the way Garlic does for a car parked outside. Keep your original zip and test in game.</p>' : ""}
-${dup ? '<p class="hint" style="margin-top:8px">Two records share a plate, model and garage: that vehicle was duplicated in this save.</p>' : ""}
-${guess ? '<p class="hint">* Name from the SaveRift catalog; the others match Garlic Saves\' car list.</p>' : ""}
-${addCarCard(js, G, V, O)}${replaceCard(js)}${modsCard(js)}
-<div class="cols" style="margin-top:18px">
-<section class="card"><h3>Garages</h3>${G.length ? `<p class="hint">Numbered the way Garlic Saves numbers them (by internal ID). Only 7th Avenue has a known name.</p><div class="scroll"><table><thead><tr><th>Garage</th><th>Parked there</th></tr></thead><tbody>${G.map((g) => { const c = inGarage(g); return `<tr><td>${esc(g.name)}<br><span class="mono dim">${G6.hex8(g.hash)}</span></td><td>${c.length ? c.join("<br>") : '<span class="dim">empty</span>'}</td></tr>`; }).join("")}</tbody></table></div>` : '<p class="hint">No garages found in this save.</p>'}</section>
-<section class="card"><h3>Owned, without a saved record</h3>${O.length ? `<div class="scroll"><table><thead><tr><th>Vehicle</th><th>Where</th></tr></thead><tbody>${O.map((o) => `<tr><td>${o.car ? carName(o.car) : "Unknown model"}<br><span class="mono dim">item ${G6.hex8(o.item)}</span></td><td>${esc(o.where)}</td></tr>`).join("")}</tbody></table></div><p class="hint" style="margin-top:8px">These are in the owned list but have no vehicle record, so the model can't be read from the save.</p>` : '<p class="hint">None.</p>'}</section>
-</div>
-<h3 style="margin-top:22px">Vehicle brands in the stats</h3><p class="hint">The game keeps ${slots.length} slots for this: ${new Set(slots.map((s) => s.field)).size} brands × ${slots.length / Math.max(1, new Set(slots.map((s) => s.field)).size)} scopes, in one stat category whose name is still hashed. Only brands this player used are non-zero.</p>${Object.keys(act).length ? `<div class="row">${Object.entries(act).sort((a, b) => b[1] - a[1]).map(([b, n]) => `<span class="chip t">${esc(b.replace(/^./, (x) => x.toUpperCase()))} × ${n}</span>`).join("")}</div>` : '<p class="hint">No brand activity yet.</p>'}`;
+  const isP = (v) => P && P.n === v.n;
+  const row = (v) => `<div class="vcar${isP(v) ? " prim" : ""}">
+<button type="button" class="star${isP(v) ? " on" : ""}" data-act="primary" data-n="${v.n}"${isP(v) || !v.owned || !P ? " disabled" : ""} title="${isP(v) ? "The story's primary car" : !P ? "No primary-car record in this save" : v.owned ? "Make this the primary story car" : "Register it first"}" aria-label="${isP(v) ? "Primary story car" : "Make primary story car"}">${isP(v) ? "★" : "☆"}</button>
+<div class="vname"><b>${carName(v.car, v.modelHash)}</b>${v.special ? ` <span class="chip t" title="${esc(v.special.about)}">${esc(v.special.name)}</span>` : ""}${v.owned ? "" : ' <span class="chip">not registered: won\'t stay</span>'}${v.damage ? ' <span class="chip">damaged</span>' : ""}${plates[v.plate] > 1 ? ' <span class="chip t">duplicate</span>' : ""}<br><span class="dim">${esc(v.car ? v.car.cls : "")}${who(v) ? ` · ${who(v)}` : ""}</span></div>
+<label class="vplate"><span class="dim">Plate</span><input class="q plate" maxlength="8" aria-label="Plate of vehicle ${v.n + 1}" data-act="plate" data-n="${v.n}" value="${esc(v.plate.replace(/\s+/g, " ").trim())}" title="Up to 3, a space, then exactly 3 (like LUC 123)">${G6.plateReverts(v.plate) ? '<span class="dim" style="display:block;font-size:12px">shows its registered plate</span>' : ""}</label>
+<details class="vact"><summary>Actions</summary>
+${v.owned ? `<div class="row"><select id="sw-${v.n}" class="lazy" data-opts="swap" aria-label="Swap this car for"><option>Loading…</option></select><button class="btn small" type="button" data-act="swapcar" data-n="${v.n}">Swap in</button></div><p class="hint">Turns this car into another model or a standout, keeping its plate, spot and registration.</p>` : ""}
+${!v.owned && G6.canRegister(v) ? `<div class="row"><button class="btn small primary" type="button" data-act="register" data-n="${v.n}">Register to Jason</button></div><p class="hint">Adds it to Jason's owned cars so it stays, the way Garlic does for a car parked outside.</p>` : ""}
+${!v.owned && !G6.canRegister(v) ? '<p class="hint">This model can\'t be registered yet.</p>' : ""}
+${v.owned && !isP(v) && P ? '<p class="hint">☆ makes it the primary story car.</p>' : ""}
+<p class="hint">Paint and parts: Mod shop, below.</p></details></div>`;
+  const outside = V.filter((v) => !v.garage);
+  const pv = P && P.n >= 0 ? V[P.n] : null;
+  const primCard = `<section class="card primcard"><h3><span class="star on" aria-hidden="true">★</span> Primary story car</h3>
+${pv ? `<p><b style="font-size:20px">${carName(pv.car, pv.modelHash)}</b>${pv.special ? ` <span class="chip t">${esc(pv.special.name)}</span>` : ""} <span class="mono dim">${esc(pv.plate.trim())}</span></p>
+<div class="row"><select id="primto" aria-label="Swap in a vehicle as the primary story car">${swapOpts()}</select><button class="btn primary" type="button" data-act="swapcar" data-n="${pv.n}" data-sel="primto">Swap in</button></div>
+<p class="hint">The car the story treats as yours: the one waiting by the safehouse before garages and second cars unlock. Swap in replaces it with any model or standout (★ real look) in its place, so the story keeps it. To make another car you own the primary one instead, tap its ☆ below. Experimental: keep your original zip.</p>`
+    : P ? '<p class="hint">The game names a primary car, but it has no saved record here.</p>' : '<p class="hint">This save has no primary-car record yet.</p>'}</section>`;
+  const garageCard = (g) => { if (!g.owned) return `<section class="card garage locked"><h3>🔒 ${esc(g.name)}</h3><p class="dim">Locked: not owned in this save yet. The story or a purchase unlocks it.</p></section>`;
+    const cars = V.filter((v) => v.garage && v.garage.hash === g.hash), lost = O.filter((o) => o.spot === g.hash), full = cars.length + lost.length > 0;
+    return `<section class="card garage"><h3>${esc(g.name)} <span class="dim" style="font-size:14px">${cars.length + lost.length} car${cars.length + lost.length === 1 ? "" : "s"}</span></h3>${cars.map(row).join("")}${lost.map((o) => `<div class="vcar"><span class="star" aria-hidden="true">☆</span><div class="vname">${o.car ? carName(o.car) : "Unknown model"} <span class="chip">no saved record</span></div></div>`).join("")}
+${full ? "" : `<p class="dim">Empty</p><details class="vact"><summary>Park a car here</summary><div class="row"><select id="park-${g.hash}" class="lazy" data-opts="add" aria-label="Vehicle to park in ${esc(g.name)}"><option>Loading…</option></select><button class="btn small primary" type="button" data-act="parkcar" data-place="${g.hash}">Park it here</button></div></details>`}</section>`; };
+  return `${primCard}
+<h2 class="vsec">Outside <span class="dim">${outside.length}</span></h2>
+<div class="vlist">${outside.length ? outside.map(row).join("") : '<p class="dim">No cars outside.</p>'}</div>
+<details class="vact" style="margin-top:10px"><summary>Add a car outside</summary><div class="row"><select id="park-outside" class="lazy" data-opts="add" aria-label="Vehicle to add outside"><option>Loading…</option></select><button class="btn small primary" type="button" data-act="parkcar" data-place="outside">Add it outside</button></div><p class="hint">Police, special and other versions: More vehicle options, below.</p></details>
+<h2 class="vsec">Garages <span class="dim">${G.length} of ${GL.length} unlocked</span></h2>
+<div class="ggrid">${GL.map(garageCard).join("")}</div>
+${guess ? '<p class="hint">* Name from the SaveRift catalog; the others match Garlic Saves\' car list.</p>' : ""}${dup ? '<p class="hint">Two records share a plate, model and garage: that vehicle was duplicated in this save.</p>' : ""}
+<details style="margin-top:18px"><summary>Mod shop: paint, rims, parts, repair bills</summary>${modsCard(js) || '<p class="dim">No car with mod-shop parts in this save.</p>'}</details>
+<details style="margin-top:10px"><summary>More vehicle options: versions, police cars, aircraft</summary>${addCarCard(js, G, V, O)}</details>
+<details style="margin-top:10px"><summary>Advanced</summary><section class="card" style="margin-top:12px">${accessCard(js)}
+<p class="hint" style="margin-top:12px">Plates: the stored text doesn't always match what the game shows (your Ganado reads BOB RU in Donnie's Drop but shows J26 4B7 in game), so plate edits may not stick. ${V.length} saved vehicle records; Garlic notes the phone lists up to 40.</p>
+${O.length ? `<p><b>Owned, without a saved record:</b> ${O.map((o) => `${o.car ? carName(o.car) : "Unknown model"} <span class="dim">(${esc(o.where)})</span>`).join(", ")}</p>` : ""}
+<h3 style="margin-top:22px">Vehicle brands in the stats</h3><p class="hint">The game keeps ${slots.length} slots for this: ${new Set(slots.map((s) => s.field)).size} brands × ${slots.length / Math.max(1, new Set(slots.map((s) => s.field)).size)} scopes, in one stat category whose name is still hashed. Only brands this player used are non-zero.</p>${Object.keys(act).length ? `<div class="row">${Object.entries(act).sort((a, b) => b[1] - a[1]).map(([b, n]) => `<span class="chip t">${esc(b.replace(/^./, (x) => x.toUpperCase()))} × ${n}</span>`).join("")}</div>` : '<p class="hint">No brand activity yet.</p>'}</section></details>`;
 }
 
 function pFind() {
@@ -3139,6 +3218,9 @@ async function download() {
   }
 }
 
+const OPTS = {}; // big vehicle lists are filled in when their menu opens
+document.addEventListener("toggle", (ev) => { const d = ev.target; if (!d.open || !d.querySelectorAll) return;
+  d.querySelectorAll("select.lazy").forEach((sel) => { const k = sel.dataset.opts; OPTS[k] = OPTS[k] || (k === "swap" ? swapOpts() : addOpts()); sel.innerHTML = OPTS[k]; sel.classList.remove("lazy"); }); }, true);
 document.addEventListener("click", (ev) => {
   const t = ev.target.closest("button,[data-rec]");
   if (!t) return;
@@ -3155,6 +3237,8 @@ document.addEventListener("click", (ev) => {
     edit(S.file, (js) => { const r = G6.complete(js, keys, { character, only }), o = G6.completion(js).overall; return `100%: completed ${keys.length === 1 ? G6.completion(js).lines.find((l) => l.key === keys[0]).label : keys.length + " lines"} (${r.rows} rows${r.trackers ? `, ${r.trackers} tracker${r.trackers === 1 ? "" : "s"}` : ""}); overall now ${o.toFixed(2)}%`; });
   }
   else if (t.dataset.act === "itemmax") { const { who, row, q } = t.dataset; edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: amount set to ${G6.setItemQty(js, who, Number(row), q)}`); }
+  else if (t.dataset.act === "pocketmax") { const who = t.dataset.who, it = Number(t.dataset.item); edit(S.file, (js) => { const r = G6.addPocketItem(js, who, it); return `${who === "lucia" ? "Lucia" : "Jason"}: ${r.name} ${r.qty}`; }); }
+  else if (t.dataset.act === "tool1") { const who = t.dataset.who, id = t.dataset.id; edit(S.file, (js) => { const a = G6.addTools(js, who, [id]); return `${who === "lucia" ? "Lucia" : "Jason"}: ${a.length ? a.join(", ") + " added" : "flag set"}`; }); }
   else if (t.dataset.act === "pocketadd") { const who = t.dataset.who, it = Number($(`#pocket-${who}`).value); edit(S.file, (js) => { const r = G6.addPocketItem(js, who, it); return `${who === "lucia" ? "Lucia" : "Jason"}: ${r.name} ${r.added ? "added" : "topped up"} (${r.qty})`; }); }
   else if (t.dataset.act === "missingammo") { const who = t.dataset.who; edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: added ${G6.addMissingAmmo(js, who).join(", ")}`); }
   else if (t.dataset.act === "finishes") { const who = t.dataset.who, named = !!t.dataset.named; edit(S.file, (js) => { const r = G6.addFinishes(js, who, named); return `${who === "lucia" ? "Lucia" : "Jason"}: added ${r.finishes} finishes and ${r.parts} parts across ${r.guns} guns`; }); }
@@ -3167,7 +3251,9 @@ document.addEventListener("click", (ev) => {
     note(`Copied ${ok} change${ok === 1 ? "" : "s"} to ${others.length} save${others.length === 1 ? "" : "s"}${bad ? `; ${bad} didn't fit and were skipped` : ""}`, bad ? "bad" : "good"); bar();
   }
   else if (t.dataset.act === "wpart") { const { who, spec, w, slot } = t.dataset, part = Number($(`#wp-${who}-${w}-${slot}`).value); edit(S.file, (js) => { const r = G6.setWeaponPart(js, who, spec, Number(slot), part); return `${who === "lucia" ? "Lucia" : "Jason"}'s ${r.weapon}: ${r.slot} ${r.from ? `${r.from} → ` : ""}${r.to}`; }); }
-  else if (t.dataset.act === "replacecar") { const n = Number($("#repfrom").value), [m, lk] = $("#repto").value.split("|"); edit(S.file, (js) => { const r = G6.replaceVehicle(js, n, m, lk || ""); return `Replaced ${r.from} (${r.plate.trim()}) with ${r.to}${r.built ? ", built from stock" : ""}; ${r.tracking} tracking entr${r.tracking === 1 ? "y" : "ies"} moved`; }); }
+  else if (t.dataset.act === "swapcar") { const n = Number(t.dataset.n), [m, lk] = $(`#${t.dataset.sel || "sw-" + n}`).value.split("|"); if (!m || m === "Loading…") return; edit(S.file, (js) => { const r = G6.replaceVehicle(js, n, m, lk || ""); return `Swapped ${r.from} (${r.plate.trim()}) for ${r.to}${r.built ? ", built from stock" : ""}; ${r.tracking} tracking entr${r.tracking === 1 ? "y" : "ies"} moved`; }); }
+  else if (t.dataset.act === "primary") { const n = Number(t.dataset.n); edit(S.file, (js) => { const r = G6.setPrimary(js, n); return `★ ${r.name} (${r.plate.trim()}) is now the primary story car; ${r.moved} tracking entr${r.moved === 1 ? "y" : "ies"} swapped`; }); }
+  else if (t.dataset.act === "parkcar") { const to = t.dataset.place, sel = $(`#park-${to}`), [m, lk] = sel.value.split("|"); if (!m || m === "Loading…") return; edit(S.file, (js) => { const x = G6.addVehicle(js, m, to === "outside" ? "outside" : Number(to), Date.now(), lk || ""); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built from stock${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
   else if (t.dataset.act === "vaccess") { const l = Number(t.dataset.level); edit(S.file, (js) => `Vehicle access stage set to ${G6.setVehicleAccess(js, l).level}`); }
   else if (t.dataset.act === "modset") { const { rec, row, main } = t.dataset, part = Number($(`#mod-${rec}-${row}-${main}`).value); edit(S.file, (js) => { const r = G6.setVehicleMod(js, Number(rec), Number(row), Number(main), part); return `Mod shop: ${r.from} → ${r.to}${r.record ? " (the car's own paint parts swapped too)" : ""}`; }); }
   else if (t.dataset.act === "modadd") { const { rec, row, slot } = t.dataset, part = Number($(`#modadd-${rec}-${row}-${slot}`).value); edit(S.file, (js) => { const r = G6.addVehicleMod(js, Number(rec), Number(row), Number(slot), part); return `Mod shop: added ${r.name}`; }); }
@@ -3209,6 +3295,7 @@ document.addEventListener("change", (ev) => {
   else if (t.id === "target") { S.file = t.value; S.rec = 0; S.preview = null; S.hits = []; S.findQ = ""; render(); }
   else if (/^addammo\d$/.test(t.id)) { const q = $(`#addammoq${t.id.slice(-1)}`); if (q) q.value = t.selectedOptions[0].dataset.q; }
   else if (t.id === "addcar") { const c = G6.addableCars().find((x) => x.id === t.value.split("|")[0]); $("#addver").innerHTML = t.value.includes("|") ? '<option value="">(standout picked)</option>' : verOpts(c); }
+  else if (a === "pocketset") { const { who, item } = t.dataset, q = Math.floor(Number(t.value)); if (!(q >= 1)) { note("An amount is at least 1."); return; } edit(S.file, (js) => { const r = G6.addPocketItem(js, who, Number(item), q); return `${who === "lucia" ? "Lucia" : "Jason"}: ${r.name} ${r.qty}${r.qty < q ? " (the game's limit)" : ""}`; }); }
   else if (a === "itemqty") { const { who, row } = t.dataset; edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: amount set to ${G6.setItemQty(js, who, Number(row), t.value)}`); }
   else if (t.id === "statnamed") { S.statNamed = t.checked; fillStats(); }
   else if (a === "level") { const { who, key } = t.dataset; edit(S.file, (js) => { G6.setLevel(js, who, key, t.value); return `${who}: ${key} level → ${t.value}`; }); }

@@ -591,7 +591,9 @@ const G6 = (() => {
   let CARS = {};
   const ITEM_MODEL = { [0xd5f56270]: "ganado", [0x89d63c9b]: "dominator7", [0x99ba31c6]: "rumpo", [0xbcacc6fb]: "landstalker2",
     [0xe7812671]: "sentinelclassic2", [0xfa83b7da]: "devanity" };
-  const PROPERTY_SLOT = joaat("slotid_property"), GARAGE_NAMES = { [0xd11302f8]: "7th Avenue Garage" };
+  const PROPERTY_SLOT = joaat("slotid_property"), GARAGE_LIST = [[0x85e736e9, "Jason's safehouse"], [0xd11302f8, "7th Avenue Garage"], [0x1d2920c4, "Washington Beach Garage"],
+    [0x3ce76600, "Starlet Garage"], [0xbb1c2bf6, "Stockyard Garage"], [0x01c675fb, "Billionaire Penthouse"], [0x3bbf01dd, "Bayside Apartment"]],
+    GARAGE_NAMES = Object.fromEntries(GARAGE_LIST); // property_* names from the game's hash list; each has a garage_container_* of its own
   function car(modelHash) {
     const c = modelHash ? CARS[hex8(modelHash)] : null;
     if (c) return { id: c[0], name: c[1], maker: c[2], cls: c[3], sure: c[4] === "g" };
@@ -625,6 +627,38 @@ const G6 = (() => {
     });
     out.sort((a, b) => a.hash - b.hash);
     return out.map((g, i) => ({ ...g, slot: i + 1, name: GARAGE_NAMES[g.hash] || `Garage slot ${i + 1}` }));
+  }
+  /* Every garage the game has (the properties with a garage container), owned or not. A garage not in the property
+     list is still locked: the story or a purchase unlocks it. */
+  function garageList(js) {
+    const own = garages(js), have = new Map(own.map((g) => [g.hash, g]));
+    return GARAGE_LIST.map(([h, n]) => (have.has(h >>> 0) ? { ...have.get(h >>> 0), owned: true } : { hash: h >>> 0, name: n, owned: false }))
+      .concat(own.filter((g) => !GARAGE_NAMES[g.hash]).map((g) => ({ ...g, owned: true })));
+  }
+  /* The story's primary car: ScriptVehicleTracking's personal-vehicle list ($0x0e889caa) names it by serial, the
+     serial an owned-list row keeps in $0x851442d9. Parked position ($0xe2508dec) and last driven ($0x7babc747) use the
+     same serial. */
+  const PERSONAL = "$0x0e889caa", PARKED = "$0xe2508dec", LASTDRIVEN = "$0x7babc747", SERIAL = "$0xfc9de891";
+  function ownedSerial(js, link) { const k = js.codeIndex(K.PED_BLOCK); return Number(js.tokens(["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, link.rec, OWNED, "$0x851442d9", "$data"])[link.i]) | 0; }
+  function primary(js) {
+    const r = trackingRoot(js); if (!r) return null; const o = r.reduce((x, y) => x[y], js.doc()), L = o[PERSONAL];
+    if (!Array.isArray(L) || !L.length) return null;
+    const serial = Number(L[0][SERIAL]) | 0, links = ownedLinks(js), V = vehicles(js);
+    const v = V.find((x) => { const l = links.find((y) => y.id === x.id); return l && ownedSerial(js, l) === serial; });
+    return { serial, n: v ? v.n : -1, name: v && v.car ? v.car.name : "" };
+  }
+  function setPrimary(js, n) {
+    const P = primary(js); if (!P) throw new Error("this save has no personal-vehicle record");
+    const v = vehicles(js)[n]; if (!v) throw new Error("that vehicle isn't in this save");
+    const link = ownedLinks(js).find((o) => o.id === v.id); if (!link) throw new Error("register the car first");
+    const neu = ownedSerial(js, link), old = P.serial;
+    if (neu === old) throw new Error("it's already the primary car");
+    if (!neu) throw new Error("this car has no serial number");
+    const r = trackingRoot(js), o = r.reduce((x, y) => x[y], js.doc()); let moved = 0;
+    for (const key of [PERSONAL, PARKED, LASTDRIVEN]) (o[key] || []).forEach((e, i) => {
+      const s = Number(e[SERIAL]) | 0, to = s === old ? neu : s === neu ? old : null; if (to === null) return;
+      const [kk, a, z] = js.span(r.concat(key, i, SERIAL)); js.replaceSpan(kk, a, z, enc.encode(String(to))); moved++; });
+    return { name: v.car ? v.car.name : "car", plate: v.plate, moved };
   }
   function place(spot, G) { return !spot ? "Outside (My Vehicles)" : G.has(spot) ? G.get(spot).name : `Elsewhere (${hex8(spot)})`; }
   function vehicles(js) {
@@ -859,12 +893,20 @@ const G6 = (() => {
     if (lim > 0 && q > lim) q = lim; if (q > 999999) q = 999999;
     v.setQty(row, q); v.save(); return q;
   }
-  function addPocketItem(js, who, item) {
+  function addPocketItem(js, who, item, qty) {
     const P = ITEMDATA.pocket.find((x) => parseInt(x[0], 16) >>> 0 === item >>> 0); if (!P) throw new Error("not a pocket item");
     const nth = WHO_INV[who], v = invRaw(js, nth), lim = P[2] > 0 ? P[2] : 1;
-    for (let r = 0; r < v.n(); r++) if (v.item(r) === item >>> 0 && v.slot(r) === 0xdfb35a06) { v.setQty(r, lim); v.save(); return { name: P[1], qty: lim, added: false }; }
+    const q = qty == null ? lim : Math.max(1, Math.min(lim, Math.floor(Number(qty)) || 1));
+    for (let r = 0; r < v.n(); r++) if (v.item(r) === item >>> 0 && v.slot(r) === 0xdfb35a06) { v.setQty(r, q); v.save(); return { name: P[1], qty: q, added: false }; }
     const root = charRoot(js, nth); if (!root) throw new Error("character root not found");
-    v.addRow(v.parentIndex(root), item >>> 0, 0xdfb35a06, lim); v.save(); return { name: P[1], qty: lim, added: true };
+    v.addRow(v.parentIndex(root), item >>> 0, 0xdfb35a06, q); v.save(); return { name: P[1], qty: q, added: true };
+  }
+  // The pocket items used up in play, shown as counters even at 0.
+  const COUNTERS = [0x11b52f05, 0x2d06662e, 0xd2801c3f, 0x5d2bdb2e, 0x71368dcf, 0x3c9c3511, 0xa1de5a95, 0x2c9435b6, 0xdbeca8c0, 0x98c9086d, 0xa6d437af];
+  function pocketCounters(js, who) {
+    const v = invRaw(js, WHO_INV[who]), have = {};
+    for (let r = 0; r < v.n(); r++) if (v.slot(r) === 0xdfb35a06) have[v.item(r)] = (have[v.item(r)] || 0) + v.qty(r);
+    return COUNTERS.map((h) => { const P = ITEMDATA.pocket.find((x) => parseInt(x[0], 16) >>> 0 === h >>> 0); return P ? { item: h >>> 0, name: P[1], limit: P[2], qty: have[h >>> 0] || 0 } : null; }).filter(Boolean);
   }
   /* Missing ammo: a weapon without its ammo row has nothing to fire (launchers, and thrown weapons, which the game keeps
      at the unowned-weapons slot and arms with an ammo row). Adds the row at the game's stack limit. */
@@ -2314,8 +2356,8 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
-      if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
+      if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
 if (typeof module !== "undefined") module.exports = G6;
