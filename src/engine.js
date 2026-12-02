@@ -1000,6 +1000,13 @@ const G6 = (() => {
   function replaceVehicle(js, n, mid, look = "") {
     const V = vehicles(js), v = V[n]; if (!v) throw new Error("that vehicle isn't in this save");
     const link = ownedLinks(js).find((o) => o.id === v.id); if (!link) throw new Error("only a registered car can be replaced");
+    // look "record:<m>": copy another saved vehicle's own record (exact look, plate and parts), e.g. a car the game kept
+    let fromRec = null;
+    if (look && look.startsWith("record:")) { const m = Number(look.slice(7)), w = V[m]; if (!w || m === n) throw new Error("pick another saved vehicle to copy");
+      fromRec = { m, bytes: Uint8Array.from(arr(js.block(K.VEH_BLOCK).$0x74b31be3[m].$0x08ccb621), (x) => x & 255) };
+      const amb = ambientOf(js, w.id), own = ownedLinks(js).find((o) => o.id === w.id);
+      fromRec.preset = own && own.preset ? own.preset >>> 0 : amb && amb.VehicleSpec ? Number(amb.VehicleSpec) >>> 0 : 0;
+      mid = w.car ? w.car.id : mid; look = ""; }
     let src = vehicleSource(mid); if (!src) throw new Error("that vehicle can't be used yet");
     let B = BUILDS.builds[mid]; const T = TEMPLATES[mid]; let preset = 0, vname = "";
     if (look && !B && src === "copy" && look.startsWith("preset:")) { const ph = Number(look.slice(7)) >>> 0, pv = (BUILDS.presets || {})[hex8(ph).slice(2)]; if (!pv || pv[0] !== mid) throw new Error("that standout version isn't for this model"); preset = ph; vname = pv[1]; look = ""; }
@@ -1007,18 +1014,19 @@ const G6 = (() => {
       if (look.startsWith("preset:")) { const ph = Number(look.slice(7)) >>> 0, pv = (BUILDS.presets || {})[hex8(ph).slice(2)]; if (!pv || pv[0] !== mid) throw new Error("that standout version isn't for this model"); preset = ph; vname = pv[1]; }
       else if (look.startsWith("special:")) { const sp = (BUILDS.specials || []).find((x) => x.model === mid && x.preset >>> 0 === Number(look.slice(8)) >>> 0); if (!sp) throw new Error("unknown special version"); B = { ...B, parts: sp.parts }; preset = sp.preset >>> 0; vname = sp.name || ""; }
       src = "build"; }
-    if (v.car && v.car.id === mid) throw new Error("it's already that car");
+    if (v.car && v.car.id === mid && !fromRec) throw new Error("it's already that car");
+    if (fromRec) { preset = fromRec.preset; const pv = (BUILDS.presets || {})[hex8(preset).slice(2)]; vname = pv ? pv[1] : ""; }
     const item = src === "copy" ? ITEM_OF_MODEL[mid] >>> 0 : B.item >>> 0, cfg = src === "copy" ? CONFIG_OF_MODEL[mid] | 0 : B.config | 0;
-    if (ownedLinks(js).some((o) => o.id !== v.id && o.item >>> 0 === item)) throw new Error(`this save already has a ${B ? B.name : mid}`);
+    if (!fromRec && ownedLinks(js).some((o) => o.id !== v.id && o.item >>> 0 === item)) throw new Error(`this save already has a ${B ? B.name : mid}`);
     if (B && B.air) throw new Error("aircraft can't replace a car");
     let cleared = 0; try { cleared = resetVehicleParts(js, n).removed; } catch (e) {}
     const list = js.block(K.VEH_BLOCK).$0x74b31be3, rec = list[n], old = Uint8Array.from(arr(rec.$0x08ccb621), (x) => x & 255);
     const footer = old.length >= 12 ? new DataView(old.buffer).getUint32(old.length - 8, true) : 0, plate = v.plate.length === 8 ? v.plate : (v.plate.trim() || "VC1  000").padEnd(8, " ");
-    let bytes = src === "copy" ? Uint8Array.from(atob(T.b), (c) => c.charCodeAt(0)) : buildRecord(B.spec, B.hash, B.parts.filter((p) => p >>> 0 !== BUILDS.omit >>> 0), plate, footer);
+    let bytes = fromRec ? fromRec.bytes : src === "copy" ? Uint8Array.from(atob(T.b), (c) => c.charCodeAt(0)) : buildRecord(B.spec, B.hash, B.parts.filter((p) => p >>> 0 !== BUILDS.omit >>> 0), plate, footer);
     const base = ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3", n];
     const text = `{"$0x1b60404d":${rec.$0x1b60404d},"$0x68c27e33":1,"$0x5405a4f4":${crc32(bytes)},"$0x08ccb621":{"$content":"char_array","$data":[${Array.from(bytes).join(",")}]}}`;
     let [kk, a, z] = js.span(base); js.replaceSpan(kk, a, z, enc.encode(text));
-    if (src === "copy") { try { setPlateRaw(js, n, plate); } catch (e) {} }
+    if (src === "copy" && !fromRec) { try { setPlateRaw(js, n, plate); } catch (e) {} }
     // owned-list row: model item, serial; preset cleared
     const k = js.codeIndex(K.PED_BLOCK), P = (c) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, link.rec, OWNED, c, "$data"];
     const oldSerial = Number(js.tokens(P("$0x851442d9"))[link.i]);
