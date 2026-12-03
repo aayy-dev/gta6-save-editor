@@ -146,6 +146,11 @@ td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .vtimg{position:relative;display:block;width:100%;aspect-ratio:16/10;overflow:hidden;margin-bottom:6px}.vtimg img{width:100%;height:100%;object-fit:cover;display:block}
 .vtile:disabled .vtimg img{filter:grayscale(1) brightness(.5)}.vtlock{position:absolute;inset:0;display:grid;place-items:center;font-size:30px}
 .caricon{vertical-align:middle;border-radius:8px;margin-right:6px}
+.vgrid.vvehs{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.vveh{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;background:#20093d;border:3px solid transparent;color:#fff;cursor:pointer;text-align:center}
+.vveh img{width:100%;max-width:128px;aspect-ratio:1;border-radius:10px}.vveh b{font:600 14px/1.15 "Barlow Condensed",sans-serif}.vveh small{font-size:11px;color:#e7d3ff}
+.vveh:hover,.vveh:focus-visible{border-color:#fff}.vveh .vti{font-size:40px}
+img.vchosen{width:56px;height:56px;border-radius:8px;flex:0 0 auto}
 details.vact>summary{cursor:pointer;color:var(--pink,#ff4fa3);font-size:14px}
 .chip{display:inline-block;margin:1px 4px 1px 0;padding:1px 8px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:13px;white-space:nowrap}
 .chip.t{background:var(--pinkbg);border-color:transparent}
@@ -312,6 +317,7 @@ th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.
 <script type="application/json" id="gvardata">/*GVAR*/</script>
 <script type="application/json" id="compdata">/*COMPENDIUM*/</script>
 <script type="application/json" id="tileicons">/*TILEICONS*/</script>
+<script type="application/json" id="vehicons">/*VEHICONS*/</script>
 <script>/*ENGINE*/</script>
 <script>
 {
@@ -777,9 +783,15 @@ const TILE_IMG = (() => { try { return JSON.parse($("#tileicons").textContent); 
 const TILE_NAME = { Sports: "Sports Cars", Utility: "Utility Vehicles", Emergency: "Emergency Vehicles", Military: "Military Vehicles", Industrial: "Industrial Vehicles" };
 function tileImg(grp) { const [k, v] = grp.split(":");
   const n = k === "cls" ? TILE_NAME[v] || v : k === "std" && v !== "x" && v !== undefined ? STD_CATS[Number(v)][0] : "";
-  return n && TILE_IMG[n] ? TILE_IMG[n] : ""; }
-const CAR_ICON = { [G6.joaat("elegy") >>> 0]: "90 Annis Elegy", [G6.joaat("paragon") >>> 0]: "Ascot Paragon" };
-const carIcon = (h) => { const n = CAR_ICON[h >>> 0]; return n && TILE_IMG[n] ? `<img class="caricon" src="${TILE_IMG[n]}" alt="" width="48" height="48"> ` : ""; };
+  if (n && TILE_IMG[n]) return TILE_IMG[n];
+  const g = groupItems("add", grp), first = [...g.cust, ...g.stock].find((x) => itemImg(x)); return first ? itemImg(first) : ""; } // no tile picture: the group's first vehicle icon
+/* Vehicle icons: the game's own 128-pixel icon for every base model ("m", by model id) and every standout ("s", by
+   name), supplied by a player; the Paul Walker car's icon was made from the player's own photos. */
+const VEH_IMG = (() => { try { return JSON.parse($("#vehicons").textContent); } catch (e) { return { m: {}, s: {} }; } })();
+const modelImg = (id) => (id ? VEH_IMG.m[id] || VEH_IMG.m[id.split("_")[0]] || "" : ""); // e.g. montagne_police, elegy_venturas: the base model's icon
+const itemImg = (x) => (x.preset !== undefined ? VEH_IMG.s[x.name] || modelImg(x.model) : modelImg(x.id)) || "";
+const carImg = (v) => (v.special && VEH_IMG.s[v.special.name]) || (v.car && modelImg(v.car.id)) || "";
+const carIcon = (v) => { const i = carImg(v); return i ? `<img class="caricon" src="${i}" alt="" width="56" height="56"> ` : ""; };
 function grpLabel(grp) {
   if (grp === "all") return ["🚘", "All vehicles"];
   const [k, v] = grp.split(":");
@@ -810,10 +822,19 @@ function vcat(kind, target) {
   const [ic, l] = grpLabel("all");
   return `<div class="vpick" data-kind="${kind}" data-for="${target}" data-grp="all" data-tab="Cars"><button type="button" class="vpickbtn" data-act="vpick" aria-expanded="false"><span class="vpi">${ic}</span> <span class="vpl2">${l} (${vcount(kind, "all")})</span> <i>Choose by game menu ▾</i></button><div class="vpanel" hidden></div></div>`;
 }
+function vvehTile(x) { const stock = x.preset === undefined, img = itemImg(x);
+  const val = stock ? x.id : `${x.model}|${x.parts ? "special" : "preset"}:${x.preset}`;
+  const tag = stock ? `stock${x.source === "build" && !x.tested ? ", untested" : ""}` : `custom${x.parts ? " ★" : ""}`;
+  return `<button type="button" class="vveh${stock ? "" : " std"}" data-act="vveh" data-val="${esc(val)}" title="${esc(x.about || x.name)}">${img ? `<img src="${img}" alt="">` : '<span class="vti">🚘</span>'}<b>${esc(x.name)}</b><small>${tag}${AKA[x.id] ? ` · ${esc(AKA[x.id])}` : AKA_VERSION[x.name] ? ` · ${esc(AKA_VERSION[x.name])}` : ""}</small></button>`; }
+function vvehPanel(kind, grp) { const { stock, cust } = groupItems(kind, grp), [, l] = grpLabel(grp);
+  return `<div class="vphead"><span>Progress / Vehicles /</span> ${esc(l)}</div><div class="row" style="margin-bottom:10px"><button type="button" class="vpl" data-act="vtab" data-vt="${grpTab(grp)}">◀ Back</button><span style="opacity:.8">Tap a vehicle to pick it</span></div>
+<div class="vgrid vvehs">${[...cust, ...stock].map(vvehTile).join("")}</div><div class="row vpfoot"><button type="button" class="btn small" data-act="vpick">Close</button></div>`; }
 function vpickAct(t) { // clicks inside a picker: open/close, change tab, pick a tile
   const box = t.closest(".vpick"), kind = box.dataset.kind, pan = box.querySelector(".vpanel"), btn = box.querySelector(".vpickbtn");
   const show = (tab) => { box.dataset.tab = tab; pan.innerHTML = vpanel(kind, tab, box.dataset.grp); pan.hidden = false; btn.setAttribute("aria-expanded", "true"); };
   if (t.dataset.act === "vpick") { if (pan.hidden) show(box.dataset.tab); else { pan.hidden = true; btn.setAttribute("aria-expanded", "false"); } return; }
+  if (t.dataset.act === "vveh") { const sel = $(`#${box.dataset.for}`); if (!sel) return; sel.value = t.dataset.val; vchosen(box, sel);
+    pan.hidden = true; btn.setAttribute("aria-expanded", "false"); sel.focus(); return; }
   if (t.dataset.act === "vtab") { let tab = t.dataset.vt;
     if (!tab) { const ok = VPTABS.filter((x) => vcount(kind, x === "Standout" ? "std" : "tab:" + x)); tab = ok[(ok.indexOf(box.dataset.tab) + Number(t.dataset.step) + ok.length) % ok.length]; }
     show(tab); return; }
@@ -821,7 +842,16 @@ function vpickAct(t) { // clicks inside a picker: open/close, change tab, pick a
   box.dataset.grp = grp; if (grp !== "all" && grp !== "other") box.dataset.tab = grpTab(grp);
   if (sel) { sel.innerHTML = vehOpts(kind, grp); sel.classList.remove("lazy"); }
   box.querySelector(".vpi").textContent = ic; box.querySelector(".vpl2").textContent = `${grp.startsWith("cls:") ? box.dataset.tab + " › " : grp.startsWith("std:") ? "Standout › " : ""}${l} (${vcount(kind, grp)})`;
+  if (sel) vchosen(box, sel);
+  if (grp !== "all" && grp !== "other") { pan.innerHTML = vvehPanel(kind, grp); pan.scrollIntoView && pan.scrollIntoView({ block: "nearest" }); return; } // show the group's vehicles, as the game does
   pan.hidden = true; btn.setAttribute("aria-expanded", "false"); if (sel) sel.focus();
+}
+function vchosen(box, sel) { // the picked vehicle's icon beside the list
+  const v = sel.value || "", [m, lk] = v.split("|"); let img = "";
+  if (lk) { const pre = Number(lk.split(":")[1]) >>> 0, x = (VLISTS ? VLISTS.std : []).find((y) => y.preset >>> 0 === pre); img = x ? itemImg(x) : modelImg(m); } else img = modelImg(m);
+  let el = box.parentNode.querySelector(`img.vchosen[data-for="${box.dataset.for}"]`);
+  if (!el) { el = document.createElement("img"); el.className = "vchosen"; el.dataset.for = box.dataset.for; el.alt = ""; sel.before(el); }
+  if (img) { el.src = img; el.hidden = false; } else el.hidden = true;
 }
 function swapOpts() { return vehOpts("swap"); }
 function addOpts() { return vehOpts("add"); }
@@ -851,7 +881,7 @@ function pVehicles(js) {
     return { chip, n, foreign }; };
   const row = (v) => `<div class="vcar${isP(v) ? " prim" : ""}">
 <button type="button" class="star${isP(v) ? " on" : ""}" data-act="primary" data-n="${v.n}"${isP(v) || !P || P.n < 0 ? " disabled" : ""} title="${isP(v) ? "The story's primary car" : !P || P.n < 0 ? "No story car in this save" : "Copy this car into the story car's place"}" aria-label="${isP(v) ? "Primary story car" : "Make primary story car"}">${isP(v) ? "★" : "☆"}</button>
-<div class="vname">${carIcon(v.modelHash)}<b>${carName(v.car, v.modelHash)}</b> ${look(v).chip}${v.owned ? "" : ' <span class="chip">not registered: won\'t stay</span>'}${v.damage ? ' <span class="chip">damaged</span>' : ""}${plates[v.plate] > 1 ? ' <span class="chip t">duplicate</span>' : ""}<br><span class="dim">${esc(v.car ? v.car.cls : "")}${who(v) ? ` · ${who(v)}` : ""}</span></div>
+<div class="vname">${carIcon(v)}<b>${carName(v.car, v.modelHash)}</b> ${look(v).chip}${v.owned ? "" : ' <span class="chip">not registered: won\'t stay</span>'}${v.damage ? ' <span class="chip">damaged</span>' : ""}${plates[v.plate] > 1 ? ' <span class="chip t">duplicate</span>' : ""}<br><span class="dim">${esc(v.car ? v.car.cls : "")}${who(v) ? ` · ${who(v)}` : ""}</span></div>
 <label class="vplate"><span class="dim">Plate</span><input class="q plate" maxlength="8" aria-label="Plate of vehicle ${v.n + 1}" data-act="plate" data-n="${v.n}" value="${esc(v.plate.replace(/\s+/g, " ").trim())}" title="Up to 3, a space, then exactly 3 (like LUC 123)">${v.owned ? '<span class="dim" style="display:block;font-size:12px;max-width:170px">edits on registered cars haven\'t shown in game yet</span>' : G6.plateReverts(v.plate) ? '<span class="dim" style="display:block;font-size:12px">shows its registered plate</span>' : ""}</label>
 <details class="vact"><summary>Actions</summary>
 ${v.owned ? `<div class="row">${vcat("swap", `sw-${v.n}`)}<select id="sw-${v.n}" class="lazy" data-opts="swap" aria-label="Swap this car for"><option>Loading…</option></select><button class="btn small" type="button" data-act="swapcar" data-n="${v.n}">Swap in</button></div><p class="hint">Turns this car into another model or a standout, keeping its plate, spot and registration.</p>` : ""}
@@ -862,7 +892,7 @@ ${look(v).n ? `<div class="row"><button class="btn small" type="button" data-act
   const outside = V.filter((v) => !v.garage);
   const pv = P && P.n >= 0 ? V[P.n] : null;
   const primCard = `<section class="card primcard"><h3><span class="star on" aria-hidden="true">★</span> Primary story car</h3>
-${pv ? `<p>${carIcon(pv.modelHash)}<b style="font-size:20px">${carName(pv.car, pv.modelHash)}</b> ${look(pv).chip} <span class="mono dim">${esc(pv.plate.trim())}</span>${look(pv).n ? ` <button class="btn small" type="button" data-act="vreset" data-n="${pv.n}">Reset to stock</button>` : ""}</p>
+${pv ? `<p>${carIcon(pv)}<b style="font-size:20px">${carName(pv.car, pv.modelHash)}</b> ${look(pv).chip} <span class="mono dim">${esc(pv.plate.trim())}</span>${look(pv).n ? ` <button class="btn small" type="button" data-act="vreset" data-n="${pv.n}">Reset to stock</button>` : ""}</p>
 <div class="row">${vcat("swap", "primto")}<select id="primto" aria-label="Swap in a vehicle as the primary story car">${swapOpts()}</select><button class="btn primary" type="button" data-act="swapcar" data-n="${pv.n}" data-sel="primto">Swap in</button></div>
 <p class="hint">The car the story treats as yours: the one waiting by the safehouse before garages and second cars unlock. Swap in replaces it in its place, so the story keeps it: pick a kind of vehicle first, then a <b>stock</b> model (plain, from the factory) or a <b>custom</b> standout version (★ = its real look is known). The old car's mod-shop parts come off in the swap, so the new one isn't painted with them. To make a car below the story car, tap its ☆: the game ties the story to this slot, not to a car, so the editor copies that car's exact record here (moving the story to another slot doesn't hold in game: tested 2 December). Experimental: keep your original zip.</p>`
     : P ? '<p class="hint">The game names a primary car, but it has no saved record here.</p>' : '<p class="hint">This save has no primary-car record yet.</p>'}</section>`;
@@ -1001,7 +1031,7 @@ document.addEventListener("toggle", (ev) => { const d = ev.target; if (!d.open |
 document.addEventListener("click", (ev) => {
   const t = ev.target.closest("button,[data-rec]");
   if (!t) return;
-  if (t.closest(".vpick") && /^(vpick|vtab|vtile)$/.test(t.dataset.act || "")) { vpickAct(t); return; }
+  if (t.closest(".vpick") && /^(vpick|vtab|vtile|vveh)$/.test(t.dataset.act || "")) { vpickAct(t); return; }
   if (t.matches(".rec")) { S.rec = Number(t.dataset.rec); S.preview = null; render(); }
   else if (t.dataset.tab) { S.tab = t.dataset.tab; tabs(); panel(); }
   else if (t.dataset.v) { $("#amount").value = Number(t.dataset.v).toLocaleString("en-US"); preview(); }
@@ -1072,6 +1102,7 @@ document.addEventListener("click", (ev) => {
 });
 document.addEventListener("change", (ev) => {
   const t = ev.target, a = t.dataset.act;
+  if (t.tagName === "SELECT" && t.id) { const box = document.querySelector(`.vpick[data-for="${t.id}"]`); if (box) vchosen(box, t); }
   if (t.id === "file") { if (t.files.length) load(t.files); t.value = ""; }
   else if (t.id === "target") { S.file = t.value; S.rec = 0; S.preview = null; S.hits = []; S.findQ = ""; render(); }
   else if (/^addammo\d$/.test(t.id)) { const q = $(`#addammoq${t.id.slice(-1)}`); if (q) q.value = t.selectedOptions[0].dataset.q; }

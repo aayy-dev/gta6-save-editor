@@ -80,3 +80,7 @@ The full base-model vehicle compendium list (data/vehicle_compendium.json) is fr
 Tile pictures (data/tile_icons/): images of the Progress > Vehicles menu from Grand Theft Auto VI, supplied by a
 player. They are Rockstar Games' artwork, not covered by this project's GPL-3.0 licence, and are used only to label the
 editor's vehicle picker. Rockstar Games and Take-Two Interactive own them.
+
+Vehicle icons (data/vehicle_icons/): the game's own icon for each base model and standout vehicle, also supplied by a
+player, under the same terms: Rockstar's artwork, not GPL. Exception: standouts/HAD YOU Penumbra FF (Paul Walker
+car).jpg was made from the player's own screenshots of their car.
