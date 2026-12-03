@@ -98,3 +98,4 @@ GPL-3.0 (see LICENSE and NOTICE).
 - **Missing ammo**: launchers and thrown weapons have nothing to fire without an ammo row; one button adds RPG, grenade launcher, speargun, frag, sticky bomb, molotov and flash grenade rows at the game's limits.
 - **100% tab**: sections side by side on tablets; every line opens to its own items (hoops, races, animals, vehicles, cards, robbery locations...) with what the save says about each; tick items and complete just those.
 - **Gun finishes & extra parts** (Save Garage 1.42's table), **missed event** re-offer (1010 x Grotti Collab, tested in game), and the **plate rule** (right half must be a full 3 or the game shows the registered plate).
+- **Registration and wear rows for added cars** (Save Garage 1.43, from Neon Tide's and NexusRisen's findings, tested on PS5 in garages): every road car the editor adds or registers gets the `slotid_registration` row and five base wear rows, so it doesn't spawn red/WANTED.

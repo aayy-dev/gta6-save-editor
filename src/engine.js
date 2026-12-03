@@ -786,7 +786,7 @@ const G6 = (() => {
     const row = arr(O[K.ITEM]).length;
     const vals = { [K.ID]: g.toString(), [K.CAT]: String(pidx), [K.ITEM]: String(ex.item !== undefined ? ex.item >>> 0 : ITEM_OF_MODEL[mid]), [K.OWNER]: "576059957", [K.QTY]: "1",
       [K.FLAGS]: out ? "true" : "false", $0x3ac987de: "0", $0xc63eb2eb: "0", $0x851442d9: String(ex.cfg !== undefined ? ex.cfg : CONFIG_OF_MODEL[mid]), $0xb3d46c50: String(ex.nick1 || 0), $0xa5a2cfed: String(ex.nick2 || 0),
-      $0xd65b1f97: String(v.id | 0), $0x28ce0fff: out ? "2080" : "32", $0xfb1eff6a: out ? String(JASON | 0) : "0", $0xb4ca9f4d: out ? "0" : String(place | 0),
+      $0xd65b1f97: String(v.id | 0), $0x28ce0fff: out ? "2080" : "48", $0xfb1eff6a: out ? String(JASON | 0) : "0", $0xb4ca9f4d: out ? "0" : String(place | 0),
       $0xa0481ea1: "0", $0xcba9e511: String(ex.preset || 0), $0x953769aa: "true", $0x6a775761: String(joaat(`reg:${v.id}:${seed}`) | 0) };
     for (const key of Object.keys(O)) if (!(key in vals)) throw new Error(`owned list has an unexpected column ${key}`);
     for (const key of Object.keys(O)) {
@@ -797,6 +797,20 @@ const G6 = (() => {
     }
     const ip = [...base, MONEY.ITEMS, "$data"];
     js.setTokens(ip, js.tokens(ip).concat(String(row * 16 + 2)));
+    addCarChildRows(js, g, mid, ex.air);
+  }
+  /* Rows the game hangs under an owned road vehicle, as Save Garage found (NotHGM, GPL-3.0; registration and wear-row
+     findings from Neon Tide and NexusRisen; PS5-tested in garages): a registration row, without which an added car
+     spawns red/WANTED, and five base wear rows for four-wheeled civilian cars. None for bikes, boats or aircraft. */
+  const REG_ITEM = 0x1b0f3a0e, REG_SLOT = 0x7c8b37cc, WEAR_ROWS = [["bodywork", 0x7521f812], ["engine", 0xf976a238], ["interior", 0xd43ad209], ["wheels", 0x9b13bceb], ["tires", 0x7e417c7c]];
+  function addCarChildRows(js, guid, mid, air, reg = true) {
+    const c = car(joaat(mid) >>> 0), cls = ((c && c.cls) || "").toLowerCase();
+    if (air || /plane|helicopter|aircraft|boat|trailer|train|bicycle|cycle/.test(cls)) return 0;
+    const inv = invRaw(js, 0), pi = inv.parentIndex(String(guid)); let n = 0;
+    if (reg && !inv.kidsOfGuid(String(guid)).some((r) => inv.slot(r) === REG_SLOT)) { inv.addRow(pi, REG_ITEM, REG_SLOT, 1, true); n++; }
+    if (!/motorcycle|bike/.test(cls)) for (const [kind, item] of WEAR_ROWS) { const sl = joaat(`slotid_vmod_${mid}_base_wear_${kind}`) >>> 0;
+      if (!inv.kidsOfGuid(String(guid)).some((r) => inv.slot(r) === sl)) { inv.addRow(pi, item, sl, 1, false); n++; } }
+    inv.save(); return n;
   }
   function registerVehicle(js, n, seed = Date.now(), place = "outside") {
     const v = vehicles(js)[n];
@@ -897,7 +911,7 @@ const G6 = (() => {
     const text = `{"$0x1b60404d":${id},"$0x68c27e33":1,"$0x5405a4f4":${crc32(bytes)},"$0x08ccb621":{"$content":"char_array","$data":[${Array.from(bytes).join(",")}]}}`;
     appendToList(js, ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3"], text);
     const at = js.block(K.VEH_BLOCK).$0x74b31be3.length - 1, v = vehicles(js)[at];
-    addOwnedRow(js, v, mid, place, seed, { item, cfg: B.config | 0, preset: preset ? preset | 0 : 0, nick1, nick2 });
+    addOwnedRow(js, v, mid, place, seed, { item, cfg: B.config | 0, preset: preset ? preset | 0 : 0, nick1, nick2, air: B.air });
     return { n: at, model: B.name, where: vehicles(js)[at].where, plate, built: true, tested: B.sure, air: B.air };
   }
   function addVehicle(js, mid, place, seed = Date.now(), look = "") {
@@ -1019,7 +1033,7 @@ const G6 = (() => {
     const item = src === "copy" ? ITEM_OF_MODEL[mid] >>> 0 : B.item >>> 0, cfg = src === "copy" ? CONFIG_OF_MODEL[mid] | 0 : B.config | 0;
     if (!fromRec && ownedLinks(js).some((o) => o.id !== v.id && o.item >>> 0 === item)) throw new Error(`this save already has a ${B ? B.name : mid}`);
     if (B && B.air) throw new Error("aircraft can't replace a car");
-    let cleared = 0; try { cleared = resetVehicleParts(js, n).removed; } catch (e) {}
+    let cleared = 0, hadWear = false; try { const r0 = resetVehicleParts(js, n, true); cleared = r0.removed; hadWear = r0.hadWear; } catch (e) {}
     const list = js.block(K.VEH_BLOCK).$0x74b31be3, rec = list[n], old = Uint8Array.from(arr(rec.$0x08ccb621), (x) => x & 255);
     const footer = old.length >= 12 ? new DataView(old.buffer).getUint32(old.length - 8, true) : 0, plate = v.plate.length === 8 ? v.plate : (v.plate.trim() || "VC1  000").padEnd(8, " ");
     let bytes = fromRec ? fromRec.bytes : src === "copy" ? Uint8Array.from(atob(T.b), (c) => c.charCodeAt(0)) : buildRecord(B.spec, B.hash, B.parts.filter((p) => p >>> 0 !== BUILDS.omit >>> 0), plate, footer);
@@ -1037,22 +1051,27 @@ const G6 = (() => {
         if (typeof val === "number" && (val | 0) === (oldSerial | 0) && val !== 0) { const [k2, a2, z2] = js.span(path.concat(key)); js.replaceSpan(k2, a2, z2, enc.encode(String(cfg | 0))); moved++; }
         else if (val && typeof val === "object") walk(val, path.concat(Array.isArray(o) ? Number(key) : key)); } };
       const obj = root.reduce((o, x) => o[x], js.doc()); walk(obj, root); }
+    if (hadWear) { try { const lk = ownedLinks(js).find((o) => o.id === v.id), kk = js.codeIndex(K.PED_BLOCK);
+      const g = js.tokens(["CodeSaveBlocks", kk, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, lk.rec, OWNED, K.ID, "$data"])[lk.i]; addCarChildRows(js, g, mid, false, false); } catch (e) {} }
     return { cleared, from: v.car ? v.car.name : "car", to: vname || (TEMPLATES[mid] && TEMPLATES[mid].name) || (car(joaat(mid)) || B || { name: mid }).name, plate, tracking: moved, built: src === "build" };
   }
   /* A car's mod-shop parts are rows under its owned-list row. Reset to stock deletes them (the trunk and anything with
      rows under it stays), so the record's own look shows: a stock model looks stock, a standout looks like itself.
      A swap does this first, because the game applied the old car's paint and parts to the new model. */
   const TRUNK_SLOT = joaat("slotid_trunk") >>> 0;
-  function carParts(js, n) {
+  function carParts(js, n, all = false) {
     const v = vehicles(js)[n]; if (!v) throw new Error("that vehicle isn't in this save");
     const link = ownedLinks(js).find((o) => o.id === v.id); if (!link) return { v, link: null, rows: [], inv: null };
     const k = js.codeIndex(K.PED_BLOCK), g = js.tokens(["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, link.rec, OWNED, K.ID, "$data"])[link.i];
-    const inv = invRaw(js, link.rec), rows = inv.kidsOfGuid(g).filter((r) => inv.slot(r) !== TRUNK_SLOT && !inv.isParent(r));
+    const own = v.car ? new Set(WEAR_ROWS.map(([kind]) => joaat(`slotid_vmod_${v.car.id}_base_wear_${kind}`) >>> 0)) : new Set();
+    const inv = invRaw(js, link.rec), rows = inv.kidsOfGuid(g).filter((r) => inv.slot(r) !== TRUNK_SLOT && inv.slot(r) !== REG_SLOT && (all || !own.has(inv.slot(r))) && !inv.isParent(r));
     return { v, link, rows, inv };
   }
-  function resetVehicleParts(js, n) {
-    const { v, link, rows, inv } = carParts(js, n); if (!link) throw new Error("only a registered car has mod-shop parts");
-    const removed = inv.removeRows(rows); inv.save(); return { name: v.car ? v.car.name : "car", removed };
+  function resetVehicleParts(js, n, all = false) {
+    const { v, link, rows, inv } = carParts(js, n, all); if (!link) throw new Error("only a registered car has mod-shop parts");
+    const wear = all && v.car ? new Set(WEAR_ROWS.map(([kind]) => joaat(`slotid_vmod_${v.car.id}_base_wear_${kind}`) >>> 0)) : new Set();
+    const hadWear = rows.some((r) => wear.has(inv.slot(r)));
+    const removed = inv.removeRows(rows); inv.save(); return { name: v.car ? v.car.name : "car", removed, hadWear, guid: null };
   }
   /* ScriptVehicleTracking > $0x3d57e495: AccessState 7b9efab1 and $0x4bdf9597, which is 1 in every save of an early story
      (where only the story car exists) and 2 in every later one, including the saves where added cars showed up in game.
@@ -2434,6 +2453,6 @@ const G6 = (() => {
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
-      if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
+      if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
 if (typeof module !== "undefined") module.exports = G6;
