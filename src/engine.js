@@ -885,8 +885,8 @@ const G6 = (() => {
     Object.entries(BUILDS.presets || {}).filter(([h, v]) => v[0] === mid && !withParts.has(parseInt(h, 16) >>> 0)).forEach(([h, v]) => out.push({ id: `preset:${parseInt(h, 16) >>> 0}`, name: v[1], about: v[2] + " Standout vehicle: the row names this version; its paint and parts aren't known, so it may come out looking stock." }));
     return out;
   }
-  function standouts() { const wp = new Set((BUILDS.specials || []).map((x) => x.preset >>> 0));
-    return Object.entries(BUILDS.presets || {}).map(([h, v]) => ({ model: v[0], preset: parseInt(h, 16) >>> 0, name: v[1], about: v[2], ok: !!vehicleSource(v[0]), parts: wp.has(parseInt(h, 16) >>> 0) && !!BUILDS.builds[v[0]] }))
+  function standouts() { const wp = new Set((BUILDS.specials || []).map((x) => x.preset >>> 0)), unsure = new Set((BUILDS.specials || []).filter((x) => x.unconfirmed).map((x) => x.preset >>> 0));
+    return Object.entries(BUILDS.presets || {}).map(([h, v]) => ({ model: v[0], preset: parseInt(h, 16) >>> 0, name: v[1], about: v[2], ok: !!vehicleSource(v[0]), parts: wp.has(parseInt(h, 16) >>> 0) && !!BUILDS.builds[v[0]], unsure: unsure.has(parseInt(h, 16) >>> 0) }))
     .sort((a, b) => a.name.localeCompare(b.name)); }
   function buildVehicle(js, mid, place, seed, look) {
     const B0 = BUILDS.builds[mid];

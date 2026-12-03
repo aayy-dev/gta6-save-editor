@@ -781,7 +781,7 @@ function vehOpts(kind, grp = "all") {
   const { stock, cust } = groupItems(kind, grp);
   const mname = (m) => (G6.car(G6.joaat(m)) || { name: m }).name;
   const catTag = (x) => (grp.startsWith("std:") ? "" : stdCat(x) >= 0 ? ` · ${STD_CATS[stdCat(x)][0]}` : "");
-  return `${stock.length ? `<optgroup label="Stock: the plain model (${stock.length})">${stock.map((c) => `<option value="${c.id}">${esc(c.name)}${esc(aka(c.id))} · stock${c.source === "build" ? (c.air ? ", aircraft" : "") + (c.tested ? "" : ", untested") : ""}</option>`).join("")}</optgroup>` : ""}${cust.length ? `<optgroup label="Custom: standout versions (${cust.length}; ★ = real look known)">${cust.map((x) => `<option value="${x.model}|${x.parts ? "special" : "preset"}:${x.preset}" title="${esc(x.about)}">${x.parts ? "★ " : ""}${esc(x.name)}${AKA_VERSION[x.name] ? ` (${esc(AKA_VERSION[x.name])})` : ""} · custom ${esc(mname(x.model))}${esc(aka(x.model))}${esc(catTag(x))}</option>`).join("")}</optgroup>` : ""}` || '<option value="">Nothing in this group</option>';
+  return `${stock.length ? `<optgroup label="Stock: the plain model (${stock.length})">${stock.map((c) => `<option value="${c.id}">${esc(c.name)}${esc(aka(c.id))} · stock${c.source === "build" ? (c.air ? ", aircraft" : "") + (c.tested ? "" : ", untested") : ""}</option>`).join("")}</optgroup>` : ""}${cust.length ? `<optgroup label="Custom: standout versions (${cust.length}; ★ = real look known)">${cust.map((x) => `<option value="${x.model}|${x.parts ? "special" : "preset"}:${x.preset}" title="${esc(x.about)}">${x.parts ? "★ " : ""}${esc(x.name)}${x.unsure ? " (look unconfirmed)" : ""}${AKA_VERSION[x.name] ? ` (${esc(AKA_VERSION[x.name])})` : ""} · custom ${esc(mname(x.model))}${esc(aka(x.model))}${esc(catTag(x))}</option>`).join("")}</optgroup>` : ""}` || '<option value="">Nothing in this group</option>';
 }
 const VCOUNT = {};
 function vcount(kind, grp) { const k = kind + "|" + grp; if (VCOUNT[k] === undefined) { const g = groupItems(kind, grp); VCOUNT[k] = g.stock.length + g.cust.length; } return VCOUNT[k]; }
@@ -839,7 +839,7 @@ function vcat(kind, target) {
 }
 function vvehTile(x) { const stock = x.preset === undefined, img = itemImg(x);
   const val = stock ? x.id : `${x.model}|${x.parts ? "special" : "preset"}:${x.preset}`;
-  const tag = stock ? `stock${x.source === "build" && !x.tested ? ", untested" : ""}` : `custom${x.parts ? " ★" : ""}`;
+  const tag = stock ? `stock${x.source === "build" && !x.tested ? ", untested" : ""}` : `custom${x.parts ? " ★" : ""}${x.unsure ? " · look unconfirmed" : ""}`;
   return `<button type="button" class="vveh${stock ? "" : " std"}" data-act="vveh" data-val="${esc(val)}" title="${esc(x.about || x.name)}">${img ? `<img src="${img}" alt="">` : '<span class="vti">🚘</span>'}<b>${esc(x.name)}</b><small>${tag}${AKA[x.id] ? ` · ${esc(AKA[x.id])}` : AKA_VERSION[x.name] ? ` · ${esc(AKA_VERSION[x.name])}` : ""}</small>${stock && vstatLine(x.id) ? `<small class="vstat">🏁 ${esc(vstatLine(x.id))}</small>` : ""}</button>`; }
 function vvehPanel(kind, grp) { const { stock, cust } = groupItems(kind, grp), [, l] = grpLabel(grp);
   return `<div class="vphead"><span>Progress / Vehicles /</span> ${esc(l)}</div><div class="row" style="margin-bottom:10px"><button type="button" class="vpl" data-act="vtab" data-vt="${grpTab(grp)}">◀ Back</button><span style="opacity:.8">Tap a vehicle to pick it</span></div>
