@@ -309,7 +309,7 @@ G6.setWardrobe(JSON.parse($("#wardrobedata").textContent));
 G6.setVehicleMods(JSON.parse($("#vmoddata").textContent));
 G6.setItemData(JSON.parse($("#itemdata").textContent));
 G6.setGunVariants(JSON.parse($("#gvardata").textContent));
-G6.setCompendium(JSON.parse($("#compdata").textContent));
+G6.setCompendium(JSON.parse($("#compdata").textContent)); // the Vehicles tab reads its standoutCats too
 const MOTION_KEY = "g6.motion";
 function setMotion(m) { document.documentElement.dataset.motion = m; $("#motion").value = m; try { localStorage.setItem(MOTION_KEY, m); } catch (e) {} }
 { let m = null; try { m = localStorage.getItem(MOTION_KEY); } catch (e) {}
@@ -703,19 +703,51 @@ const AKA = { tempesta: "Lamborghini Huracán", cheetah2: "Ferrari Testarossa", 
   penumbraff: "Mitsubishi Eclipse", ganado: "Ford Ranchero", cypher: "BMW M2", slamvan: "Ford F-100" };
 const AKA_VERSION = { "Enforcer Coquette": "police Corvette", "HAD YOU Penumbra FF (Paul Walker car)": "Fast & Furious Eclipse" };
 const aka = (id) => (AKA[id] ? ` (${AKA[id]})` : "");
-const VGROUPS = [["all", "All vehicles"], ["custom", "Custom only (standouts)"], ["van", "Vans"], ["truck", "Pickups & trucks"], ["suv", "SUVs & off-road"], ["muscle", "Muscle & classics"], ["sports", "Sports & super"], ["sedan", "Sedans, coupes & compacts"], ["emergency", "Emergency, police & military"], ["bike", "Motorcycles & bikes"], ["air", "Aircraft"], ["other", "Other"]];
-function vgroup(cls) { const c = (cls || "").toLowerCase();
-  return /van/.test(c) ? "van" : /pickup|industrial|commercial|utility/.test(c) ? "truck" : /suv|off-road/.test(c) ? "suv" : /muscle|sports classic/.test(c) ? "muscle" : /sport|super/.test(c) ? "sports"
-    : /sedan|coupe|compact/.test(c) ? "sedan" : /emergency|police|service|military/.test(c) ? "emergency" : /motorcycle|bike|bicycle/.test(c) ? "bike" : /plane|helicopter|aircraft/.test(c) ? "air" : "other"; }
+/* The game's own Progress > Vehicles menu: tabs CARS, BIKES, WATERCRAFT, AIRCRAFT, SERVICE and STANDOUT, with the
+   classes in game order (checked on a PS5 screen, 2 December) and the 25 standout categories (allthings.how's list of
+   the menu; all 280 standouts in our data match). Trailers and trains aren't in the menu: "Not in the Progress menu". */
+const VTABS = [["Cars", [["Coupes", "Coupes"], ["Muscle Cars", "Muscle Cars"], ["Off-Road Vehicles", "Off-Road"], ["Pickups", "Pickups"], ["Sedans", "Sedans"], ["Sports", "Sports Cars"], ["Supercars", "Supercars"], ["SUVs", "SUVs"], ["Vans", "Vans"]]],
+  ["Bikes", [["Bikes", "Bikes"]]], ["Watercraft", [["Watercraft", "Watercraft"]]], ["Aircraft", [["Aircraft", "Aircraft"]]],
+  ["Service", [["Trucks", "Trucks"], ["Utility", "Utility"], ["Emergency", "Emergency"], ["Military", "Military"], ["Industrial", "Industrial"], ["Transport Vehicles", "Transport"]]]];
+const COMPDATA = JSON.parse($("#compdata").textContent);
+const STD_CATS = COMPDATA.standoutCats || [], STD_CAT_OF = {};
+STD_CATS.forEach(([n, hs], i) => hs.forEach((h) => { STD_CAT_OF[parseInt(h, 16) >>> 0] = i; }));
+const TAB_OF = {}; VTABS.forEach(([t, cs]) => cs.forEach(([c]) => { TAB_OF[c] = t; }));
+const stdCat = (x) => (STD_CAT_OF[x.preset >>> 0] ?? -1);
+const PAGE_OF = {}; (COMPDATA.pages || []).forEach((p) => p[3].forEach((m) => { PAGE_OF[m] = p[0]; }));
+Object.entries(COMPDATA.uncountedPages || {}).forEach(([p, ms]) => ms.forEach((m) => { PAGE_OF[m] = PAGE_OF[m] || p; }));
+const BUILD_CLS = { sedan: "Sedans", pickup: "Pickups", suv: "SUVs", motorcycle: "Bikes", bicycle: "Bikes", muscle: "Muscle Cars", "sports classic": "Muscle Cars", coupe: "Coupes", compact: "Coupes", sports: "Sports", van: "Vans", helicopter: "Aircraft", plane: "Aircraft", super: "Supercars", "off-road": "Off-Road Vehicles", military: "Military", emergency: "Emergency", police: "Emergency", commercial: "Trucks", industrial: "Industrial", utility: "Utility", service: "Utility" };
+function menuCls(m, cls) { // the game's own page for a model first, then our model list's class, then the build's class
+  if (PAGE_OF[m]) return PAGE_OF[m]; const c = (G6.car(G6.joaat(m)) || {}).cls; if (c && c !== "Unclassified") return c;
+  if (BUILD_CLS[(cls || "").toLowerCase()]) return BUILD_CLS[cls.toLowerCase()];
+  if (/police/i.test(m)) return "Emergency"; const base = m.split("_")[0]; // e.g. elegy_venturas, the GTA+ Elegy: a Coupe
+  return PAGE_OF[base] || (G6.car(G6.joaat(base)) || {}).cls || cls || c || ""; }
+function inGroup(grp, cls) { // stock models and standouts by their model's class
+  if (grp === "all") return true; const [k, v] = grp.split(":");
+  return k === "tab" ? TAB_OF[cls] === v : k === "cls" ? cls === v : k === "other" ? !TAB_OF[cls] : false; }
+let VLISTS = null; // the model and standout lists, built once (vcat counts every group)
 function vehOpts(kind, grp = "all") {
-  const cars = G6.addableCars().filter((c) => kind === "add" || !c.air), cls = Object.fromEntries(cars.map((c) => [c.id, c.cls]));
-  const inG = (c) => grp === "all" || grp === "custom" || vgroup(c) === grp;
-  const stock = grp === "custom" ? [] : cars.filter((c) => inG(c.cls));
-  const cust = G6.standouts().filter((x) => x.ok && inG(cls[x.model] || (G6.car(G6.joaat(x.model)) || {}).cls));
+  VLISTS = VLISTS || { cars: G6.addableCars(), std: G6.standouts() };
+  const cars = VLISTS.cars.filter((c) => kind === "add" || !c.air), cls = Object.fromEntries(cars.map((c) => [c.id, c.mcls = c.mcls || menuCls(c.id, c.cls)]));
+  const std = grp === "std" || grp.startsWith("std:");
+  const stock = std ? [] : cars.filter((c) => inGroup(grp, c.mcls));
+  const mcls = (m) => cls[m] || menuCls(m);
+  const cust = VLISTS.std.filter((x) => x.ok && (grp === "std" ? true : grp === "std:x" ? stdCat(x) < 0 : std ? stdCat(x) === Number(grp.slice(4)) : inGroup(grp, mcls(x.model))));
   const mname = (m) => (G6.car(G6.joaat(m)) || { name: m }).name;
-  return `${stock.length ? `<optgroup label="Stock: the plain model (${stock.length})">${stock.map((c) => `<option value="${c.id}">${esc(c.name)}${esc(aka(c.id))} · stock${c.source === "build" ? (c.air ? ", aircraft" : "") + (c.tested ? "" : ", untested") : ""}</option>`).join("")}</optgroup>` : ""}${cust.length ? `<optgroup label="Custom: standout versions (${cust.length}; ★ = real look known)">${cust.map((x) => `<option value="${x.model}|${x.parts ? "special" : "preset"}:${x.preset}" title="${esc(x.about)}">${x.parts ? "★ " : ""}${esc(x.name)}${AKA_VERSION[x.name] ? ` (${esc(AKA_VERSION[x.name])})` : ""} · custom ${esc(mname(x.model))}${esc(aka(x.model))}</option>`).join("")}</optgroup>` : ""}` || '<option value="">Nothing in this group</option>';
+  const catTag = (x) => (grp.startsWith("std:") ? "" : stdCat(x) >= 0 ? ` · ${STD_CATS[stdCat(x)][0]}` : "");
+  return `${stock.length ? `<optgroup label="Stock: the plain model (${stock.length})">${stock.map((c) => `<option value="${c.id}">${esc(c.name)}${esc(aka(c.id))} · stock${c.source === "build" ? (c.air ? ", aircraft" : "") + (c.tested ? "" : ", untested") : ""}</option>`).join("")}</optgroup>` : ""}${cust.length ? `<optgroup label="Custom: standout versions (${cust.length}; ★ = real look known)">${cust.map((x) => `<option value="${x.model}|${x.parts ? "special" : "preset"}:${x.preset}" title="${esc(x.about)}">${x.parts ? "★ " : ""}${esc(x.name)}${AKA_VERSION[x.name] ? ` (${esc(AKA_VERSION[x.name])})` : ""} · custom ${esc(mname(x.model))}${esc(aka(x.model))}${esc(catTag(x))}</option>`).join("")}</optgroup>` : ""}` || '<option value="">Nothing in this group</option>';
 }
-function vcat(kind, target) { return `<select class="vcat" data-kind="${kind}" data-for="${target}" aria-label="Kind of vehicle">${VGROUPS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select>`; }
+const VCOUNT = {};
+function vcount(kind, grp) { const k = kind + "|" + grp; if (VCOUNT[k] === undefined) { const h = vehOpts(kind, grp); VCOUNT[k] = (h.match(/<option value="[^"]/g) || []).length; } return VCOUNT[k]; }
+let VCAT_HTML = {};
+function vcat(kind, target) {
+  if (!VCAT_HTML[kind]) { const o = (v, l) => { const n = vcount(kind, v); return n ? `<option value="${v}">${esc(l)} (${n})</option>` : ""; };
+    VCAT_HTML[kind] = `<option value="all">All vehicles (${vcount(kind, "all")})</option>`
+      + VTABS.map(([t, cs]) => { const inner = cs.length > 1 ? o("tab:" + t, "All " + t.toLowerCase()) + cs.map(([c, l]) => o("cls:" + c, l)).join("") : o("tab:" + t, t);
+        return inner ? `<optgroup label="${t}">${inner}</optgroup>` : ""; }).join("")
+      + `<optgroup label="Standout">${o("std", "All standouts")}${STD_CATS.map(([n], i) => o("std:" + i, n)).join("")}${o("std:x", "Others found in players' saves")}</optgroup>`
+      + (vcount(kind, "other") ? `<optgroup label="Not in the Progress menu">${o("other", "Trailers, trains and others")}</optgroup>` : ""); }
+  return `<select class="vcat" data-kind="${kind}" data-for="${target}" aria-label="Kind of vehicle, by the game's Progress menu tabs">${VCAT_HTML[kind]}</select>`; }
 function swapOpts() { return vehOpts("swap"); }
 function addOpts() { return vehOpts("add"); }
 function dupBanner(js) {
