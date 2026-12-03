@@ -2044,6 +2044,36 @@ const G6 = (() => {
     const v = invRaw(js, WHO_INV[who]); for (const r of plan.rows) v.addRow(v.parentIndex(r.parent), r.item, r.slot, 1, false); v.save();
     return { finishes: plan.rows.filter((r) => r.kind === "finish").length, parts: plan.rows.filter((r) => r.kind === "part").length, guns: plan.guns.length };
   }
+  /* Weapon variants: the special versions the Progress > Weapons page counts (character, reward, shop-featured and
+     Ex-Con kits, weaponkit_<gun>_<version>). A character owns one as an extra kit row under the gun (what "Add seen +
+     named" writes); the menu shows it unlocked once its kit is in the weapons compendium (type 5, flag 1), as every
+     variant in players' saves is. Variant kits outside Save Garage's 100% list don't count toward the 100% stats. */
+  const isVariantKit = (n) => /^weaponkit_/.test(n) && !/_0\d\d$/.test(n);
+  function ownedVariantKits(js) {
+    const out = new Set();
+    for (const who of ["jason", "lucia"]) { let v; try { v = invRaw(js, WHO_INV[who]); } catch (e) { continue; }
+      for (let i = 0; i < v.n(); i++) { const h = v.item(i) >>> 0, n = name(h); if (n && isVariantKit(n)) out.add(h); } }
+    return out;
+  }
+  function weaponVariants(js) {
+    const known = Object.entries(NAMES).filter(([, n]) => isVariantKit(n)).map(([h]) => parseInt(h, 16) >>> 0);
+    const listed = compListed(js, 5), owned = ownedVariantKits(js);
+    const named = ["jason", "lucia"].reduce((a, who) => a + finishPlan(js, who, true).rows.filter((r) => r.kind === "finish").length, 0);
+    return { known: known.length, unlocked: known.filter((h) => listed.has(h)).length, owned: owned.size,
+      ownedNotListed: [...owned].filter((h) => !listed.has(h)).length, addable: named,
+      locked: known.filter((h) => !listed.has(h) && !owned.has(h)).map((h) => name(h)) };
+  }
+  function unlockVariants(js) {
+    let rows = 0; for (const who of ["jason", "lucia"]) rows += addFinishes(js, who, true).finishes || 0;
+    const listed = compListed(js, 5), miss = [...ownedVariantKits(js)].filter((h) => !listed.has(h));
+    if (miss.length) {
+      compAppend(js, 5, miss, 1);
+      const kind = new Map(COMP_WEAPONS.map(([h, c]) => [parseInt(h, 16) >>> 0, c])), counted = miss.filter((h) => (kind.get(h) ?? 0) >= 1);
+      if (counted.length) { const se = new StatEdit(js); se.add("studied", "weapons", ST_OWNER, counted.length);
+        se.add("studied", 0x8dc8c123, ST_OWNER, counted.filter((h) => kind.get(h) === 2).length); se.put(TP, "weaponsdiscovered", ST_OWNER, pct32(se.get("studied", 0x8dc8c123), 50)); finishEdit(js, se); }
+    }
+    return { rows, listed: miss.length };
+  }
   /* Guns with no kit, which no compendium page lists: the Coil Shocker (the stun gun / taser) and the flare gun. Save
      Garage's recipe table (NotHGM, GPL-3.0) has both as kit-less owned weapons; their ammo rows come from Add missing
      ammo (Coil Shocker Charge, Flare Gun Ammo). */
@@ -2480,7 +2510,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
