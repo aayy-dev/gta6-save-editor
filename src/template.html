@@ -142,6 +142,10 @@ td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .vtile:hover,.vtile:focus-visible{border-color:#fff}.vtile.on{border-color:#fff;box-shadow:0 0 0 2px #ff5fa8}
 .vtile:disabled{background:#2a1050;opacity:.6;cursor:default}
 .vpfoot{margin-top:12px}.vpfoot .btn{border-color:#fff;color:#fff}
+.vtile.hasimg{padding:0;overflow:hidden;min-height:0}.vtile.hasimg b,.vtile.hasimg small{padding:0 10px}.vtile.hasimg small{padding-bottom:10px}
+.vtimg{position:relative;display:block;width:100%;aspect-ratio:16/10;overflow:hidden;margin-bottom:6px}.vtimg img{width:100%;height:100%;object-fit:cover;display:block}
+.vtile:disabled .vtimg img{filter:grayscale(1) brightness(.5)}.vtlock{position:absolute;inset:0;display:grid;place-items:center;font-size:30px}
+.caricon{vertical-align:middle;border-radius:8px;margin-right:6px}
 details.vact>summary{cursor:pointer;color:var(--pink,#ff4fa3);font-size:14px}
 .chip{display:inline-block;margin:1px 4px 1px 0;padding:1px 8px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:13px;white-space:nowrap}
 .chip.t{background:var(--pinkbg);border-color:transparent}
@@ -307,6 +311,7 @@ th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.
 <script type="application/json" id="itemdata">/*ITEMS*/</script>
 <script type="application/json" id="gvardata">/*GVAR*/</script>
 <script type="application/json" id="compdata">/*COMPENDIUM*/</script>
+<script type="application/json" id="tileicons">/*TILEICONS*/</script>
 <script>/*ENGINE*/</script>
 <script>
 {
@@ -766,6 +771,15 @@ const VICON = { Coupes: "🚗", "Muscle Cars": "🔥", "Off-Road Vehicles": "⛰
   Trucks: "🚚", Utility: "🚜", Emergency: "🚒", Military: "🪖", Industrial: "🏗️", "Transport Vehicles": "🚌", Cars: "🚗", Service: "🚒", Standout: "⭐" };
 const SICON = ["💎", "🏁", "🏆", "🏍️", "💥", "🟫", "🛞", "🌹", "🔥", "💪", "📼", "🧭", "📰", "🦅", "📣", "👑", "💖", "🇺🇸", "🐊", "🦩", "🎨", "🚓", "📸", "🚲", "📻"];
 const VPTABS = [...VTABS.map(([t]) => t), "Standout"];
+/* Tile pictures: the game's own Progress-menu art for each class and Standout category, supplied by a player (Rockstar's
+   images, not covered by this project's licence); also two car icons. Emoji stand in where there's no picture. */
+const TILE_IMG = (() => { try { return JSON.parse($("#tileicons").textContent); } catch (e) { return {}; } })();
+const TILE_NAME = { Sports: "Sports Cars", Utility: "Utility Vehicles", Emergency: "Emergency Vehicles", Military: "Military Vehicles", Industrial: "Industrial Vehicles" };
+function tileImg(grp) { const [k, v] = grp.split(":");
+  const n = k === "cls" ? TILE_NAME[v] || v : k === "std" && v !== "x" && v !== undefined ? STD_CATS[Number(v)][0] : "";
+  return n && TILE_IMG[n] ? TILE_IMG[n] : ""; }
+const CAR_ICON = { [G6.joaat("elegy") >>> 0]: "90 Annis Elegy", [G6.joaat("paragon") >>> 0]: "Ascot Paragon" };
+const carIcon = (h) => { const n = CAR_ICON[h >>> 0]; return n && TILE_IMG[n] ? `<img class="caricon" src="${TILE_IMG[n]}" alt="" width="48" height="48"> ` : ""; };
 function grpLabel(grp) {
   if (grp === "all") return ["🚘", "All vehicles"];
   const [k, v] = grp.split(":");
@@ -780,7 +794,8 @@ const grpTab = (grp) => { const [k, v] = grp.split(":"); return k === "tab" ? v 
 function vtile(kind, grp, cur) {
   const n = vcount(kind, grp), [ic, l] = grpLabel(grp), { stock, cust } = n ? groupItems(kind, grp) : { stock: [], cust: [] };
   const eg = [...cust.map((x) => x.name), ...stock.map((c) => c.name)].slice(0, 2).join(", ");
-  return `<button type="button" class="vtile${grp === cur ? " on" : ""}" data-act="vtile" data-grp="${grp}"${n ? "" : " disabled"}><span class="vti">${n ? ic : "🔒"}</span><b>${esc(l)}</b><small>${n ? `${n} to pick${eg ? ` · ${esc(eg)}` : ""}` : "none the editor can make yet"}</small></button>`;
+  const img = tileImg(grp);
+  return `<button type="button" class="vtile${img ? " hasimg" : ""}${grp === cur ? " on" : ""}" data-act="vtile" data-grp="${grp}"${n ? "" : " disabled"}>${img ? `<span class="vtimg"><img src="${img}" alt="">${n ? "" : '<span class="vtlock">🔒</span>'}</span>` : `<span class="vti">${n ? ic : "🔒"}</span>`}<b>${esc(l)}</b><small>${n ? `${n} to pick${eg ? ` · ${esc(eg)}` : ""}` : "none the editor can make yet"}</small></button>`;
 }
 function vpanel(kind, tab, cur) {
   const tabN = (t) => vcount(kind, t === "Standout" ? "std" : "tab:" + t);
@@ -836,7 +851,7 @@ function pVehicles(js) {
     return { chip, n, foreign }; };
   const row = (v) => `<div class="vcar${isP(v) ? " prim" : ""}">
 <button type="button" class="star${isP(v) ? " on" : ""}" data-act="primary" data-n="${v.n}"${isP(v) || !P || P.n < 0 ? " disabled" : ""} title="${isP(v) ? "The story's primary car" : !P || P.n < 0 ? "No story car in this save" : "Copy this car into the story car's place"}" aria-label="${isP(v) ? "Primary story car" : "Make primary story car"}">${isP(v) ? "★" : "☆"}</button>
-<div class="vname"><b>${carName(v.car, v.modelHash)}</b> ${look(v).chip}${v.owned ? "" : ' <span class="chip">not registered: won\'t stay</span>'}${v.damage ? ' <span class="chip">damaged</span>' : ""}${plates[v.plate] > 1 ? ' <span class="chip t">duplicate</span>' : ""}<br><span class="dim">${esc(v.car ? v.car.cls : "")}${who(v) ? ` · ${who(v)}` : ""}</span></div>
+<div class="vname">${carIcon(v.modelHash)}<b>${carName(v.car, v.modelHash)}</b> ${look(v).chip}${v.owned ? "" : ' <span class="chip">not registered: won\'t stay</span>'}${v.damage ? ' <span class="chip">damaged</span>' : ""}${plates[v.plate] > 1 ? ' <span class="chip t">duplicate</span>' : ""}<br><span class="dim">${esc(v.car ? v.car.cls : "")}${who(v) ? ` · ${who(v)}` : ""}</span></div>
 <label class="vplate"><span class="dim">Plate</span><input class="q plate" maxlength="8" aria-label="Plate of vehicle ${v.n + 1}" data-act="plate" data-n="${v.n}" value="${esc(v.plate.replace(/\s+/g, " ").trim())}" title="Up to 3, a space, then exactly 3 (like LUC 123)">${v.owned ? '<span class="dim" style="display:block;font-size:12px;max-width:170px">edits on registered cars haven\'t shown in game yet</span>' : G6.plateReverts(v.plate) ? '<span class="dim" style="display:block;font-size:12px">shows its registered plate</span>' : ""}</label>
 <details class="vact"><summary>Actions</summary>
 ${v.owned ? `<div class="row">${vcat("swap", `sw-${v.n}`)}<select id="sw-${v.n}" class="lazy" data-opts="swap" aria-label="Swap this car for"><option>Loading…</option></select><button class="btn small" type="button" data-act="swapcar" data-n="${v.n}">Swap in</button></div><p class="hint">Turns this car into another model or a standout, keeping its plate, spot and registration.</p>` : ""}
@@ -847,7 +862,7 @@ ${look(v).n ? `<div class="row"><button class="btn small" type="button" data-act
   const outside = V.filter((v) => !v.garage);
   const pv = P && P.n >= 0 ? V[P.n] : null;
   const primCard = `<section class="card primcard"><h3><span class="star on" aria-hidden="true">★</span> Primary story car</h3>
-${pv ? `<p><b style="font-size:20px">${carName(pv.car, pv.modelHash)}</b> ${look(pv).chip} <span class="mono dim">${esc(pv.plate.trim())}</span>${look(pv).n ? ` <button class="btn small" type="button" data-act="vreset" data-n="${pv.n}">Reset to stock</button>` : ""}</p>
+${pv ? `<p>${carIcon(pv.modelHash)}<b style="font-size:20px">${carName(pv.car, pv.modelHash)}</b> ${look(pv).chip} <span class="mono dim">${esc(pv.plate.trim())}</span>${look(pv).n ? ` <button class="btn small" type="button" data-act="vreset" data-n="${pv.n}">Reset to stock</button>` : ""}</p>
 <div class="row">${vcat("swap", "primto")}<select id="primto" aria-label="Swap in a vehicle as the primary story car">${swapOpts()}</select><button class="btn primary" type="button" data-act="swapcar" data-n="${pv.n}" data-sel="primto">Swap in</button></div>
 <p class="hint">The car the story treats as yours: the one waiting by the safehouse before garages and second cars unlock. Swap in replaces it in its place, so the story keeps it: pick a kind of vehicle first, then a <b>stock</b> model (plain, from the factory) or a <b>custom</b> standout version (★ = its real look is known). The old car's mod-shop parts come off in the swap, so the new one isn't painted with them. To make a car below the story car, tap its ☆: the game ties the story to this slot, not to a car, so the editor copies that car's exact record here (moving the story to another slot doesn't hold in game: tested 2 December). Experimental: keep your original zip.</p>`
     : P ? '<p class="hint">The game names a primary car, but it has no saved record here.</p>' : '<p class="hint">This save has no primary-car record yet.</p>'}</section>`;

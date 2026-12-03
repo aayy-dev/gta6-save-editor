@@ -76,3 +76,7 @@ Item names and stack limits (data/item_data.json) are research from Vice Editor 
 Gun finishes and extra parts (data/weapon_variants.json) come from Save Garage 1.42's gunvariants.py (NotHGM, GPL-3.0);
 the plate rule and the missed-event re-offer (method by eversi1ver, written up by Kumima) also from Save Garage 1.42.
 The full base-model vehicle compendium list (data/vehicle_compendium.json) is from Save Garage 1.42's vehicles_compendium.py.
+
+Tile pictures (data/tile_icons/): images of the Progress > Vehicles menu from Grand Theft Auto VI, supplied by a
+player. They are Rockstar Games' artwork, not covered by this project's GPL-3.0 licence, and are used only to label the
+editor's vehicle picker. Rockstar Games and Take-Two Interactive own them.
