@@ -845,12 +845,12 @@ const G6 = (() => {
   const SLOT_AMMO = joaat("slotid_ammo");
   const AMMO_TYPES = [["ammo_pistol", "Pistol"], ["ammo_revolver", "Revolver"], ["ammo_smg", "SMG"], ["ammo_shotgun", "Shotgun"], ["ammo_rifle", "Rifle"],
     ["ammo_sniper", "Sniper"], ["ammo_marksman", "Marksman"], ["ammo_sporting", "Sporting"], ["ammo_molotov", "Molotov"], ["ammo_thrown_grenade", "Grenade"],
-    ["ammo_thrown_flashbang", "Flashbang"], ["ammo_thrown_bomb", "Bomb"], [0x171f0cf9, "Throwable 0x171f0cf9"], [0x785b097b, "Throwable 0x785b097b"],
-    [0x7ee6caa1, "Throwable 0x7ee6caa1"]].map(([k, l]) => ({ hash: typeof k === "number" ? k >>> 0 : joaat(k), label: l, thrown: typeof k === "number" || /molotov|thrown/.test(k) }));
+    ["ammo_thrown_flashbang", "Flashbang"], ["ammo_thrown_bomb", "Bomb"], ["ammo_special_flare", "Flare Gun"], ["ammo_launched_spear", "Speargun"],
+    ["ammo_special_stun", "Coil Shocker (taser) charge"]].map(([k, l]) => ({ hash: typeof k === "number" ? k >>> 0 : joaat(k), label: l, thrown: typeof k === "number" || /molotov|thrown/.test(k) }));
   /* A full load of each type. The game cuts anything above it back to this when it loads the save (Save Garage tested
      9,999 rounds on a PS5; StarOcean101's 999 came back as full loads too), and nothing raises it. Published figures,
      or what a full refill leaves in a real save (Save Garage 1.36's table). */
-  const AMMO_FULL = { ammo_pistol: 100, ammo_shotgun: 100, ammo_marksman: 120, ammo_rifle: 300, ammo_sniper: 80, ammo_revolver: 100, ammo_smg: 300, ammo_mg: 200, ammo_minigun: 300, ammo_sporting: 200 };
+  const AMMO_FULL = { ammo_pistol: 100, ammo_shotgun: 100, ammo_marksman: 120, ammo_rifle: 300, ammo_sniper: 80, ammo_revolver: 100, ammo_smg: 300, ammo_mg: 200, ammo_minigun: 300, ammo_sporting: 200, ammo_special_stun: 12 }; // stun charges: Vice Editor's stack limit
   const AMMO_FULL_H = new Map(Object.entries(AMMO_FULL).map(([k, v]) => [joaat(k) >>> 0, v]));
   function ammoFull(hash) { return AMMO_FULL_H.get(hash >>> 0); }
   function fillAmmo(js, rec) { const out = []; ammo(js, rec).forEach((a) => { const h = a.hash !== undefined ? a.hash : a.item, f = ammoFull(h); if (f && Number(a.qty) < f) { setAmmo(js, rec, a.i, f); out.push(`${a.label} ${f}`); } }); return out; }
@@ -2319,6 +2319,11 @@ const G6 = (() => {
     const v = invRaw(js, WHO_INV[who]); for (const r of plan.rows) v.addRow(v.parentIndex(r.parent), r.item, r.slot, 1, false); v.save();
     return { finishes: plan.rows.filter((r) => r.kind === "finish").length, parts: plan.rows.filter((r) => r.kind === "part").length, guns: plan.guns.length };
   }
+  /* Guns with no kit, which no compendium page lists: the Coil Shocker (the stun gun / taser) and the flare gun. Save
+     Garage's recipe table (NotHGM, GPL-3.0) has both as kit-less owned weapons; their ammo rows come from Add missing
+     ammo (Coil Shocker Charge, Flare Gun Ammo). */
+  const KITLESS = { weaponspec_special_stungun_default: "Coil Shocker (stun gun / taser)", weaponspec_special_flaregun_default: "Flare Gun" };
+  for (const [s, l] of Object.entries(KITLESS)) { GUN_DATA.recipes[s] = [null, null, []]; GUN_DATA.labels[s] = l; for (const who of ["jason", "lucia"]) if (!GUN_DATA[who].includes(s)) GUN_DATA[who].push(s); }
   function setWeapons(W) { WEAP = W;
     for (const [spec, w] of Object.entries(W.stock || {})) {
       if (!GUN_DATA.labels[spec]) GUN_DATA.labels[spec] = w.name;
@@ -2361,8 +2366,8 @@ const G6 = (() => {
       if (thrown) { v.addRow(v.parentIndex(rootG), joaat(thrown[0]), joaat("slotid_ammo"), thrown[1]); }
       else {
         const [kit, kitSlot, mods] = GUN_DATA.recipes[s];
-        const kr = v.addRow(v.parentIndex(g), HH(kit), HH(kitSlot), 1, true);
-        if (mods.length) { const kidx = v.parentIndex(v.guid(kr)); for (const [m, ms] of mods) v.addRow(kidx, HH(m), HH(ms), 1, true); }
+        if (kit) { const kr = v.addRow(v.parentIndex(g), HH(kit), HH(kitSlot), 1, true);
+          if (mods.length) { const kidx = v.parentIndex(v.guid(kr)); for (const [m, ms] of mods) v.addRow(kidx, HH(m), HH(ms), 1, true); } }
         hist.push(joaat(s) >>> 0);
       }
       added.push(GUN_DATA.labels[s] || s);
@@ -2375,7 +2380,7 @@ const G6 = (() => {
     hist.forEach((h) => H.add(h));
     const [kk, s, z] = js.span(HP); js.replaceSpan(kk, s, z, enc.encode(`[${[...H].sort((a, b) => a - b).map((h) => `{"$data":"${hex8(h)}"}`).join(",")}]`));
     // compendium: every owned weapon is discovered
-    const listed = compListed(js, 5), miss = list.map((s) => joaat(s) >>> 0).filter((h) => !listed.has(h));
+    const listed = compListed(js, 5), miss = list.filter((s) => !KITLESS[s]).map((s) => joaat(s) >>> 0).filter((h) => !listed.has(h));
     if (miss.length) {
       compAppend(js, 5, miss, 1);
       const se = new StatEdit(js), kind = new Map(COMP_WEAPONS.map(([h, c]) => [parseInt(h, 16) >>> 0, c]));
