@@ -1960,10 +1960,13 @@ const G6 = (() => {
     v = Number(v); if (!(v >= -100 && v <= 0.25)) throw new Error("criminal profile must be -100 to 0.25");
     const [kk, s, z] = js.span(pcAttrPath(js, who).concat("$0x177caa16")); js.replaceSpan(kk, s, z, enc.encode(f32(v).toFixed(6)));
   }
-  function setRelationship(js, v) {
+  /* Above the cap: Garlic Saves' "relationship 4/4" edit (a player's save, 3 Dec 2026) changes only relationship, from 69
+     to 100, and leaves the story's caps (22 to 69 at that point) alone. aboveCap allows that: up to 100. */
+  function setRelationship(js, v, aboveCap = false) {
     const p = playerInfo(js); v = Math.round(Number(v));
     if (p.relLocked) throw new Error("the relationship is locked by the story right now");
-    if (!(v >= p.relMin && v <= p.relMax)) throw new Error(`relationship must be ${p.relMin} to ${p.relMax} at this point in the story`);
+    const hi = aboveCap ? 100 : p.relMax;
+    if (!(v >= p.relMin && v <= hi)) throw new Error(`relationship must be ${p.relMin} to ${hi}${aboveCap ? "" : " at this point in the story (or use Max: 100)"}`);
     const k = js.codeIndex(0x22a87829), [kk, s, z] = js.span(["CodeSaveBlocks", k, K.WRAP, "$0x22a87829", "$0xab1347a3"]);
     js.replaceSpan(kk, s, z, enc.encode(js.text(["CodeSaveBlocks", k, K.WRAP, "$0x22a87829", "$0xab1347a3"]).includes(".") ? f32(v).toFixed(6) : String(v)));
   }
