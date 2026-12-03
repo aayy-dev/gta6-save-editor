@@ -84,3 +84,30 @@ editor's vehicle picker. Rockstar Games and Take-Two Interactive own them.
 Vehicle icons (data/vehicle_icons/): the game's own icon for each base model and standout vehicle, also supplied by a
 player, under the same terms: Rockstar's artwork, not GPL. Exception: standouts/HAD YOU Penumbra FF (Paul Walker
 car).jpg was made from the player's own screenshots of their car.
+
+Names and labels from NotHGM/gta6-hash-database (https://github.com/NotHGM/gta6-hash-database): 1,055 names added to
+data/names.json (each checked: its joaat hash equals the hash it names; 678 of them from the database's community
+index, kept only for hashes found in players' saves) and data/hashdb_labels.json (the game's own text for stat parts,
+missions, items and places, and the stats screens' names for 393 whole stat rows). Used under the MIT License:
+
+MIT License
+
+Copyright (c) 2026 NotHGM
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -57,6 +57,7 @@ python3 build.py
 - Seven more vehicle model names (annihilator, jetmax, bus2_dmg, bus2_frag, dump, guardiantx2, journey), and a check of the editor's car list against the game's 254 spawnable models: XeMo's Basic Menu vehicle list, https://github.com/OnlyMoisties/basic-menu-src (used with the author's permission, under its terms: credit, keep public, don't sell).
 - Money box layout and the Items registration rule: findings published with the open-source gta6-save-editor (GPL-3.0, PS5-tested by its author). This project is a separate implementation.
 - Which Standout category each of the 280 standouts belongs to: the Progress-menu lists published by [All Things How](https://allthings.how/?p=362666); tab and class order checked on a PS5.
+- 1,055 more names and the game's labels for stats, missions, items and places (shown on the Stats tab, with speeds, distances and times as the game shows them): [NotHGM/gta6-hash-database](https://github.com/NotHGM/gta6-hash-database), MIT (see `NOTICE`).
 - Wallet and car badges: designs by @achagamestudio, used with permission.
 - Garlic Saves does the PS5 and Rockstar decryption and encryption; this editor only works on the decrypted files.
 

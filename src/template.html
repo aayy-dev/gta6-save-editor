@@ -151,6 +151,7 @@ td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .vveh img{width:100%;max-width:128px;aspect-ratio:1;border-radius:10px}.vveh b{font:600 14px/1.15 "Barlow Condensed",sans-serif}.vveh small{font-size:11px;color:#e7d3ff}
 .vveh:hover,.vveh:focus-visible{border-color:#fff}.vveh .vti{font-size:40px}
 img.vchosen{width:56px;height:56px;border-radius:8px;flex:0 0 auto}
+.vstat{display:block;font-size:12px;color:#7dffb0;margin-top:2px}
 details.vact>summary{cursor:pointer;color:var(--pink,#ff4fa3);font-size:14px}
 .chip{display:inline-block;margin:1px 4px 1px 0;padding:1px 8px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:13px;white-space:nowrap}
 .chip.t{background:var(--pinkbg);border-color:transparent}
@@ -318,6 +319,7 @@ th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.
 <script type="application/json" id="compdata">/*COMPENDIUM*/</script>
 <script type="application/json" id="tileicons">/*TILEICONS*/</script>
 <script type="application/json" id="vehicons">/*VEHICONS*/</script>
+<script type="application/json" id="hashlabels">/*HASHLABELS*/</script>
 <script>/*ENGINE*/</script>
 <script>
 {
@@ -336,7 +338,7 @@ G6.setWardrobe(JSON.parse($("#wardrobedata").textContent));
 G6.setVehicleMods(JSON.parse($("#vmoddata").textContent));
 G6.setItemData(JSON.parse($("#itemdata").textContent));
 G6.setGunVariants(JSON.parse($("#gvardata").textContent));
-G6.setCompendium(JSON.parse($("#compdata").textContent)); // the Vehicles tab reads its standoutCats too
+G6.setCompendium(JSON.parse($("#compdata").textContent)); try { G6.setHashLabels(JSON.parse($("#hashlabels").textContent)); } catch (e) {} // the Vehicles tab reads its standoutCats too
 const MOTION_KEY = "g6.motion";
 function setMotion(m) { document.documentElement.dataset.motion = m; $("#motion").value = m; try { localStorage.setItem(MOTION_KEY, m); } catch (e) {} }
 { let m = null; try { m = localStorage.getItem(MOTION_KEY); } catch (e) {}
@@ -553,12 +555,18 @@ function pAmmo(js) {
 function pStats() {
   return `<div class="tools"><input id="statq" aria-label="Filter stats" placeholder="Filter: kills, timedriving, stolen, vapid…" value="${esc(S.statQ)}"><label class="check" style="margin:0"><input type="checkbox" id="statnamed"${S.statNamed ? " checked" : ""}> Decoded names only</label></div><div id="statwrap"></div>`;
 }
+const OWNER_NAME = { story000: "Story total", charjason: "Jason", charlucia: "Lucia" };
+function statUnit(s) { const v = Number(s.value); if (!v || typeof s.value === "boolean") return "";
+  if (s.cat === "fastestspeed") return `${(v / 1.609344).toFixed(2)} mph`;
+  if (/^(dist|owneddrivedistance|stolendrivedistance)$/.test(s.cat)) return `${(v / 1609.344).toFixed(2)} miles`;
+  if (/duration$|^timetraveling$/.test(s.cat) && s.type === "int64") return fmtDur(v);
+  return ""; }
 function fillStats() {
   const all = G6.stats(cur()), q = S.statQ.toLowerCase();
-  const list = all.filter((s) => (!S.statNamed || s.named) && (!q || `${s.cat} ${s.field} ${s.sub}`.toLowerCase().includes(q)));
+  const list = all.filter((s) => (!S.statNamed || s.named) && (!q || `${s.cat} ${s.field} ${s.sub} ${s.title} ${s.catL} ${s.fieldL} ${s.subL}`.toLowerCase().includes(q)));
   S.statRows = list.slice(0, 300);
   const brands = all.filter((s) => BRANDS.has(s.field) && s.value).length;
-  $("#statwrap").innerHTML = `<p class="hint">${list.length.toLocaleString()} of ${all.length.toLocaleString()} stats${list.length > 300 ? ", first 300 shown" : ""}. Names come from cracked hashes; ${brands} non-zero stats are tracked per vehicle brand.</p><div class="scroll"><table><thead><tr><th>Category</th><th>Stat</th><th>For</th><th>Type</th><th class="num">Value</th></tr></thead><tbody>${S.statRows.map((s, n) => `<tr><td>${esc(s.cat)}</td><td>${esc(s.field)}</td><td${s.sub.startsWith("0x") ? ' class="mono dim"' : ""}>${esc(s.sub)}</td><td class="dim">${s.type}</td><td class="num"><input class="q" aria-label="${esc(s.cat + " " + s.field)}" data-act="stat" data-n="${n}" value="${esc(String(s.value))}"></td></tr>`).join("")}</tbody></table></div>`;
+  $("#statwrap").innerHTML = `<p class="hint">${list.length.toLocaleString()} of ${all.length.toLocaleString()} stats${list.length > 300 ? ", first 300 shown" : ""}. Names come from cracked hashes; ${brands} non-zero stats are tracked per vehicle brand.</p><div class="scroll"><table><thead><tr><th>Category</th><th>Stat</th><th>For</th><th>Type</th><th class="num">Value</th></tr></thead><tbody>${S.statRows.map((s, n) => `<tr><td>${s.title ? `<b>${esc(s.title)}</b><br><span class="dim">${esc(s.cat)}</span>` : `${esc(s.cat)}${s.catL ? `<br><span class="dim">${esc(s.catL)}</span>` : ""}`}</td><td>${esc(s.field)}${s.fieldL ? `<br><span class="dim">${esc(s.fieldL)}</span>` : ""}</td><td${s.sub.startsWith("0x") ? ' class="mono dim"' : ""}>${esc(OWNER_NAME[s.sub] || s.sub)}${s.subL ? `<br><span class="dim">${esc(s.subL)}</span>` : ""}</td><td class="dim">${s.type}</td><td class="num"><input class="q" aria-label="${esc(s.cat + " " + s.field)}" data-act="stat" data-n="${n}" value="${esc(String(s.value))}">${statUnit(s) ? `<br><span class="vstat" title="As the game shows it">${esc(statUnit(s))}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
 const CLOTHES = { 0x711ebc42: "Shorts", 0x6a658c14: "Flip-flops", 0x0211d64c: "Swim shorts", 0x14d06dca: "Sunglasses", 0xc338e233: "Black headwear" };
@@ -825,7 +833,7 @@ function vcat(kind, target) {
 function vvehTile(x) { const stock = x.preset === undefined, img = itemImg(x);
   const val = stock ? x.id : `${x.model}|${x.parts ? "special" : "preset"}:${x.preset}`;
   const tag = stock ? `stock${x.source === "build" && !x.tested ? ", untested" : ""}` : `custom${x.parts ? " ★" : ""}`;
-  return `<button type="button" class="vveh${stock ? "" : " std"}" data-act="vveh" data-val="${esc(val)}" title="${esc(x.about || x.name)}">${img ? `<img src="${img}" alt="">` : '<span class="vti">🚘</span>'}<b>${esc(x.name)}</b><small>${tag}${AKA[x.id] ? ` · ${esc(AKA[x.id])}` : AKA_VERSION[x.name] ? ` · ${esc(AKA_VERSION[x.name])}` : ""}</small></button>`; }
+  return `<button type="button" class="vveh${stock ? "" : " std"}" data-act="vveh" data-val="${esc(val)}" title="${esc(x.about || x.name)}">${img ? `<img src="${img}" alt="">` : '<span class="vti">🚘</span>'}<b>${esc(x.name)}</b><small>${tag}${AKA[x.id] ? ` · ${esc(AKA[x.id])}` : AKA_VERSION[x.name] ? ` · ${esc(AKA_VERSION[x.name])}` : ""}</small>${stock && vstatLine(x.id) ? `<small class="vstat">🏁 ${esc(vstatLine(x.id))}</small>` : ""}</button>`; }
 function vvehPanel(kind, grp) { const { stock, cust } = groupItems(kind, grp), [, l] = grpLabel(grp);
   return `<div class="vphead"><span>Progress / Vehicles /</span> ${esc(l)}</div><div class="row" style="margin-bottom:10px"><button type="button" class="vpl" data-act="vtab" data-vt="${grpTab(grp)}">◀ Back</button><span style="opacity:.8">Tap a vehicle to pick it</span></div>
 <div class="vgrid vvehs">${[...cust, ...stock].map(vvehTile).join("")}</div><div class="row vpfoot"><button type="button" class="btn small" data-act="vpick">Close</button></div>`; }
@@ -863,7 +871,13 @@ function accessCard(js) {
   const A = G6.vehicleAccess(js); if (!A) return "";
   return `<p><b>Vehicle access stage:</b> ${A.level} <span class="dim">· 1 in every early-story save we have (only the story car), 2 in every later one, including the saves where added cars showed up. Probably the game's personal-vehicle stage; raising it is a test.</span></p><div class="row">${[1, 2].map((l) => `<button class="btn small" type="button" data-act="vaccess" data-level="${l}"${A.level === l ? " disabled" : ""}>Set to ${l}</button>`).join("")}</div>`;
 }
+/* The game's per-vehicle Progress stats (top speed, distance, time driven), shown as the game shows them. */
+let VST = {};
+const fmtDur = (ms) => { const t = Math.round(ms / 1000), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s2 = t % 60; return h ? `${h} h ${m} min` : m ? `${m} min${s2 ? ` ${s2} s` : ""}` : `${s2} s`; };
+function vstatLine(id) { const x = id && VST[id]; if (!x) return "";
+  return [x.top ? `${(x.top / 1.609344).toFixed(2)} mph top` : "", x.dist ? `${(x.dist / 1609.344).toFixed(2)} mi` : "", x.time ? fmtDur(x.time) : ""].filter(Boolean).join(" · "); }
 function pVehicles(js) {
+  try { VST = G6.vehicleStats(js); } catch (e) { VST = {}; }
   const V = G6.vehicles(js), GL = G6.garageList(js), G = GL.filter((g) => g.owned), O = G6.ownedWithoutRecord(js), plates = {};
   let P = null; try { P = G6.primary(js); } catch (e) {}
   V.forEach((v) => { plates[v.plate] = (plates[v.plate] || 0) + 1; });
@@ -881,7 +895,7 @@ function pVehicles(js) {
     return { chip, n, foreign }; };
   const row = (v) => `<div class="vcar${isP(v) ? " prim" : ""}">
 <button type="button" class="star${isP(v) ? " on" : ""}" data-act="primary" data-n="${v.n}"${isP(v) || !P || P.n < 0 ? " disabled" : ""} title="${isP(v) ? "The story's primary car" : !P || P.n < 0 ? "No story car in this save" : "Copy this car into the story car's place"}" aria-label="${isP(v) ? "Primary story car" : "Make primary story car"}">${isP(v) ? "★" : "☆"}</button>
-<div class="vname">${carIcon(v)}<b>${carName(v.car, v.modelHash)}</b> ${look(v).chip}${v.owned ? "" : ' <span class="chip">not registered: won\'t stay</span>'}${v.damage ? ' <span class="chip">damaged</span>' : ""}${plates[v.plate] > 1 ? ' <span class="chip t">duplicate</span>' : ""}<br><span class="dim">${esc(v.car ? v.car.cls : "")}${who(v) ? ` · ${who(v)}` : ""}</span></div>
+<div class="vname">${carIcon(v)}<b>${carName(v.car, v.modelHash)}</b> ${look(v).chip}${v.owned ? "" : ' <span class="chip">not registered: won\'t stay</span>'}${v.damage ? ' <span class="chip">damaged</span>' : ""}${plates[v.plate] > 1 ? ' <span class="chip t">duplicate</span>' : ""}<br><span class="dim">${esc(v.car ? v.car.cls : "")}${who(v) ? ` · ${who(v)}` : ""}</span>${vstatLine(v.car && v.car.id) ? `<br><span class="vstat" title="This model's Progress stats: top speed, distance and time driven">🏁 ${esc(vstatLine(v.car.id))}</span>` : ""}</div>
 <label class="vplate"><span class="dim">Plate</span><input class="q plate" maxlength="8" aria-label="Plate of vehicle ${v.n + 1}" data-act="plate" data-n="${v.n}" value="${esc(v.plate.replace(/\s+/g, " ").trim())}" title="Up to 3, a space, then exactly 3 (like LUC 123)">${v.owned ? '<span class="dim" style="display:block;font-size:12px;max-width:170px">edits on registered cars haven\'t shown in game yet</span>' : G6.plateReverts(v.plate) ? '<span class="dim" style="display:block;font-size:12px">shows its registered plate</span>' : ""}</label>
 <details class="vact"><summary>Actions</summary>
 ${v.owned ? `<div class="row">${vcat("swap", `sw-${v.n}`)}<select id="sw-${v.n}" class="lazy" data-opts="swap" aria-label="Swap this car for"><option>Loading…</option></select><button class="btn small" type="button" data-act="swapcar" data-n="${v.n}">Swap in</button></div><p class="hint">Turns this car into another model or a standout, keeping its plate, spot and registration.</p>` : ""}

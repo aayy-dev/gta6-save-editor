@@ -580,6 +580,11 @@ const G6 = (() => {
   }
 
   /* ---------------- stats, look, vehicles, search ---------------- */
+  /* The game's own text for stat parts, missions, items and places, and the stats screens' names for whole stat rows,
+     from NotHGM's gta6-hash-database (MIT). Only shown beside the names; nothing is written from them. */
+  let HLABELS = { labels: {}, screen: {} };
+  function setHashLabels(L) { HLABELS = L || HLABELS; }
+  const glabel = (h) => (h == null ? "" : HLABELS.labels[hex8(h).slice(2)] || "");
   function stats(js) {
     const k = js.codeIndex(K.STATS_BLOCK);
     if (k < 0) return [];
@@ -593,11 +598,23 @@ const G6 = (() => {
       const bare = Array.isArray(c.$0x450ce2f0);
       V.forEach((v, i) => {
         const base = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.STATS_BLOCK)}`, ck, "$0x450ce2f0"];
+        const ch = cats[A[i]] >>> 0, fh = fields[B[i]] >>> 0, sh = subs[C[i]] == null ? null : subs[C[i]] >>> 0;
         rows.push({ type, cat: label(cats[A[i]]), field: label(fields[B[i]]), sub: subs[C[i]] ? label(subs[C[i]]) : "",
+          subH: sh, catL: glabel(ch), fieldL: glabel(fh), subL: sh == null ? "" : glabel(sh), title: sh == null ? "" : HLABELS.screen[`${hex8(ch).slice(2)}|${hex8(fh).slice(2)}|${hex8(sh).slice(2)}`] || "",
           named: !!(name(cats[A[i]]) && name(fields[B[i]])), value: v, path: bare ? [...base, i] : [...base, "$data", i] });
       });
     }
     return rows;
+  }
+  /* Per-vehicle Progress stats, as the game's Progress > Vehicles page shows them: fastest speed (stored in km/h), distance
+     (metres) and time driven (ms), all for the base model (<model>_base_spec), totals for the story. Checked on a PS5 save:
+     the '84 Caracara 4x4 showed 89.41 mph, 4.02 miles, about 5 minutes (143.89 km/h, 6,461.7 m, 300,832 ms). */
+  const VSTAT_BASES = { fastestspeed: "top", dist: "dist", timetraveling: "time" };
+  function vehicleStats(js, rows) {
+    const out = {};
+    for (const r of rows || stats(js)) { const k = VSTAT_BASES[r.cat]; if (!k || r.subH !== TOTAL_OWNER) continue;
+      const m = /^(.+)_base_spec$/.exec(r.field); if (!m || !r.value) continue; (out[m[1]] = out[m[1]] || {})[k] = Number(r.value); }
+    return out;
   }
   function looks(js) {
     const b = js.block(K.LOOK_BLOCK);
@@ -1577,6 +1594,7 @@ const G6 = (() => {
      with each page counter's cap, from Save Garage 1.42's vehicles_compendium.py (NotHGM, GPL-3.0; tested in game with
      the compendium filled). The game counts any 200 of its 277 base models; standout vehicles are counted elsewhere. */
   const PAGE_CAP = {}; let COMP_UNCOUNTED = {};
+  const TOTAL_OWNER = 0x5b5eeffe; // the stats' story-total owner, story000
   function setCompendium(C) {
     COMP_PAGES.length = 0; for (const [n, q, cap, models] of C.pages) { COMP_PAGES.push([n, q, models]); if (cap) PAGE_CAP[q] = cap; }
     COMP_HELD.length = 0; COMP_HELD.push(...Object.keys(C.held || {}));
@@ -2031,6 +2049,12 @@ const G6 = (() => {
      ammo (Coil Shocker Charge, Flare Gun Ammo). */
   const KITLESS = { weaponspec_special_stungun_default: "Coil Shocker (stun gun / taser)", weaponspec_special_flaregun_default: "Flare Gun" };
   for (const [s, l] of Object.entries(KITLESS)) { GUN_DATA.recipes[s] = [null, null, []]; GUN_DATA.labels[s] = l; for (const who of ["jason", "lucia"]) if (!GUN_DATA[who].includes(s)) GUN_DATA[who].push(s); }
+  /* The Flash Grenade: a thrown weapon like the frag grenade, an unowned-weapons row plus its ammo; a game-written save
+     holds exactly that row with 5 Flash Grenades (names confirmed in NotHGM's gta6-hash-database, MIT). The Flashlight
+     comes in through setWeapons, from weapon_builds (seen in players' saves). */
+  GUN_DATA.thrown.weaponspec_thrown_flashbang_default = ["ammo_thrown_flashbang", 5];
+  GUN_DATA.labels.weaponspec_thrown_flashbang_default = "Flash Grenade";
+  for (const who of ["jason", "lucia"]) if (!GUN_DATA[who].includes("weaponspec_thrown_flashbang_default")) GUN_DATA[who].push("weaponspec_thrown_flashbang_default");
   function setWeapons(W) { WEAP = W;
     for (const [spec, w] of Object.entries(W.stock || {})) {
       if (!GUN_DATA.labels[spec]) GUN_DATA.labels[spec] = w.name;
@@ -2456,7 +2480,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();

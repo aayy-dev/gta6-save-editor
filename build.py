@@ -33,7 +33,7 @@ def vehicle_icons():  # data/vehicle_icons/models/<model id>.jpg and standouts/<
     d = os.path.join(root, "data", "vehicle_icons")
     one = lambda k: {f[:-4]: "data:image/jpeg;base64," + base64.b64encode(open(os.path.join(d, k, f), "rb").read()).decode() for f in sorted(os.listdir(os.path.join(d, k))) if f.endswith(".jpg")}
     return json.dumps({"m": one("models"), "s": one("standouts")}, ensure_ascii=False, separators=(",", ":"))
-extra = {"/*VEHICONS*/": vehicle_icons(), "/*TILEICONS*/": tile_icons(), "/*BUILDS*/": builds_blob(), "/*WEAPONS*/": blob_of("weapon_builds.json"), "/*WARDROBE*/": blob_of("wardrobe.json"), "/*VMODS*/": blob_of("vehicle_mods.json"), "/*ITEMS*/": blob_of("item_data.json"), "/*GVAR*/": blob_of("weapon_variants.json"), "/*COMPENDIUM*/": blob_of("vehicle_compendium.json")}
+extra = {"/*HASHLABELS*/": blob_of("hashdb_labels.json"), "/*VEHICONS*/": vehicle_icons(), "/*TILEICONS*/": tile_icons(), "/*BUILDS*/": builds_blob(), "/*WEAPONS*/": blob_of("weapon_builds.json"), "/*WARDROBE*/": blob_of("wardrobe.json"), "/*VMODS*/": blob_of("vehicle_mods.json"), "/*ITEMS*/": blob_of("item_data.json"), "/*GVAR*/": blob_of("weapon_variants.json"), "/*COMPENDIUM*/": blob_of("vehicle_compendium.json")}
 for k, v in extra.items():
     tpl = tpl.replace(k, v, 1)
 out = tpl.replace("/*NAMES*/", blob, 1).replace("/*CARS*/", carblob, 1).replace("/*TEMPLATES*/", tpls, 1).replace("/*CHEATS*/", cheats, 1).replace("/*ENGINE*/", engine, 1)
