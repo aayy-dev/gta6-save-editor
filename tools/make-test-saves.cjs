@@ -164,4 +164,5 @@ async function main() {
   fs.writeFileSync(path.join(OUT, "README.md"), report.join("\n"));
   console.log(`\nwrote ${OUT}`);
 }
-main().catch((e) => { console.error(e); process.exit(1); });
+if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
+module.exports = { splitArray, setNum, getNum, findLedgerPath, setPending, uuidFrom, LEDGER_KEYS, E_BAL, E_AMT, E_ID, E_UUID, AMOUNT };
