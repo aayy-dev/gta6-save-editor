@@ -68,7 +68,7 @@
       if (total > ITEMS_MAX) add("error", "ITEMS_OVER", `record ${rec}: ${total} rows across five lists, above the largest PS5-tested ${ITEMS_MAX}`);
       else if (total > ITEMS_WARN) add("warn", "ITEMS_HIGH", `record ${rec}: ${total} rows across five lists (PS5-tested up to ${ITEMS_MAX})`);
       let cash = 0; try { const v = G6.invRaw(js, rec); for (let i = 0; i < v.n(); i++) if (v.item(i) === G6.MONEY.CASH) cash++; } catch (e) { /* reported above */ }
-      if (cash > CASH_ROWS_WARN) add("warn", "CASH_ROWS", `record ${rec}: ${cash} money rows; working saves have at most 110 (the $999M layout has ~676; suspect in the phone-garage crash, untested)`, { cash });
+      if (cash > CASH_ROWS_WARN) add("info", "CASH_ROWS", `record ${rec}: ${cash} money rows (Garlic's $999M layout has ~676; loads and works on PS5 per the edited-v2 re-test, but rows after the first in each box are never spent, per NotHGM)`, { cash });
       void rows;
     }
     if (byRec[0] && byRec[1]) {
