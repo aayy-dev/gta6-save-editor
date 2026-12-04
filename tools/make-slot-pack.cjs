@@ -21,7 +21,8 @@ const SAVES = path.join(ROOT, "..", "ps5-test-saves");
 const args = process.argv.slice(2);
 const flag = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const TEMPLATE = path.resolve(flag("--template", path.join(SAVES, "ORIGINAL-stock-9slots_dec")));
-const OUT = path.resolve(flag("--out", path.join(ROOT, "test-builds", "slot-pack")));
+const OUT = path.resolve(flag("--out", path.join(ROOT, "test-builds", "slot-pack-full")));
+const EXTRAS = flag("--extras", "old-v2/GTA6_ps5_MAIN-edited-v4_CONFIRMED_dec.zip"); // source of Player, settings, autosave
 const K = G6.K, enc = new TextEncoder();
 G6.setNames(require("../data/names.json")); G6.setCars(require("../data/cars.json"));
 
@@ -166,9 +167,19 @@ async function main() {
       `- checker: ${F.length ? F.map((f) => `${f.level} ${f.code}`).join("; ") : "no errors or warnings"}`, "");
     console.log(`${slot}: ${t.title} | ${data.length} B | ${F.map((f) => f.code).join(",") || "clean"}`);
   }
+  // Complete the set: Garlic's transfer steps have you delete the game's save data on the console first, so every
+  // non-slot folder (Player, SettingsProfileSettings, the autosave sdimg_sce_sdmemory) comes along, unchanged, from
+  // the known-good v4 CONFIRMED set.
+  const extras = (await G6.readZip(new Uint8Array(fs.readFileSync(path.join(SAVES, EXTRAS))))).filter((e) => !/^sdimg_SAVEDATASARC\d+\//.test(e.name));
+  for (const e of extras) {
+    fs.mkdirSync(path.dirname(path.join(OUT, e.name)), { recursive: true }); fs.writeFileSync(path.join(OUT, e.name), e.data);
+    zipEntries.push({ name: e.name, data: e.data });
+  }
+  report.push(`## Other folders (unchanged, from ${EXTRAS})`, ...[...new Set(extras.map((e) => e.name.split("/")[0]))].map((d) => `- ${d}`), "");
+  console.log(`added ${extras.length} files from ${EXTRAS}: ${[...new Set(extras.map((e) => e.name.split("/")[0]))].join(", ")}`);
   const zip = await G6.writeZip(zipEntries);
   fs.writeFileSync(`${OUT}.zip`, zip);
-  fs.writeFileSync(path.join(OUT, "..", "slot-pack-README.md"), report.join("\n"));
+  fs.writeFileSync(`${OUT}-README.md`, report.join("\n"));
   console.log(`\nwrote ${OUT} and ${OUT}.zip`);
 }
 main().catch((e) => { console.error(e); process.exit(1); });
