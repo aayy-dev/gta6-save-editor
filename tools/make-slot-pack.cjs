@@ -133,6 +133,42 @@ function pendingN(js, N) {
   });
 }
 
+/* Visible slot markers (--mark): Lucia's wallet = $10,000 + 1,111 x slot, her checking = $1,999,900 + 11 x slot.
+   Checking stays above $2,000,000 minus the smallest pending payment ($200 in MOD saves), so nothing clears and the
+   number stays readable. The game's hidden bank stats moneyownednowbank (262) / moneyownednow (274) add pending to
+   checking (measured on the unedited save), so they are moved by the same change; the engine's own mirror only
+   updates them when they equal the old balance, which they don't here. */
+function markSlot(js, slot) {
+  const log = [], cash = 10000 + 1111 * slot, bank = 1999900 + 11 * slot;
+  const c = G6.setCash(js, 0, cash); log.push(`marker: Lucia's cash $${c.before} -> $${cash} (mirrors: ${c.mirrors.join(",") || "none"})`);
+  const pending = (() => { const pr = T.pendingRow(js); return Number(js.tokens(T.qtyPath(js, pr.rec))[pr.row]); })();
+  const S = T.statsInfo(js), V0 = js.tokens(S.path), b262 = S.base("moneyownednowbank"), b274 = S.base("moneyownednow");
+  const r262 = S.A.map((a, i) => i).filter((i) => S.A[i] === b262 && Number(V0[i]) >= pending && Number(V0[i]) - pending <= 2000000);
+  try {
+    const a = G6.setAccount(js, 0, "checking", bank); log.push(`marker: Lucia's checking $${a.before} -> $${bank} (engine mirrors: ${a.mirrors.join(",") || "none"})`);
+  } catch (e) {
+    // The engine plans a fresh box layout and may want to add rows, which it refuses past its item budget. Lowering
+    // needs no new rows: take the difference off the existing money rows, newest box and extra rows first.
+    const acct = G6.money(js, 0).accounts.checking, v = G6.invRaw(js, 0);
+    let cut = acct.total - bank; if (cut < 0) throw e;
+    const rows = acct.boxes.flatMap((b) => b.rows).reverse();
+    for (const r of rows) { if (!cut) break; const q = v.qty(r), take = Math.min(q, cut); if (take) { v.setQty(r, q - take); cut -= take; } }
+    v.save();
+    const after = G6.money(js, 0).accounts.checking.total;
+    if (after !== bank) throw new Error(`fallback bank edit ended at ${after}`);
+    log.push(`marker: Lucia's checking $${acct.total} -> $${bank} (existing rows reduced, none added; engine refused: ${e.message}; checking ledger not mirrored)`);
+  }
+  if (r262.length === 1) {
+    const V = js.tokens(S.path), i = r262[0], owner = S.C[i], delta = bank - (Number(V0[i]) - pending);
+    if (Number(V[i]) === Number(V0[i])) { // the engine left it alone
+      for (const j of [i, ...S.A.map((x, k) => k).filter((k) => S.A[k] === b274 && S.C[k] === owner)]) { const was = V[j]; V[j] = String(Number(V[j]) + delta); log.push(`marker: stat ${S.A[j]} (owner ${owner}) ${was} -> ${V[j]}`); }
+      js.setTokens(S.path, V);
+    }
+  } else log.push(`marker: bank stat not adjusted (${r262.length} candidates)`);
+  return log;
+}
+const MARK = args.includes("--mark");
+
 /* ---------- the nine tests ---------- */
 const V4 = "old-v2/GTA6_ps5_MAIN-edited-v4_CONFIRMED_dec.zip", V6 = "old-v2/GTA6_ps5_MAIN-edited-v6_dec.zip";
 const MOD4 = "old-v1/GTA6_ps5_MAIN_MOD-v4_dec.zip", FAIL = "old-v1/GTA6_ps5_MAIN_MOD-v5_dec-FAIL.zip";
@@ -156,6 +192,7 @@ async function main() {
     const t = TESTS[i], slot = `SARC000${i}`, dir = `sdimg_SAVEDATA${slot}`, src = path.join(TEMPLATE, dir), dst = path.join(OUT, dir);
     const js = new G6.Jsav(await sarcOf(t.src));
     const notes = await t.edit(js);
+    if (MARK) notes.push(...markSlot(js, i));
     const data = js.toBytes(); G6.verify(data);
     const chives = relabelChives(new Uint8Array(fs.readFileSync(path.join(src, "chives.dat"))), t.title, i);
     const sfo = setSfoString(new Uint8Array(fs.readFileSync(path.join(src, "sce_sys", "param.sfo"))), "SUBTITLE", t.title);

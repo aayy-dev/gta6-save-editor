@@ -165,4 +165,4 @@ async function main() {
   console.log(`\nwrote ${OUT}`);
 }
 if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
-module.exports = { splitArray, setNum, getNum, findLedgerPath, setPending, uuidFrom, LEDGER_KEYS, E_BAL, E_AMT, E_ID, E_UUID, AMOUNT };
+module.exports = { pendingRow, qtyPath, statsInfo, splitArray, setNum, getNum, findLedgerPath, setPending, uuidFrom, LEDGER_KEYS, E_BAL, E_AMT, E_ID, E_UUID, AMOUNT };
