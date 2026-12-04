@@ -1,0 +1,9 @@
+# Provenance of ported code and data
+
+Private fork of StarOcean101's editor (GPL-3.0). Kept private until the merged editor is tested on PS5.
+Every piece taken from another project is listed here so it can be rewritten or credited before any public release.
+
+| File / function | Taken from | How (copied / adapted / re-implemented) | Notes |
+|---|---|---|---|
+| everything at fork point (45a4020) | StarOcean101 Grand-theft-auto-6-game-save-editor- | fork | see NOTICE |
+| tests/harness.cjs: five-list GUID rule | NotHGM save-garage engine/garage.py `_view` | re-implemented | rule only |

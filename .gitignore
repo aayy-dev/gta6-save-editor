@@ -7,3 +7,5 @@ SettingsProfileSettings
 sdimg_*/
 node_modules/
 __pycache__/
+tests/out/
+tests/run.log
