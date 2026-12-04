@@ -75,7 +75,7 @@ function guidLists(js, rec) {
   const tail = (x) => (Array.isArray(x) ? [] : ["$data"]);
   for (const L of LISTS) {
     const o = ped && ped[L];
-    if (!o || !o[K.ID] || !o[K.ITEM]) continue;
+    if (!o || !o[K.ID] || !o[K.ITEM] || !G6.arr(o[K.ID]).length) continue; // empty lists have no $data key
     try { out.push({ list: L, ids: js.tokens(P(L, K.ID, ...tail(o[K.ID]))), items: js.tokens(P(L, K.ITEM, ...tail(o[K.ITEM]))) }); }
     catch (e) { out.push({ list: L, ids: [], items: [], error: e.message }); }
   }
