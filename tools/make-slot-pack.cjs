@@ -115,13 +115,18 @@ function copyBlock(dst, src, hash) { // replace one code block's content with an
   const p = (js) => ["CodeSaveBlocks", js.codeIndex(hash), K.WRAP, `$${G6.hex8(hash)}`];
   const text = src.text(p(src)); const [k, s, e] = dst.span(p(dst)); dst.replaceSpan(k, s, e, enc.encode(text));
 }
+/* Every active pending entry gets $1,000,000 + its position (1 = oldest), so the bank app's rows show how many
+   entries there are and, if the game trims the queue, which end it cut. All amounts stay under $2,000,000. */
+const coded = (k) => T.AMOUNT + k;
 function pendingN(js, N) {
   return T.setPending(js, (els, maxId) => {
-    const base = els.map((e) => (T.getNum(e, T.E_BAL) === -1 ? T.setNum(e, T.E_AMT, T.AMOUNT) : e));
+    let k = 0;
+    const base = els.map((e) => (T.getNum(e, T.E_BAL) === -1 ? T.setNum(e, T.E_AMT, coded(++k)) : e));
+    if (!N) return base;
     const tpl = base.filter((e) => T.getNum(e, T.E_BAL) === -1 && /"\$0x706a1287":0[,}]/.test(e)).pop();
     const add = [];
     for (let i = base.length; i < N; i++) {
-      let e = T.setNum(T.setNum(tpl, T.E_ID, maxId + 1 + add.length), T.E_AMT, T.AMOUNT);
+      let e = T.setNum(T.setNum(tpl, T.E_ID, maxId + 1 + add.length), T.E_AMT, coded(++k));
       add.push(e.replace(new RegExp(`"\\${T.E_UUID}":\\{"\\$data":"[^"]*"\\}`), `"${T.E_UUID}":{"$data":"${T.uuidFrom(`slot-pack:${N}:${i}`)}"}`));
     }
     return base.concat(add);
@@ -133,7 +138,7 @@ const V4 = "old-v2/GTA6_ps5_MAIN-edited-v4_CONFIRMED_dec.zip", V6 = "old-v2/GTA6
 const MOD4 = "old-v1/GTA6_ps5_MAIN_MOD-v4_dec.zip", FAIL = "old-v1/GTA6_ps5_MAIN_MOD-v5_dec-FAIL.zip";
 const TESTS = [
   { title: "T0 CONTROL v4 unchanged", src: V4, edit: () => ["no changes"] },
-  { title: "T1 PENDING 224x1M", src: V4, edit: (js) => T.setPending(js, (els) => els.map((e) => (T.getNum(e, T.E_BAL) === -1 ? T.setNum(e, T.E_AMT, T.AMOUNT) : e))) },
+  { title: "T1 PENDING 224x1M", src: V4, edit: (js) => pendingN(js, 0) },
   { title: "T2 PENDING 300x1M", src: V4, edit: (js) => pendingN(js, 300) },
   { title: "T3 PENDING 1000x1M", src: V4, edit: (js) => pendingN(js, 1000) },
   { title: "T4 v6 as-is", src: V6, edit: () => ["v6 unchanged (delayed-crash control)"] },
