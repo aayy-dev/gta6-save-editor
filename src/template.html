@@ -626,9 +626,9 @@ ${["lucia", "jason"].map((who) => { const L = W.filter((x) => x.who === who); re
 }
 function variantCard(js) {
   let V; try { V = G6.weaponVariants(js); } catch (e) { return ""; }
-  const todo = V.addable + V.ownedNotListed;
-  return `<section class="card" style="margin-top:18px"><h3>Weapon variants</h3><p><b>${V.unlocked} of ${V.known}</b> known variants show as unlocked on the game's Progress › Weapons page. These are the special versions: character, reward, shop and Ex-Con guns.${V.owned > V.unlocked ? ` Jason and Lucia own ${V.owned}.` : ""}</p>
-${todo ? `<p class="hint">Unlock gives the owner of each gun the variants it's missing (${V.addable} rows, written like "Add seen + named" below), then marks every owned variant as unlocked in the Progress menu, as the game does for variants you earn. Experimental: not tested on a PS5 yet; keep your original zip.</p><div class="row"><button class="btn primary" type="button" data-act="unlockvariants">Unlock variants</button></div>` : '<p class="dim">Nothing more the editor can unlock.</p>'}
+  const todo = V.addable + V.ownedNotListed + V.notEquippable;
+  return `<section class="card" style="margin-top:18px"><h3>Weapon variants</h3><p><b>${V.unlocked} of ${V.known}</b> known variants show as unlocked on the game's Progress › Weapons page. These are the special versions: character, reward, shop and Ex-Con guns.${V.owned > V.unlocked ? ` Jason and Lucia own ${V.owned}.` : ""}${V.notEquippable ? ` <b>${V.notEquippable} owned variants can't be equipped yet</b>: their unlock state isn't set.` : ""}</p>
+${todo ? `<p class="hint">Unlock gives the owner of each gun the variants it's missing (${V.addable} rows, written like "Add seen + named" below), marks every owned variant as unlocked in the Progress menu, and sets each one's unlock state to 15 so the weapon locker can equip it, as the game does for variants you earn (Save Garage's fix; PS5-tested for two variants). Keep your original zip.</p><div class="row"><button class="btn primary" type="button" data-act="unlockvariants">Unlock variants</button></div>` : '<p class="dim">Nothing more the editor can unlock.</p>'}
 ${V.locked.length ? `<details style="margin-top:8px"><summary>${todo ? "Not owned yet" : "Still locked"} (${V.locked.length})</summary><p class="hint">${V.locked.map((n) => esc(n.replace(/^weaponkit_/, ""))).join(", ")}</p></details>` : ""}</section>`;
 }
 function finishCard(js) {
@@ -1071,8 +1071,8 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "pocketadd") { const who = t.dataset.who, it = Number($(`#pocket-${who}`).value); edit(S.file, (js) => { const r = G6.addPocketItem(js, who, it); return `${who === "lucia" ? "Lucia" : "Jason"}: ${r.name} ${r.added ? "added" : "topped up"} (${r.qty})`; }); }
   else if (t.dataset.act === "missingammo") { const who = t.dataset.who; edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: added ${G6.addMissingAmmo(js, who).join(", ")}`); }
   else if (t.dataset.act === "relmax") { edit(S.file, (js) => { G6.setRelationship(js, 100, true); return "Relationship → 100 (4/4), past the story's cap, as Garlic Saves' edit does"; }); }
-  else if (t.dataset.act === "unlockvariants") { edit(S.file, (js) => { const r = G6.unlockVariants(js); return `Weapon variants: ${r.rows} added to Jason and Lucia's guns, ${r.listed} marked unlocked in the Progress menu`; }); }
-  else if (t.dataset.act === "finishes") { const who = t.dataset.who, named = !!t.dataset.named; edit(S.file, (js) => { const r = G6.addFinishes(js, who, named); return `${who === "lucia" ? "Lucia" : "Jason"}: added ${r.finishes} finishes and ${r.parts} parts across ${r.guns} guns`; }); }
+  else if (t.dataset.act === "unlockvariants") { edit(S.file, (js) => { const r = G6.unlockVariants(js); return `Weapon variants: ${r.rows} added to Jason and Lucia's guns, ${r.listed} marked unlocked in the Progress menu, ${r.equippable} made equippable`; }); }
+  else if (t.dataset.act === "finishes") { const who = t.dataset.who, named = !!t.dataset.named; edit(S.file, (js) => { const r = G6.addFinishes(js, who, named), eq = G6.raiseVariantStates(js); return `${who === "lucia" ? "Lucia" : "Jason"}: added ${r.finishes} finishes and ${r.parts} parts across ${r.guns} guns${eq ? `; ${eq} variants made equippable` : ""}`; }); }
   else if (t.dataset.act === "reoffer") { const key = t.dataset.key; edit(S.file, (js) => `Re-offered ${G6.reofferEvent(js, key)}`); }
   else if (t.dataset.act === "ctick") { t.closest("details").querySelectorAll("input:not(:disabled)").forEach((x) => { x.checked = true; }); }
   else if (t.dataset.act === "copyedits") {

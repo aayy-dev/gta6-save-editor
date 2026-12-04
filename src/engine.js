@@ -801,10 +801,16 @@ const G6 = (() => {
     const gp = guidPool(js); used.forEach((x) => gp.set.add(x)); const g = gp.take();
     const out = place === "outside";
     const row = arr(O[K.ITEM]).length;
+    /* Written the way the game writes its own cars (Save Garage 1.44.2, from 15 game-only saves; NotHGM, GPL-3.0): a serial
+       of the car's own (no game-written row uses a configuration hash as its serial, 0 of 69), garage bits 32 (owned cars
+       parked in a garage; 0x10 is only on two story cars), LastRadioStations 0 and no registration row (the game writes
+       one only under the three edition cars; registering a stolen car adds none). */
+    const serials = new Set(js.tokens(O.$0x851442d9 && O.$0x851442d9.$data ? [...base, OWNED, "$0x851442d9", "$data"] : [...base, OWNED, "$0x851442d9"]).map((x) => Number(x) >>> 0));
+    let serial = joaat(`serial:${v.id}:${seed}`) >>> 0; while (!serial || serials.has(serial)) serial = (serial + 0x9e3779b9) >>> 0; // ex.cfg: a serial the game already gave this car (Register keeps it)
     const vals = { [K.ID]: g.toString(), [K.CAT]: String(pidx), [K.ITEM]: String(ex.item !== undefined ? ex.item >>> 0 : ITEM_OF_MODEL[mid]), [K.OWNER]: "576059957", [K.QTY]: "1",
-      [K.FLAGS]: out ? "true" : "false", $0x3ac987de: "0", $0xc63eb2eb: "0", $0x851442d9: String(ex.cfg !== undefined ? ex.cfg : CONFIG_OF_MODEL[mid]), $0xb3d46c50: String(ex.nick1 || 0), $0xa5a2cfed: String(ex.nick2 || 0),
-      $0xd65b1f97: String(v.id | 0), $0x28ce0fff: out ? "2080" : "48", $0xfb1eff6a: out ? String(JASON | 0) : "0", $0xb4ca9f4d: out ? "0" : String(place | 0),
-      $0xa0481ea1: "0", $0xcba9e511: String(ex.preset || 0), $0x953769aa: "true", $0x6a775761: String(joaat(`reg:${v.id}:${seed}`) | 0) };
+      [K.FLAGS]: out ? "true" : "false", $0x3ac987de: "0", $0xc63eb2eb: "0", $0x851442d9: String(ex.cfg !== undefined ? ex.cfg : serial | 0), $0xb3d46c50: String(ex.nick1 || 0), $0xa5a2cfed: String(ex.nick2 || 0),
+      $0xd65b1f97: String(v.id | 0), $0x28ce0fff: out ? "2080" : "32", $0xfb1eff6a: out ? String(JASON | 0) : "0", $0xb4ca9f4d: out ? "0" : String(place | 0),
+      $0xa0481ea1: "0", $0xcba9e511: String(ex.preset || 0), $0x953769aa: "true", $0x6a775761: "0" };
     for (const key of Object.keys(O)) if (!(key in vals)) throw new Error(`owned list has an unexpected column ${key}`);
     for (const key of Object.keys(O)) {
       const path = O[key] && O[key].$data ? [...base, OWNED, key, "$data"] : [...base, OWNED, key];
@@ -814,11 +820,11 @@ const G6 = (() => {
     }
     const ip = [...base, MONEY.ITEMS, "$data"];
     js.setTokens(ip, js.tokens(ip).concat(String(row * 16 + 2)));
-    addCarChildRows(js, g, mid, ex.air);
+    addCarChildRows(js, g, mid, ex.air, false);
   }
-  /* Rows the game hangs under an owned road vehicle, as Save Garage found (NotHGM, GPL-3.0; registration and wear-row
-     findings from Neon Tide and NexusRisen; PS5-tested in garages): a registration row, without which an added car
-     spawns red/WANTED, and five base wear rows for four-wheeled civilian cars. None for bikes, boats or aircraft. */
+  /* Rows the game hangs under an owned road vehicle, as Save Garage found (NotHGM, GPL-3.0; wear-row findings from Neon
+     Tide and NexusRisen): five base wear rows for four-wheeled civilian cars, none for bikes, boats or aircraft. The
+     registration row (reg) is written only when asked: Save Garage 1.44.2 found it under the three edition cars only. */
   const REG_ITEM = 0x1b0f3a0e, REG_SLOT = 0x7c8b37cc, WEAR_ROWS = [["bodywork", 0x7521f812], ["engine", 0xf976a238], ["interior", 0xd43ad209], ["wheels", 0x9b13bceb], ["tires", 0x7e417c7c]];
   function addCarChildRows(js, guid, mid, air, reg = true) {
     const c = car(joaat(mid) >>> 0), cls = ((c && c.cls) || "").toLowerCase();
@@ -846,10 +852,15 @@ const G6 = (() => {
      Joshhooger/HTOS-web, as collected in Neon Tide's builds table. The record layout is the one the game writes for a
      parked car: header, part list (section 1), full fuel (section 5), plate (section 7), end mark. This code is ours. */
   let BUILDS = { builds: {}, nick: [], nickFlying: 0, omit: 0 };
-  function buildRecord(spec, model, list, plate, footer) {
+  /* Bytes 24-25: every record the game wrote has a nonzero 16-bit number there (140 of 140, Save Garage 1.44.2; meaning
+     unknown). Built records take Save Garage's rule, the record id's halves XORed (never 0); a replaced record keeps the
+     number its old record had. */
+  const recordNumber = (id) => ((((id >>> 16) ^ id) & 0xffff) || 1);
+  function buildRecord(spec, model, list, plate, footer, num = 0) {
     const partsLen = 4 * (list.length + 1), b = new Uint8Array(38 + partsLen + 24 + 12 + 8 + 12), dv = new DataView(b.buffer);
     const put = (at, v) => dv.setUint32(at, v >>> 0, true);
     [[8, 10], [12, 1], [16, spec], [20, model], [26, 1], [30, partsLen], [38, list.length]].forEach(([at, v]) => put(at, v));
+    dv.setUint16(24, num & 0xffff, true);
     list.forEach((p, i) => put(42 + 4 * i, p));
     let at = 38 + partsLen;
     for (const v of [5, 12, 1, 0x3f800000, 0, 0]) { put(at, v); at += 4; }
@@ -875,7 +886,7 @@ const G6 = (() => {
         air: !!(B && B.air), tested: src === "copy" || !!(B && B.sure), versions: versions(m), cls: B ? B.cls : (car(joaat(m)) || {}).cls || "" }; })
       .sort((a, b) => a.name.localeCompare(b.name)); }
   /* Versions a vehicle can be built as, besides stock: Neon Tide's police builds in each department's markings (the paint
-     job is one entry of the record's part list; the record names the model's police spec, the row the civilian item)
+     job is one entry of the record's part list; the record names the model's normal spec, as Save Garage 1.47.0 does)
      and the special versions read from players' saves (their parts, the row naming the version). */
   function versions(mid) {
     const out = [], B = BUILDS.builds[mid]; if (!B) return out;
@@ -895,7 +906,10 @@ const G6 = (() => {
       const all = (BUILDS.markings || {})[mid] || [], ch = all[Number(look.slice(7))], base = BUILDS.police[mid];
       if (!ch || !base) throw new Error("no police build in those markings");
       const parts = base.filter((p) => !(ch.bareRoof && p >>> 0 === BUILDS.roofBar >>> 0)).map((p) => (p >>> 0 === all[0].paint >>> 0 ? ch.paint : p));
-      B = { ...B0, spec: joaat(`${mid}_police_spec`) >>> 0, parts, name: `${B0.name} (${ch.name})` }; preset = 0;
+      // The patrol car's parts under the model's normal spec (Save Garage 1.47.0, Neon Tide's method; PS5, 3 Dec: the
+      // Tempesta and '19 Buffalo arrive with the look and can be fuelled and modded). A record naming <model>_police_spec
+      // was driven but took no fuel and no mods.
+      B = { ...B0, parts, name: `${B0.name} (${ch.name})` }; preset = 0;
     } else if (look && look.startsWith("preset:")) {
       const ph = Number(look.slice(7)) >>> 0, pv = (BUILDS.presets || {})[hex8(ph).slice(2)];
       if (!pv || pv[0] !== mid) throw new Error("that standout version isn't for this model");
@@ -924,11 +938,11 @@ const G6 = (() => {
     do { let t = ""; for (let i = 0, v = n; i < 4; i++, v = Math.floor(v / 36)) t = A[v % 36] + t; plate = `VC${t[0]}  ${t.slice(1)}`; n = (n + 1) >>> 0; } while (plates.has(plate));
     const last = list.length ? Uint8Array.from(arr(list[list.length - 1].$0x08ccb621), (x) => x & 255) : null;
     const footer = last && last.length >= 12 ? new DataView(last.buffer).getUint32(last.length - 8, true) : 0;
-    const bytes = buildRecord(B.spec, B.hash, B.parts.filter((p) => p >>> 0 !== BUILDS.omit >>> 0), plate, footer);
+    const bytes = buildRecord(B.spec, B.hash, B.parts.filter((p) => p >>> 0 !== BUILDS.omit >>> 0), plate, footer, recordNumber(id));
     const text = `{"$0x1b60404d":${id},"$0x68c27e33":1,"$0x5405a4f4":${crc32(bytes)},"$0x08ccb621":{"$content":"char_array","$data":[${Array.from(bytes).join(",")}]}}`;
     appendToList(js, ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3"], text);
     const at = js.block(K.VEH_BLOCK).$0x74b31be3.length - 1, v = vehicles(js)[at];
-    addOwnedRow(js, v, mid, place, seed, { item, cfg: B.config | 0, preset: preset ? preset | 0 : 0, nick1, nick2, air: B.air });
+    addOwnedRow(js, v, mid, place, seed, { item, preset: preset ? preset | 0 : 0, nick1, nick2, air: B.air });
     return { n: at, model: B.name, where: vehicles(js)[at].where, plate, built: true, tested: B.sure, air: B.air };
   }
   function addVehicle(js, mid, place, seed = Date.now(), look = "") {
@@ -1053,7 +1067,7 @@ const G6 = (() => {
     let cleared = 0, hadWear = false; try { const r0 = resetVehicleParts(js, n, true); cleared = r0.removed; hadWear = r0.hadWear; } catch (e) {}
     const list = js.block(K.VEH_BLOCK).$0x74b31be3, rec = list[n], old = Uint8Array.from(arr(rec.$0x08ccb621), (x) => x & 255);
     const footer = old.length >= 12 ? new DataView(old.buffer).getUint32(old.length - 8, true) : 0, plate = v.plate.length === 8 ? v.plate : (v.plate.trim() || "VC1  000").padEnd(8, " ");
-    let bytes = fromRec ? fromRec.bytes : src === "copy" ? Uint8Array.from(atob(T.b), (c) => c.charCodeAt(0)) : buildRecord(B.spec, B.hash, B.parts.filter((p) => p >>> 0 !== BUILDS.omit >>> 0), plate, footer);
+    let bytes = fromRec ? fromRec.bytes : src === "copy" ? Uint8Array.from(atob(T.b), (c) => c.charCodeAt(0)) : buildRecord(B.spec, B.hash, B.parts.filter((p) => p >>> 0 !== BUILDS.omit >>> 0), plate, footer, (old.length > 26 && new DataView(old.buffer).getUint16(24, true)) || recordNumber(rec.$0x1b60404d >>> 0));
     const base = ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3", n];
     const text = `{"$0x1b60404d":${rec.$0x1b60404d},"$0x68c27e33":1,"$0x5405a4f4":${crc32(bytes)},"$0x08ccb621":{"$content":"char_array","$data":[${Array.from(bytes).join(",")}]}}`;
     let [kk, a, z] = js.span(base); js.replaceSpan(kk, a, z, enc.encode(text));
@@ -2063,8 +2077,28 @@ const G6 = (() => {
     const listed = compListed(js, 5), owned = ownedVariantKits(js);
     const named = ["jason", "lucia"].reduce((a, who) => a + finishPlan(js, who, true).rows.filter((r) => r.kind === "finish").length, 0);
     return { known: known.length, unlocked: known.filter((h) => listed.has(h)).length, owned: owned.size,
-      ownedNotListed: [...owned].filter((h) => !listed.has(h)).length, addable: named,
+      ownedNotListed: [...owned].filter((h) => !listed.has(h)).length, addable: named, notEquippable: variantStates(js).low,
       locked: known.filter((h) => !listed.has(h) && !owned.has(h)).map((h) => name(h)) };
+  }
+  /* Owned variants must also be at unlock state 15, or the weapon locker won't equip them (a port of Save Garage
+     1.44.1's weaponunlocks.py, NotHGM, GPL-3.0; PS5: Necrul's two variants went 0 -> 15 and became equippable). The
+     unlock lists (code blocks 6df5d2cf and 7f587594) hold one state per id for the whole save; every owned variant in
+     22 game-written saves is at 15 and no unowned one is. So state | 15 for each owned variant listed; one in neither
+     list is left alone (the game decides where an id goes). */
+  function variantStates(js) {
+    const U = unlockStates(js), owned = ownedVariantKits(js); let low = 0, unlisted = 0;
+    for (const h of owned) { const s = U.get(h); if (!s) unlisted++; else if ((s.state & 15) !== 15) low++; }
+    return { owned: owned.size, low, unlisted };
+  }
+  function raiseVariantStates(js) {
+    const U = unlockStates(js), owned = ownedVariantKits(js), byPath = new Map(); let raised = 0;
+    for (const h of owned) { const s = U.get(h); if (!s || (s.state & 15) === 15) continue;
+      const k = JSON.stringify(s.path); if (!byPath.has(k)) byPath.set(k, { path: s.path, ch: [] }); byPath.get(k).ch.push(s); }
+    for (const { path, ch } of byPath.values()) { const toks = js.tokens(path);
+      for (const s of ch) { if (Number(toks[s.i]) !== s.state) throw new Error("unlock list changed while editing");
+        const v = s.state | 15; if (v > 255) throw new Error("unlock state out of range"); toks[s.i] = String(v); raised++; }
+      js.setTokens(path, toks); }
+    return raised;
   }
   function unlockVariants(js) {
     let rows = 0; for (const who of ["jason", "lucia"]) rows += addFinishes(js, who, true).finishes || 0;
@@ -2075,7 +2109,7 @@ const G6 = (() => {
       if (counted.length) { const se = new StatEdit(js); se.add("studied", "weapons", ST_OWNER, counted.length);
         se.add("studied", 0x8dc8c123, ST_OWNER, counted.filter((h) => kind.get(h) === 2).length); se.put(TP, "weaponsdiscovered", ST_OWNER, pct32(se.get("studied", 0x8dc8c123), 50)); finishEdit(js, se); }
     }
-    return { rows, listed: miss.length };
+    return { rows, listed: miss.length, equippable: raiseVariantStates(js) };
   }
   /* Guns with no kit, which no compendium page lists: the Coil Shocker (the stun gun / taser) and the flare gun. Save
      Garage's recipe table (NotHGM, GPL-3.0) has both as kit-less owned weapons; their ammo rows come from Add missing
@@ -2513,7 +2547,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
