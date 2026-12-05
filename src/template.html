@@ -726,7 +726,7 @@ tbody tr:hover td{background:light-dark(rgba(176,22,95,.035),rgba(255,107,181,.0
 .check input:not([type=checkbox]):not([type=radio]){width:9.5em;height:auto;accent-color:auto}
 .pside{display:flex;flex-direction:column;gap:var(--gap);min-width:0}
 .pside>.card{margin:0!important}
-.pside>.card:last-child{flex:1 1 auto;display:flex;flex-direction:column;justify-content:space-between}
+.pside>.card:last-child{flex:1 1 auto;display:flex;flex-direction:column;justify-content:flex-start;gap:10px}
 .pside>.card:last-child>h3{margin-bottom:0}
 .pcard{display:flex;flex-direction:column}
 .phead{display:flex;align-items:center;gap:14px;margin-bottom:12px}
@@ -760,6 +760,15 @@ h3 .vchk{margin-left:9px}
 .cline .meter{height:8px}
 .places .ovl.pgrow{display:flex;align-items:center;flex-wrap:nowrap;gap:10px}
 .places .ovl.pgrow span:first-child{flex:1 1 auto;overflow-wrap:anywhere}
+/* wide enough that a place name, its bar and "79 / 79" share one line */
+.places{columns:330px}
+.primcard .row+.hint.desc{margin-top:12px}
+.vhelp{margin:18px 0 4px}
+.garage .gsub{margin:-6px 0 10px;font-size:13px}
+.vact .row .dim{font-size:13px}
+.places .ovl.pgrow span:first-child{flex:0 0 150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.places .ovl.pgrow b{white-space:nowrap;min-width:58px;text-align:right}
+.places .ovl.pgrow .vbar{flex:1 1 auto}
 .places .ovl.done b,.pgdone,td.capc.pgdone{color:var(--good)}
 td.capc{white-space:nowrap}
 .pcttag{--p:0;background:linear-gradient(90deg,light-dark(rgba(176,22,95,.12),rgba(255,107,181,.17)) calc(var(--p)*1%),var(--accentbg) 0)}
@@ -1469,10 +1478,10 @@ ${(() => { const n = G6.upperWorn(js, o.who); return `<div class="row" style="ma
     return `<section class="card"><h3>${nm(w)}: wearing now</h3>${c.items.length ? `<div class="scroll"><table><thead><tr><th>Item</th><th>Kind</th>${ADV() ? "<th>ID</th>" : ""}<th></th></tr></thead><tbody>${c.items.map((i) => `<tr><td>${i.label || cname(i.garment) ? esc(i.label || cname(i.garment)) : '<span class="dim">not identified yet</span>'}</td><td>${esc(i.group)}</td>${ADV() ? `<td class="mono nowrap">${G6.hex8(i.garment)}</td>` : ""}<td>${c.id ? `<button class="btn small" type="button" data-act="takeoff" data-who="${c.id}" data-item="${i.garment}">Take off</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : '<p class="hint">Nothing listed.</p>'}</section>`; };
   const cards = (w) => { const c = C.find((x) => x.who === w && x.readable), o = O.find((x) => x.who === w && x.readable); return [c ? catCard(c) : "", o ? ofCard(o) : "", uwCard(w), wearCard(w)]; };
   const pairs = (J, Lc) => J.map((j, k) => (j || Lc[k] ? `${j ? j.replace('class="card', 'class="card jason') : '<div class="jason"></div>'}${Lc[k] ? Lc[k].replace('class="card', 'class="card lucia') : '<div class="lucia"></div>'}` : "")).join("");
-  const slots = `<details style="margin-top:4px" class="wide" data-key="look-slots"><summary>Remembered accessories (${L[0].slots.length} slots, not necessarily worn)</summary><p class="hint">Hats, glasses and similar pieces the game keeps on hand. An item here can be off: Jason's sunglasses stay in slot 2 after he takes them off.</p><div class="cols two">${L.map((c) => `<section class="card"><h3>${esc(titleCase(c.who))}</h3><div class="scroll"><table><thead><tr><th class="num">Slot</th><th>Item</th><th>Layers</th><th>Flags</th></tr></thead><tbody>${c.slots.map((s) => {
+  const slots = `<details style="margin-top:4px" class="wide" data-key="look-slots"><summary>Remembered accessories (${L[0].slots.length} slots, not necessarily worn)</summary><p class="hint">Hats, glasses and similar pieces the game keeps on hand. An item here can be off: Jason's sunglasses stay in slot 2 after he takes them off.</p><div class="cols two">${L.map((c) => `<section class="card"><h3>${esc(titleCase(c.who))}</h3><div class="scroll"><table><thead><tr><th class="num">Slot</th><th>Item</th><th>Layers</th><th>Flags</th></tr></thead><tbody>${c.slots.filter((s) => s.garment).map((s) => {
     const named = s.layers.filter((l) => !l.startsWith("0x")), other = s.layers.length - named.length, g = s.garment ? parseInt(s.garment, 16) >>> 0 : 0;
     return `<tr><td class="num">${s.slot + 1}</td><td>${s.garment ? `${cname(g) ? esc(cname(g)) + "<br>" : ""}<span class="mono nowrap">${esc(s.garment)}</span>` : '<span class="dim">empty</span>'}</td><td>${named.map((l) => `<span class="chip">${esc(l)}</span>`).join("")}${other ? `<span class="dim">${named.length ? "+" : ""}${other}</span>` : ""}</td><td>${s.tags.map((x) => `<span class="chip t">${esc(x.replace(/_/g, " "))}</span>`).join("")}</td></tr>`;
-  }).join("")}</tbody></table></div></section>`).join("")}</div></details>`;
+  }).join("")}</tbody></table></div>${(() => { const e = c.slots.filter((s) => !s.garment).length; return e ? `<p class="dim" style="margin:8px 0 0">${plural(e, "other slot")} empty</p>` : ""; })()}</section>`).join("")}</div></details>`;
   return `<div class="hint desc wide"><p>Each character's closet, saved outfits, underwear and what they have on now. Garments are added the way the game adds a bought one.</p><ul><li><b>Outfits:</b> fill a saved slot with a whole outfit from a game-written save; <b>Bare chest</b> takes off tops, jackets, one-pieces and armor</li><li><b>Underwear:</b> a top and a bottom slot, separate from clothes; a shirt or pants never replaces them</li><li><b>Wearing now:</b> Take off removes that piece from the outfit being worn, as the game does</li></ul><p class="foot">Catalog: ${total.toLocaleString("en-US")} garments from 25 story saves (Neon Tide's research). Changing the worn outfit, underwear and unidentified pieces isn't confirmed in game yet; Jason's everyday underwear is probably part of his body pieces. Experimental: keep your original zip.</p></div>
 <div class="lookgrid">${pairs(cards("jason"), cards("lucia"))}</div>${slots}`;
 }
@@ -1585,7 +1594,7 @@ const grpTab = (grp) => { const [k, v] = grp.split(":"); return k === "tab" ? v 
    builds included) and "swap" (no aircraft; standouts and special builds only, the versions the swap can write). */
 const VPK = { data: {} };
 const VPK_KINDS = { police: "Police", standout: "Standout", special: "Special build", stock: "Standard" }, VPK_ORDER = ["police", "standout", "special"];
-const vpkKindOf = (v) => { const k = String(v.kind || String(v.id).split(":")[0] || "other").toLowerCase(); return v.kind ? k : k === "preset" || k === "special" ? "standout" : k; };
+const vpkKindOf = (v) => { const k = String(v.kind || String(v.id).split(":")[0] || "other").toLowerCase(); return k === "preset" || k === "special" ? "standout" : k; }; /* the engine says preset/special; players know them as standouts */
 const vpkKindName = (k) => VPK_KINDS[k] || titleCase(String(k).replace(/[_-]+/g, " "));
 const vpkVName = (v) => (v.kind === "police" ? v.name.replace(/^Police:\s*/, "") : v.name); // the POLICE tag already says it
 const vpkCls = (m) => (TAB_OF[m] ? (grpLabel("cls:" + m)[1]) : m || "Not in the menu");
@@ -1716,7 +1725,7 @@ function vpkVersions(m, sel) {
   const C = VPK.cur; C.model = m;
   const pic = (src) => `<span class="vpkcimg">${src ? `<img src="${src}" alt="">` : '<span aria-hidden="true">🚘</span>'}</span>`;
   const card = (v) => { const id = v ? v.id : "", k = v ? v.kind : "stock", dis = !v && !m.stock;
-    const tags = v ? [vpkB(`k-${k.replace(/[^a-z0-9]/g, "")}`, vpkKindName(k).toUpperCase()), v.parts ? vpkB("std", "★ real look") : "", v.unsure ? vpkB("warn", "look unconfirmed") : "", v.tested === false || (k === "police" && m.untested) ? vpkB("warn", "untested") : "", v.cat >= 0 ? vpkB("cat", STD_CATS[v.cat][0]) : "", v.std && C.O.sp[v.name] ? vpkB("own", "in save") : ""].join("") : vpkB("k-stock", "STANDARD") + (m.untested ? vpkB("warn", "untested") : "");
+    const tags = v ? [vpkB(`k-${k.replace(/[^a-z0-9]/g, "")}`, vpkKindName(k).toUpperCase()), v.parts ? vpkB("std", "★ real look") : "", v.unsure ? vpkB("warn", "look unconfirmed") : "", v.tested === false ? vpkB("warn", "untested") : "", v.cat >= 0 ? vpkB("cat", STD_CATS[v.cat][0]) : "", v.std && C.O.sp[v.name] ? vpkB("own", "in save") : ""].join("") : vpkB("k-stock", "STANDARD") + (m.untested ? vpkB("warn", "untested") : "");
     const about = v ? v.about || "" : dis ? "The plain model can't be made from this list yet: pick one of its versions." : C.kind === "swap" ? "The plain model. The car keeps its plate, spot and registration." : m.src === "copy" ? "The plain model, copied from a real game-written save (plate and look included)." : "The plain model from its stock configuration, with a fresh plate and a full tank.";
     return `<label class="vpkcard${dis ? " dis" : ""}"><input type="radio" name="vpkver" value="${esc(id)}"${dis ? " disabled" : ""}${id === sel ? " checked" : ""}>${pic(v ? v.img || m.img : m.img)}<span class="vpkctext"><b>${esc(v ? vpkVName(v) : "Standard")}</b><small title="${esc(about)}">${esc(about)}</small><span class="vpktags">${tags}</span></span></label>`; };
   const groups = []; m.vers.forEach((v) => { const g = groups.find((x) => x[0] === v.kind); if (g) g[1].push(v); else groups.push([v.kind, [v]]); });
@@ -1735,7 +1744,7 @@ function vpkSet(m, v) {
   const C = VPK.cur, inp = C.inp, btn = C.btn, img = (v && v.img) || m.img;
   inp.value = v ? `${m.id}|${v.id}` : m.id; inp.dataset.label = v ? `${v.name} (${m.name})` : m.name;
   btn.querySelector(".vpkbimg").innerHTML = img ? `<img src="${img}" alt="">` : "🚘";
-  btn.querySelector(".vpkbtxt").innerHTML = `<b>${esc(m.name)}</b><small>${v ? `${esc(vpkKindName(v.kind))}: ${esc(vpkVName(v))}` : m.vers.length ? `Standard · ${plural(m.vers.length, "other version")}` : esc(m.cl)}</small>`;
+  btn.querySelector(".vpkbtxt").innerHTML = `<b>${esc(m.name)}</b><small>${v ? (new RegExp(vpkKindName(v.kind), "i").test(vpkVName(v)) ? esc(vpkVName(v)) : `${esc(vpkKindName(v.kind))}: ${esc(vpkVName(v))}`) : m.vers.length ? `Standard · ${plural(m.vers.length, "other version")}` : esc(m.cl)}</small>`;
   btn.setAttribute("aria-label", `${btn.dataset.label}: ${inp.dataset.label}. Change`); btn.classList.add("set");
   $("#vpkdlg").close(); inp.dispatchEvent(new Event("change", { bubbles: true }));
 }
@@ -1807,11 +1816,10 @@ function pVehicles(js) {
 <div class="vname">${carIcon(v)}<b>${carName(v.car, v.modelHash)}</b> ${look(v).chip}${tsize.get(v.n) ? ` <span class="chip" title="Trunk space in stash bags">trunk ${tsize.get(v.n)}</span>` : ""}${v.owned ? "" : ' <span class="chip">not registered: won\'t stay</span>'}${v.damage ? ' <span class="chip">damaged</span>' : ""}${plates[v.plate] > 1 ? ' <span class="chip t">duplicate</span>' : ""}<br><span class="dim">${esc(v.car ? v.car.cls : "")}${who(v) ? ` · ${who(v)}` : ""}</span></div>${vstatBox(v)}
 <label class="vplate"><span class="dim">Plate</span><span class="mono">${esc(v.plate.replace(/\s+/g, " ").trim() || "—")}</span><button type="button" class="btn small" data-tab="plates" style="margin-top:2px">Edit in Plates</button></label>
 <details class="vact"><summary>Actions</summary>
-${v.owned ? `<div class="row">${vpkField("swap", `sw-${v.n}`, "Swap this car for", `Swap ${v.car ? v.car.name : "this car"} for…`)}<button class="btn small" type="button" data-act="swapcar" data-n="${v.n}">Swap in</button></div><p class="hint">Turns this car into another model or a standout, keeping its plate, spot and registration.</p>` : ""}
+${v.owned ? `<div class="row">${vpkField("swap", `sw-${v.n}`, "Swap this car for", `Swap ${v.car ? v.car.name : "this car"} for…`)}<button class="btn small" type="button" data-act="swapcar" data-n="${v.n}" title="Turns this car into another model or a standout, keeping its plate, spot and registration">Swap in</button></div>` : ""}
 ${!v.owned && DANGER() && G6.canRegister(v) ? `<div class="row"><button class="btn small primary" type="button" data-act="register" data-n="${v.n}">Register to Jason</button></div><div class="hint desc"><p>Adds it to Jason's owned cars, the way Garlic does for a car parked outside.</p><p class="foot">Unconfirmed: in one test the registered car was gone in game. To keep a car for sure, use ☆ to copy it into the story car's place.</p></div>` : ""}
 ${!v.owned && !G6.canRegister(v) ? '<p class="hint">This model can\'t be registered yet.</p>' : ""}
-${!isP(v) && P && P.n >= 0 ? '<p class="hint">☆ copies this exact car (look, parts, plate) into the story car\'s place. The story car becomes this one; this car stays where it is too.</p>' : ""}
-${look(v).n ? `<div class="row"><button class="btn small" type="button" data-act="vreset" data-n="${v.n}">Reset to stock</button></div><div class="hint desc"><p>Takes off its ${look(v).n} mod-shop part${look(v).n === 1 ? "" : "s"} (paint, rims, kits...), so the car shows its own record's look.</p><p class="foot">Stock for a plain model, the standout's look for a standout. The trunk stays.</p></div>` : ""}<p class="hint">Paint and parts: Mod shop, below.</p></details></div>`;
+${look(v).n ? `<div class="row"><button class="btn small" type="button" data-act="vreset" data-n="${v.n}" title="Takes off its mod-shop parts (paint, rims, kits...): stock for a plain model, the standout's look for a standout. The trunk stays.">Reset to stock</button><span class="dim">takes off its ${plural(look(v).n, "mod-shop part")}</span></div>` : ""}</details></div>`;
   const outside = V.filter((v) => !v.garage);
   const pv = P && P.n >= 0 ? V[P.n] : null;
   const primCard = `<section class="card primcard"><h3><span class="star on" aria-hidden="true">★</span> Primary story car</h3>
@@ -1819,11 +1827,14 @@ ${pv ? `<p>${carIcon(pv)}<b style="font-size:20px">${carName(pv.car, pv.modelHas
 <div class="row">${vpkField("swap", "primto", "Vehicle to swap in as the primary story car", "Swap in a new primary story car")}<button class="btn primary" type="button" data-act="swapcar" data-n="${pv.n}" data-sel="primto">Swap in</button></div>
 <div class="hint desc"><p>The car the story treats as yours: the one waiting by the safehouse before garages and second cars unlock.</p><ul><li><b>Swap in</b> replaces it in place, so the story keeps it: pick a vehicle, then its version (Standard, or a standout; ★ real look = its paint and parts are known)</li><li>The old car's mod-shop parts come off in the swap</li><li>To make a car below the story car, tap its ☆: its exact record is copied here</li></ul><p class="foot">The game ties the story to this slot, not to a car; moving the story to another slot doesn't hold (tested 2 December). Experimental: keep your original zip.</p></div>`
     : P ? '<p class="hint">The game names a primary car, but it has no saved record here.</p>' : '<p class="hint">This save has no primary-car record yet.</p>'}</section>`;
+  const gTitle = (name, extra) => { const h = /^(Garage|Property) ([0-9a-f]{8})$/.exec(name), m = !h && /^(.*?) \((.+)\)$/.exec(name);
+    return h ? `<h3 title="The game's text has no name for this one">${h[1]} <span class="mono dim">${h[2]}</span> ${extra}</h3>` : m ? `<h3>${esc(m[1])} ${extra}</h3><p class="dim gsub">${esc(m[2])}</p>` : `<h3>${esc(name)} ${extra}</h3>`; };
   const garageCard = (g) => { if (!g.owned) return `<section class="card garage locked"><h3>🔒 ${esc(g.name)}</h3><p class="dim">Locked: not owned in this save yet. The story or a purchase unlocks it.</p></section>`;
     const cars = V.filter((v) => v.garage && v.garage.hash === g.hash), lost = O.filter((o) => o.spot === g.hash), full = cars.length + lost.length > 0;
-    return `<section class="card garage"><h3>${esc(g.name)} <span class="dim" style="font-size:14px">${cars.length + lost.length} car${cars.length + lost.length === 1 ? "" : "s"}</span></h3>${cars.map(row).join("")}${lost.map((o) => `<div class="vcar"><span class="star" aria-hidden="true">☆</span><div class="vname">${o.car ? carName(o.car) : "Unknown model"} <span class="chip">no saved record</span></div></div>`).join("")}
+    return `<section class="card garage">${gTitle(g.name, `<span class="dim" style="font-size:14px">${cars.length + lost.length} car${cars.length + lost.length === 1 ? "" : "s"}</span>`)}${cars.map(row).join("")}${lost.map((o) => `<div class="vcar"><span class="star" aria-hidden="true">☆</span><div class="vname">${o.car ? carName(o.car) : "Unknown model"} <span class="chip">no saved record</span></div></div>`).join("")}
 ${full ? "" : `<p class="dim">Empty</p><details class="vact"><summary>Park a car here</summary><div class="row">${vpkField("add", `park-${g.hash}`, `Vehicle to park in ${g.name}`, `Park a vehicle in ${g.name}`)}<button class="btn small primary" type="button" data-act="parkcar" data-place="${g.hash}">Park it here</button></div></details>`}</section>`; };
   return `${dupBanner(js)}${primCard}${trunkCard}
+<div class="hint desc vhelp"><p>Each car's <b>Actions</b>:</p><ul><li><b>Swap in</b> turns it into another model or a standout, keeping its plate, spot and registration</li><li><b>☆</b> copies that exact car (look, parts, plate) into the story car's place; the car stays where it is too</li><li><b>Reset to stock</b> takes off its mod-shop parts: stock for a plain model, the standout's look for a standout. The trunk stays</li></ul><p class="foot">Paint and individual parts: Mod shop, near the bottom of this page.</p></div>
 <h2 class="vsec">Outside <span class="dim">${outside.length}</span></h2>
 <div class="vlist">${outside.length ? outside.map(row).join("") : '<p class="dim">No cars outside.</p>'}</div>
 <details class="vact" style="margin-top:10px"><summary>Add a car outside</summary><div class="row">${vpkField("add", "park-outside", "Vehicle to add outside", "Add a vehicle outside")}<button class="btn small primary" type="button" data-act="parkcar" data-place="outside">Add it outside</button></div><p class="hint">Aircraft and untested builds: More vehicle options, below.</p></details>

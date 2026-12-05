@@ -1285,7 +1285,7 @@ const G6 = (() => {
   function buildVehicle(js, mid, place, seed, look) {
     const L = lookBuild(mid, look), B = { ...L.B, name: L.name };
     const b = js.block(K.VEH_BLOCK), list = b.$0x74b31be3, V = vehicles(js), owned = ownedLinks(js);
-    if (V.some((v) => v.modelHash === B.hash >>> 0)) throw new Error(`this save already has a ${B.name}`);
+    if (V.some((v) => v.modelHash === B.hash >>> 0)) throw new Error(`this save already has ${/^[aeiou]/i.test(B.name) ? "an" : "a"} ${B.name}`);
     const items = new Set(owned.map((o) => o.item >>> 0)), models = new Set(V.map((v) => v.modelHash));
     let item = L.item >>> 0, nick1 = 0, nick2 = 0;
     if (B.air) {
@@ -1488,7 +1488,7 @@ const G6 = (() => {
     if (v.car && v.car.id === mid && !fromRec) throw new Error("it's already that car");
     if (fromRec) { preset = fromRec.preset; const pv = (BUILDS.presets || {})[hex8(preset).slice(2)]; vname = pv ? pv[1] : ""; }
     const item = src === "copy" ? ITEM_OF_MODEL[mid] >>> 0 : B.item >>> 0, cfg = src === "copy" ? CONFIG_OF_MODEL[mid] | 0 : B.config | 0;
-    if (!fromRec && ownedLinks(js).some((o) => o.id !== v.id && o.item >>> 0 === item)) throw new Error(`this save already has a ${B ? B.name : mid}`);
+    if (!fromRec && ownedLinks(js).some((o) => o.id !== v.id && o.item >>> 0 === item)) throw new Error(`this save already has ${/^[aeiou]/i.test(B ? B.name : mid) ? "an" : "a"} ${B ? B.name : mid}`);
     if (B && B.air) throw new Error("aircraft can't replace a car");
     let cleared = 0, hadWear = false; try { const r0 = resetVehicleParts(js, n, true); cleared = r0.removed; hadWear = r0.hadWear; } catch (e) {}
     const list = js.block(K.VEH_BLOCK).$0x74b31be3, rec = list[n], old = Uint8Array.from(arr(rec.$0x08ccb621), (x) => x & 255);
@@ -1787,8 +1787,8 @@ const G6 = (() => {
     ["underwater", 0x3c1ff692, "Underwater discoveries found", 33, 1, null],
     ["magazines", "booksandmagazines", "Magazines, books & comics found", 30, 1, null],
     ["meditation", "uniquemeditations", "Meditation spots completed", 15, 1, ["uniquemeditations", 0, ST_OWNER]],
-    ["flamingos1", 0x66d7b9dd, "Cocaine flamingos or unique playlists", null, 1, null],
-    ["flamingos2", 0x69ed6abb, "Cocaine flamingos or unique playlists", null, 1, null],
+    ["flamingos1", 0x66d7b9dd, "Cocaine flamingos or unique playlists (line 1 of 2)", null, 1, null],
+    ["flamingos2", 0x69ed6abb, "Cocaine flamingos or unique playlists (line 2 of 2)", null, 1, null],
     ["styles", "styles", "Discovered styles", 70, 1, null],
     ["races", "uniqueraceswon", "Unique races won", 30, 1, ["uniqueraceswon", 0, ST_OWNER]],
     ["racechallenges", "racechallenges", "Race challenge gold medals", 10, 1, ["numgoldmedals", "racechallenges", ST_OWNER]],
