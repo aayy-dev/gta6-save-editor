@@ -5,283 +5,227 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GTA 6 Save Editor</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c5a5f'/%3E%3Crect x='12' y='34' width='40' height='14' rx='3' fill='%23cbe7bf'/%3E%3Crect x='12' y='24' width='40' height='14' rx='3' fill='%23cbe7bf' stroke='%230c5a5f' stroke-width='2'/%3E%3Crect x='12' y='14' width='40' height='14' rx='3' fill='%23c81f5b' stroke='%230c5a5f' stroke-width='2'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;1,700;1,800&family=Barlow:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Kaushan+Script&display=swap">
 <style>
-/* VOICE work tool for a hobbyist, carrying Leonida's colours
-   IDEA a cash count: the save's money shown as the money boxes the game actually stores
-   PICTURE full-width teal band of bill stacks, one per money box, each filled to its share of that box's capacity, previewing edits live
-   COLOUR white ground, Vice-water teal field, flamingo pink actions, bill green and paper cream
-   TYPE Anton for title and figures + IBM Plex Sans, Plex Mono for hashes and paths
-   LAYOUT title row; teal band (figures + controls left, stacks right; stacked on phone); tabs; sticky save bar */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1314);--ink:light-dark(#121416,#edf2f1);--dim:light-dark(#5b6568,#9aa6a8);--line:light-dark(#d8dfdd,#2a3336);--panel:light-dark(#f4f7f6,#161c1e);--teal:#0c5a5f;--teal2:#0a4a4f;--pink:light-dark(#d92766,#ff5c93);--pinkbg:light-dark(#fde7ef,#3a1424);--good:light-dark(#1e7a45,#6fd39a)}
-:root[data-theme=light]{color-scheme:light}
-:root[data-theme=dark]{color-scheme:dark}
+/* Plain theme: system fonts, neutral surfaces, one accent colour, light or dark from the system. No gradients, no
+   web fonts, no animation. Colours live in the variables below. */
+:root{color-scheme:light dark;
+--bg:light-dark(#f6f7f9,#111315);--surface:light-dark(#ffffff,#1a1d20);--surface2:light-dark(#f1f3f5,#22262a);
+--ink:light-dark(#16181b,#e8eaed);--dim:light-dark(#5f6670,#9aa1aa);--line:light-dark(#dfe3e8,#2e3338);
+--accent:light-dark(#1f6feb,#4c9aff);--accentbg:light-dark(#e8f0fe,#1b2a40);--onaccent:#fff;
+--good:light-dark(#1a7f37,#3fb950);--bad:light-dark(#cf222e,#f85149);--warn:light-dark(#9a6700,#d29922);--warnbg:light-dark(#fff8e5,#2b2311);
+--radius:8px;--font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:96px}
-.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
-.wrap{max-width:1240px;margin:0 auto}
-.top{padding-top:22px;padding-bottom:18px}
-.head{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
-h1{font:400 clamp(34px,5vw,48px)/1.05 Anton,Impact,sans-serif;letter-spacing:-.01em;margin:0}
-.status{margin:6px 0 0;color:var(--dim);font-size:15px;overflow-wrap:anywhere}
-.open{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-select{font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);max-width:100%}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px "IBM Plex Sans",sans-serif;cursor:pointer;white-space:nowrap}
-.btn:hover{border-color:var(--ink)}
-.btn:focus-visible,input:focus-visible,select:focus-visible,.tab:focus-visible,.rec:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
-.btn.primary{background:#c81f5b;border-color:#c81f5b;color:#fff}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);overflow-x:clip;padding-bottom:calc(var(--barh,72px) + 18px)}
+a{color:var(--accent)}
+.band{padding-left:max(3vw,16px);padding-right:max(3vw,16px)}
+.wrap{max-width:1800px;margin:0 auto}
+.dim{color:var(--dim)}
+.mono{font-family:var(--mono);font-size:13px;overflow-wrap:anywhere}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hint{color:var(--dim);font-size:14px;margin:0 0 12px}
+
+/* header */
+.top{background:var(--surface);border-bottom:1px solid var(--line);padding-top:14px;padding-bottom:14px}
+.head{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between}
+h1{font:600 20px/1.2 var(--font);margin:0;letter-spacing:0}
+h1 small{font:400 14px var(--font);color:var(--dim);margin-left:8px}
+.status{margin:4px 0 0;color:var(--dim);font-size:13px;overflow-wrap:anywhere}
+.open{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+/* controls */
+select,.q,.tools input:not([type=checkbox]),.money input#amount{font:inherit;font-size:15px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);max-width:100%}
+.q{width:9.5em;text-align:right;font-variant-numeric:tabular-nums}
+.plate{width:8.5em;text-align:left;font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:500 14px var(--font);cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--dim)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
 .btn.primary:hover{filter:brightness(1.08)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
-.cash{background:linear-gradient(180deg,var(--teal),var(--teal2));color:#fff;padding-top:22px;padding-bottom:22px}
-.cashgrid{display:grid;gap:18px 28px}
-@media(min-width:900px){.cashgrid{grid-template-columns:minmax(280px,340px) minmax(0,1fr);grid-template-rows:auto 1fr}.pic{grid-column:2;grid-row:1/3;min-height:320px}}
-.recs{display:flex;flex-wrap:wrap;gap:8px}
-.rec{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font:500 14px "IBM Plex Sans",sans-serif;cursor:pointer}
-.rec b{font:400 18px Anton,Impact,sans-serif;letter-spacing:.01em}
-.rec.on{background:#fff;color:var(--teal)}
-.total{margin:14px 0 0;font:400 clamp(44px,6vw,64px)/1 Anton,Impact,sans-serif;letter-spacing:-.01em;white-space:nowrap}
-.sub{margin:6px 0 0;color:#d4ecea;font-size:15px}
-.pic{position:relative;min-height:210px}
-.pic>svg{position:absolute;inset:0;width:100%;height:100%}
-.slot{fill:rgba(255,255,255,.1)}
-.bill{fill:#c9e9bd}
-.bill.new{fill:#ffc9db;stroke:#ff5c93;stroke-width:1.2}
-.bill.chg{fill:#eaf9cf;stroke:#fff;stroke-width:.8}
-.strap{fill:#f4ebcf;opacity:.95}
-.none{fill:#d4ecea;font:15px "IBM Plex Sans",sans-serif}
-.slot.unk{fill:rgba(255,255,255,.06);stroke:rgba(255,255,255,.55);stroke-dasharray:3 3}
-.slot.ghost{fill:none;stroke:rgba(255,255,255,.4);stroke-dasharray:4 4}
-.cap{fill:#d4ecea;font:12px "IBM Plex Mono",monospace}
-.xtra{fill:#ffc9db;font:600 12px "IBM Plex Sans",sans-serif}
-.glab{fill:#d4ecea;font:500 13px "IBM Plex Sans",sans-serif}
-.glab.on{fill:#fff;font-weight:600}
-.gline{stroke:rgba(255,255,255,.35);stroke-width:2}
-.gline.on{stroke:#fff;stroke-width:3}
-.accts{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
-.saves{display:grid;gap:10px}
-.save{display:flex;align-items:center;gap:14px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
-.save.on{border-color:var(--teal);box-shadow:0 0 0 2px var(--teal) inset}
-.save img,.save .noimg{width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:8px;flex:none;background:var(--line)}
-.save .meta{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
-.save .meta span{font-size:14px;overflow-wrap:anywhere}
-.save .btn{flex:none}
-@media (max-width:520px){.save{flex-wrap:wrap}.save img,.save .noimg{width:96px}}
-.badge{width:22px;height:22px;vertical-align:-6px;margin-right:6px;border-radius:50%}
-.btn.small{min-height:34px;padding:0 10px;font-size:13px;margin-top:6px}
-.seg svg{width:18px;height:18px;vertical-align:-4px;margin-right:6px}
-.seg{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font:600 14px "IBM Plex Sans",sans-serif;cursor:pointer}
-.seg.on{background:#fff;color:var(--teal);border-color:#fff}
-.seg:disabled{opacity:.4;cursor:not-allowed}
-.seg:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
-.money label{font-weight:600;font-size:15px}
-.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.money input#amount{flex:1 1 180px;font:400 22px Anton,Impact,sans-serif;letter-spacing:.02em;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff;min-height:44px}
-.money input#amount::placeholder{color:#a9cfcc}
-.presets button{min-height:36px;padding:0 12px;border-radius:999px;border:1px solid rgba(255,255,255,.45);background:transparent;color:#fff;font:500 14px "IBM Plex Sans",sans-serif;cursor:pointer}
-.presets button:hover{background:rgba(255,255,255,.12)}
-.check{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:15px;font-weight:400}
-.check input{width:18px;height:18px;accent-color:var(--pink)}
-.msg{margin:10px 0 0;font-size:15px;min-height:1.5em;color:#fff}
-.msg.bad{color:#ffd0df}
-.tabs{display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line);padding-top:6px;scrollbar-width:thin}
-.tab{flex:0 0 auto;min-height:44px;padding:0 16px;border:0;border-bottom:3px solid transparent;background:none;color:var(--dim);font:600 15px "IBM Plex Sans",sans-serif;cursor:pointer}
-.tab.on{color:var(--ink);border-bottom-color:var(--pink)}
-main{padding-top:20px}
-.cols{display:grid;gap:18px}
-@media(min-width:760px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.warnbox{border:1px solid #ff9d3c;padding:10px 12px;border-radius:6px;background:rgba(255,157,60,.08)}
-.csec{display:grid;gap:18px;margin-top:18px;align-items:start}
-@media(min-width:900px){.csec{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.cline{padding:8px 0;border-bottom:1px solid rgba(255,255,255,.08)}
-.ctop{display:grid;grid-template-columns:minmax(0,1fr) auto 90px auto;gap:10px;align-items:center}
-.ctop .meter{min-width:60px}
-.citems summary{cursor:pointer;font-size:13px;opacity:.85;margin-top:4px}
-.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 12px;max-height:320px;overflow:auto;margin-top:6px}
-.cit{font-size:13px;margin:0}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
-h3{margin:0 0 10px;font:600 17px "IBM Plex Sans",sans-serif}
-.scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:15px}
-th{text-align:left;font-weight:600;color:var(--dim);font-size:13px;padding:6px 8px;border-bottom:1px solid var(--line)}
-td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
-.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13px;overflow-wrap:anywhere}
-.q{width:9.5em;font:inherit;font-size:16px;text-align:right;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font-variant-numeric:tabular-nums}
-.plate{width:8.5em;text-align:left;font-family:"IBM Plex Mono",ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em}
+.btn.small{min-height:30px;padding:0 10px;font-size:13px;margin-top:4px}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.tab:focus-visible,.rec:focus-visible,.seg:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center}
 .tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
-.tools input:not([type=checkbox]){flex:1 1 220px;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
-.hint{color:var(--dim);font-size:15px;margin:0 0 12px}
-.chip.warn{background:#5a3a00;border-color:#ffb020;color:#ffd27a}
-.toolgrid{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.vsec{font-size:24px;margin:22px 0 8px}
-.vcar{display:grid;grid-template-columns:auto 1fr auto;gap:6px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);margin-bottom:8px}
-.vcar.prim{border-color:var(--pink,#ff4fa3)}
-.vcar .vact{grid-column:1/-1}
-.vplate{display:flex;flex-direction:column;align-items:flex-start;font-size:13px}
-.star{font-size:26px;line-height:1;background:none;border:0;color:var(--dim,#999);cursor:pointer;padding:2px 4px;min-width:36px;min-height:36px}
-.star.on{color:#ffc83d}.star:disabled{cursor:default}.star:not(.on):disabled{opacity:.45}
-.primcard{border-width:2px}
-.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
-.garage.locked{opacity:.6}
-.vpick{flex:1 1 100%}
-.vpickbtn{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:10px 12px;background:#1a0b2e;border:2px solid #7a3fc0;color:var(--ink);font:600 17px "Barlow Condensed",sans-serif;cursor:pointer}
-.vpickbtn i{margin-left:auto;font-style:normal;color:var(--pink);font-size:14px;text-transform:uppercase;letter-spacing:.04em}
-.vpanel{margin-top:6px;padding:14px;background:linear-gradient(160deg,#7b2fd0,#a33ce0 60%,#c04de8);border:2px solid #d9a6ff;color:#fff}
-.vphead{font:italic 800 26px "Barlow Condensed",sans-serif;text-transform:uppercase;margin-bottom:8px}.vphead span{opacity:.6}
-.vptabs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px}
-.vpt{background:#ffffff1f;border:2px solid #ffffff55;color:#fff;padding:6px 12px;font:700 17px "Barlow Condensed",sans-serif;text-transform:uppercase;cursor:pointer}
-.vpt.on{background:#fff;color:#2b0f4d;border-color:#fff}.vpt:disabled{opacity:.35;cursor:default}
-.vpl{background:#fff;color:#2b0f4d;border:0;border-radius:6px 6px 10px 10px;padding:3px 7px;font:700 13px "Barlow Condensed",sans-serif;cursor:pointer}
-.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.vtile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:110px;padding:10px;text-align:left;background:linear-gradient(170deg,#3b1670,#20093d);border:3px solid transparent;color:#fff;cursor:pointer}
-.vtile .vti{font-size:34px;line-height:1.1}.vtile b{font:700 18px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.02em}
-.vtile small{font-size:12px;color:#e7d3ff;line-height:1.25}
-.vtile:hover,.vtile:focus-visible{border-color:#fff}.vtile.on{border-color:#fff;box-shadow:0 0 0 2px #ff5fa8}
-.vtile:disabled{background:#2a1050;opacity:.6;cursor:default}
-.vpfoot{margin-top:12px}.vpfoot .btn{border-color:#fff;color:#fff}
-.vtile.hasimg{padding:0;overflow:hidden;min-height:0}.vtile.hasimg b,.vtile.hasimg small{padding:0 10px}.vtile.hasimg small{padding-bottom:10px}
-.vtimg{position:relative;display:block;width:100%;aspect-ratio:16/10;overflow:hidden;margin-bottom:6px}.vtimg img{width:100%;height:100%;object-fit:cover;display:block}
-.vtile:disabled .vtimg img{filter:grayscale(1) brightness(.5)}.vtlock{position:absolute;inset:0;display:grid;place-items:center;font-size:30px}
-.caricon{vertical-align:middle;border-radius:8px;margin-right:6px}
-.vgrid.vvehs{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
-.vveh{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px;background:#20093d;border:3px solid transparent;color:#fff;cursor:pointer;text-align:center}
-.vveh img{width:100%;max-width:128px;aspect-ratio:1;border-radius:10px}.vveh b{font:600 14px/1.15 "Barlow Condensed",sans-serif}.vveh small{font-size:11px;color:#e7d3ff}
-.vveh:hover,.vveh:focus-visible{border-color:#fff}.vveh .vti{font-size:40px}
-img.vchosen{width:56px;height:56px;border-radius:8px;flex:0 0 auto}
-.vstat{display:block;font-size:12px;color:#7dffb0;margin-top:2px}
-details.vact>summary{cursor:pointer;color:var(--pink,#ff4fa3);font-size:14px}
-.chip{display:inline-block;margin:1px 4px 1px 0;padding:1px 8px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:13px;white-space:nowrap}
-.chip.t{background:var(--pinkbg);border-color:transparent}
-.dim{color:var(--dim)}
-.steps{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin:0;padding:0;list-style:none;counter-reset:s}
-.steps li{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;counter-increment:s}
-.steps li::before{content:counter(s);display:block;font:400 28px Anton,Impact,sans-serif;color:var(--pink)}
-details{margin-top:14px}
-summary{cursor:pointer;font-weight:600;min-height:32px}
-.tree{font-size:15px}
-.tree .kv{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
-.tree details{margin:4px 0 4px 14px}
-.bar{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom,0px));z-index:5}
-.barin{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
-.barin .grow{flex:1 1 240px}
-#count{font-weight:600}
-#note{display:block;font-size:14px;color:var(--dim);overflow-wrap:anywhere}
-#note.bad{color:var(--pink)}
-#note.good{color:var(--good)}
-#loglist{margin:6px 0 0;padding-left:18px;font-size:14px;max-height:30vh;overflow:auto}
-.drop{outline:3px dashed var(--pink);outline-offset:-10px}
-@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.q{width:7.5em}.pic{min-height:190px}}
-@media(prefers-reduced-motion:no-preference){.bill{transition:fill .2s}}
-/* PAUSE MENU THEME (layout C): 80s Miami night. Purple-black ground, sunset pink-orange for the current section,
-   ocean teal for actions, HUD green money. Kaushan Script title, Barlow Condensed italic caps for menus and figures. */
-:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;--bg:#0d0716;--ink:#fdf1ff;--dim:#b99ad6;--line:#3a1c58;--panel:rgba(26,11,46,.88);--card:rgba(26,11,46,.88);--teal:#3ef2e0;--teal2:#00bfb3;--pink:#ff5fa8;--pinkbg:#3a0f3a;--good:#7dffb0;--hot:linear-gradient(90deg,#ff2e88,#ff6a3d)}
-body{background:radial-gradient(120% 60% at 90% 0%,#ff6a3d33 0%,transparent 55%),radial-gradient(90% 60% at 0% 100%,#00bfb333 0%,transparent 60%),linear-gradient(160deg,#2b0f4d,#0d0716 60%) fixed #0d0716;font-family:Barlow,"IBM Plex Sans",system-ui,sans-serif}
-.top{border-bottom:2px solid #ff2e88;padding-bottom:12px}
-h1{font:400 clamp(38px,6vw,58px)/1.1 "Kaushan Script",cursive;color:#ff5fa8;text-shadow:0 0 8px #ff2e88;letter-spacing:0}
-h1 small{display:block;font:italic 700 18px "Barlow Condensed",sans-serif;letter-spacing:.14em;color:var(--teal);text-shadow:none;text-transform:uppercase}
-.btn{border-radius:0;border:2px solid var(--teal);background:transparent;color:var(--teal);font:700 17px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.03em}
-.btn:hover{border-color:#fff;color:#fff}
-.btn.primary{background:var(--hot);border-color:transparent;color:#fff;clip-path:polygon(0 0,100% 0,95% 100%,0 100%);padding-right:26px}
-.btn:focus-visible,input:focus-visible,select:focus-visible,.tab:focus-visible,.rec:focus-visible,.seg:focus-visible{outline:3px solid #ffe36e;outline-offset:2px}
-select,.q,.tools input:not([type=checkbox]){background:#140822;color:var(--ink);border:1px solid #6b3a99;border-radius:0}
-.layout{display:flex;flex-wrap:wrap;gap:28px;max-width:1320px;margin:0 auto;padding:24px max(3vw,16px) 0}
-.layout>.col{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:22px}
-.tabs{flex:1 1 230px;max-width:270px;display:flex;flex-direction:column;gap:2px;border:0;padding:0;overflow:visible}
+.tools input:not([type=checkbox]){flex:1 1 220px}
+.check{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px;font-weight:400}
+.check input{width:16px;height:16px;accent-color:var(--accent)}
+details{margin-top:12px}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+details.vact>summary{color:var(--accent);font-weight:500;font-size:14px}
+
+/* layout: section list on the left, content on the right */
+.layout{display:flex;flex-wrap:wrap;gap:24px;max-width:1800px;margin:0 auto;padding:20px max(3vw,16px) 0}
+.layout>.col{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:18px}
+.tabs{flex:1 1 200px;max-width:220px;display:flex;flex-direction:column;border:0;padding:0}
 .tabs .wrap{display:flex!important;flex-direction:column;gap:2px!important;max-width:none;margin:0}
-.tab{min-height:48px;padding:0 16px;text-align:left;border:0;background:transparent;color:#d9c6ee;font:italic 700 26px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.01em}
-.tab:hover{color:#fff}
-.tab.on{background:var(--hot);color:#fff;border:0;clip-path:polygon(0 0,100% 0,93% 100%,0 100%);font-weight:800}
+.tab{min-height:36px;padding:0 12px;text-align:left;border:0;border-radius:6px;background:none;color:var(--ink);font:500 14px var(--font);cursor:pointer}
+.tab:hover{background:var(--surface2)}
+.tab.on{background:var(--accentbg);color:var(--accent);font-weight:600}
 .tab .badge{display:none}
-@media(max-width:900px){.tabs{max-width:none;flex-basis:100%}.tabs .wrap{flex-direction:row;overflow-x:auto;scrollbar-width:thin}.tab{flex:0 0 auto;font-size:22px}}
-.cash{background:rgba(20,8,36,.85);border:2px solid #4a2370;padding:20px 22px;color:var(--ink)}
-.cash .wrap{max-width:none}
-.total{font:italic 700 clamp(44px,6vw,64px)/1 "Barlow Condensed",sans-serif;color:var(--good);text-shadow:0 0 12px #7dffb055}
-.sub{color:var(--dim)}
-.rec{border-radius:0;border:2px solid #6b3a99;font-family:"Barlow Condensed",sans-serif}
-.rec b{font:italic 700 20px "Barlow Condensed",sans-serif}
-.rec.on{background:var(--hot);color:#fff;border-color:transparent}
-.seg{border-radius:0;border:2px solid #6b3a99;font:700 16px "Barlow Condensed",sans-serif;text-transform:uppercase}
-.seg.on{background:var(--teal);color:#05302c;border-color:var(--teal)}
-.money input#amount{border-radius:0;font:italic 700 26px "Barlow Condensed",sans-serif;background:#140822;border-color:#6b3a99}
-.presets button{border-radius:0;border-color:#6b3a99;font-family:"Barlow Condensed",sans-serif;font-size:16px}
-.msg{color:var(--teal)}.msg.bad{color:#ff9cc8}
+@media(min-width:901px){.tabs{position:sticky;top:12px;align-self:flex-start;overflow-y:auto;scrollbar-width:thin}}
+@media(max-width:900px){.tabs{max-width:none;flex-basis:100%}.tabs .wrap{flex-direction:row;overflow-x:auto;scrollbar-width:thin}.tab{flex:0 0 auto}}
+main{padding-top:0}
 main.band{padding:0}
 #panel{max-width:none}
-.card{border-radius:0;border:2px solid #3a1c58;background:var(--panel)}
-h3{font:italic 800 26px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.01em}
-th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.12em;text-transform:uppercase}
-.chip{border-radius:0;background:#1a0b2e;border-color:#4a2370}
-.chip.t{background:#3a0f3a}
-.steps li{border-radius:0;border:2px solid #3a1c58}
-.steps li::before{font:italic 800 34px "Barlow Condensed",sans-serif;color:#ff5fa8}
-.bar{background:rgba(13,7,22,.95);border-top:2px solid #ff2e88}
-.save{border-radius:0;border:2px solid #3a1c58}
-.save.on{border-color:#ff2e88;box-shadow:none}
-.slot{fill:rgba(255,95,168,.1)}.cap,.none,.glab{fill:#d9c6ee}.glab.on{fill:#fff}.gline{stroke:#6b3a99}.gline.on{stroke:#ff5fa8}
-.hud{display:flex;gap:26px;flex-wrap:wrap;text-align:right}
-.hud span{display:block;font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
-.hud b{font:italic 700 30px/1.1 "Barlow Condensed",sans-serif;color:var(--good)}
-:root[data-motion=full] .hud b{animation:hud .6s ease-out both}
-.pic{max-height:340px;align-self:start}
+
+/* cards, tables, grids */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+h2.vsec,.vsec{font:600 18px var(--font);margin:22px 0 8px}
+h3{margin:0 0 10px;font:600 16px var(--font)}
+.cols{display:grid;gap:16px}
+@media(min-width:760px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1500px){.cols{grid-template-columns:repeat(3,minmax(0,1fr))}.cols.two{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.csec{display:grid;gap:16px;margin-top:16px;align-items:start}
+@media(min-width:900px){.csec{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--dim);font-size:12px;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.chip{display:inline-block;margin:1px 4px 1px 0;padding:1px 8px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);font-size:12px}
+.chip.t{background:var(--accentbg);border-color:transparent;color:var(--accent)}
+.chip.warn{background:var(--warnbg);border-color:var(--warn);color:var(--warn)}
+.warnbox,.advwarn{border:1px solid var(--warn);background:var(--warnbg);border-radius:var(--radius);padding:10px 12px}
+.advwarn{margin-bottom:16px}
+.toolgrid{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.meter{height:8px;background:var(--surface2);border-radius:4px;overflow:hidden}.meter i{display:block;height:100%;background:var(--accent)}
+.cline{padding:8px 0;border-bottom:1px solid var(--line)}
+.ctop{display:grid;grid-template-columns:minmax(0,1fr) auto 90px auto;gap:10px;align-items:center}
+.ctop .meter{min-width:60px}
+.citems summary{font-size:13px;color:var(--dim);margin-top:4px}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 12px;max-height:320px;overflow:auto;margin-top:6px}
+.cit{font-size:13px;margin:0}
+.steps{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;counter-increment:s}
+.steps li::before{content:counter(s);display:block;font:600 22px var(--font);color:var(--accent)}
+.tree{font-size:14px}
+.tree .kv{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
+.tree details{margin:4px 0 4px 14px}
+
+/* money (Money tab only) */
+.cash{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;color:var(--ink)}
 .cash[hidden]{display:none}
-.meter{height:10px;background:#2a1240;overflow:hidden}.meter i{display:block;height:100%;background:var(--hot)}
-.fx{display:flex;align-items:center;gap:8px;font:600 15px "Barlow Condensed",sans-serif;text-transform:uppercase;color:var(--dim);letter-spacing:.08em}
-/* Effects: data-motion=full|subtle|off on <html> */
-@keyframes flicker{0%,18%,22%,62%,64%,100%{opacity:1}20%,63%{opacity:.5}}
-@keyframes glowp{0%,100%{text-shadow:0 0 6px #ff2e88}50%{text-shadow:0 0 18px #ff2e88,0 0 30px #ff6a3d}}
-@keyframes slidein{from{transform:translateX(-18px);opacity:0}to{transform:none;opacity:1}}
-@keyframes rise{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
-@keyframes hud{from{letter-spacing:.25em;opacity:.2}to{letter-spacing:0;opacity:1}}
-@keyframes pulse{0%,100%{box-shadow:0 0 0 #ff2e8800}50%{box-shadow:0 0 18px #ff2e88aa}}
-@keyframes savedflash{0%{opacity:0;transform:scale(.8)}20%{opacity:1;transform:scale(1.05)}80%{opacity:1}100%{opacity:0}}
-:root[data-motion=full] h1{animation:glowp 3s ease-in-out infinite,flicker 7s infinite}
-:root[data-motion=full] .tab{animation:slidein .35s ease-out both}
-:root[data-motion=full] .tab.on{animation:pulse 2.4s ease-in-out infinite}
-:root[data-motion=full] #panel>*{animation:rise .35s ease-out both}
-:root[data-motion=full] .total{animation:hud .6s ease-out both}
-:root[data-motion=subtle] #panel>*{animation:rise .25s ease-out both}
-:root[data-motion=subtle] .tab{transition:color .2s,background .2s}
-:root[data-motion=off] *{animation:none!important;transition:none!important}
-.saved{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:9;font:400 clamp(48px,10vw,110px) "Kaushan Script",cursive;color:#ffe36e;text-shadow:0 0 20px #ff2e88,0 0 40px #ff6a3d;animation:savedflash 1.6s ease-out forwards}
-/* QoL pass: use wide screens, keep the section list reachable above the bottom bar, busy overlay, plates, checker */
-.layout{max-width:1800px}
-.barin{max-width:1800px}
-body{padding-bottom:calc(var(--barh,96px) + 18px)}
-@media(min-width:901px){.tabs{position:sticky;top:12px;align-self:flex-start;overflow-y:auto;scrollbar-width:thin}.tab{min-height:42px}}
-@media(min-width:1500px){.cols{grid-template-columns:repeat(3,minmax(0,1fr))}.cols.two{grid-template-columns:repeat(2,minmax(0,1fr))}.ggrid{grid-template-columns:repeat(auto-fill,minmax(360px,1fr))}}
-.busy{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(13,7,22,.6);color:#fff;font:italic 700 30px "Barlow Condensed",sans-serif;text-align:center;padding:20px}
+.cash .wrap{max-width:none}
+.cashgrid{display:grid;gap:16px 24px}
+@media(min-width:900px){.cashgrid{grid-template-columns:minmax(280px,340px) minmax(0,1fr);grid-template-rows:auto 1fr}.pic{grid-column:2;grid-row:1/3;min-height:260px}}
+.recs,.accts{display:flex;flex-wrap:wrap;gap:6px}
+.accts{margin:0 0 10px}
+.rec,.seg{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:4px 12px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:500 13px var(--font);cursor:pointer}
+.rec{flex-direction:column;align-items:flex-start;gap:0}
+.rec b{font:600 15px var(--font)}
+.rec.on,.seg.on{background:var(--accentbg);border-color:var(--accent);color:var(--accent)}
+.seg:disabled{opacity:.4;cursor:not-allowed}
+.seg svg{width:16px;height:16px}
+.total{margin:12px 0 0;font:600 32px/1.1 var(--font);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sub{margin:4px 0 0;color:var(--dim);font-size:14px}
+.money label{font-weight:600;font-size:14px}
+.money input#amount{flex:1 1 180px;font-size:17px}
+.presets button{min-height:30px;padding:0 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:500 13px var(--font);cursor:pointer}
+.presets button:hover{border-color:var(--dim)}
+.msg{margin:10px 0 0;font-size:14px;min-height:1.5em;color:var(--dim)}
+.msg.bad{color:var(--bad)}
+.badge{width:18px;height:18px;vertical-align:-4px;margin-right:4px;border-radius:50%}
+.pic{position:relative;min-height:200px;max-height:300px;align-self:start}
+.pic>svg{position:absolute;inset:0;width:100%;height:100%}
+.slot{fill:var(--surface2)}.slot.unk{fill:none;stroke:var(--dim);stroke-dasharray:3 3}.slot.ghost{fill:none;stroke:var(--line);stroke-dasharray:4 4}
+.bill{fill:var(--good);opacity:.75}.bill.new{fill:var(--accent);opacity:.9}.bill.chg{fill:var(--accent);opacity:.6}
+.strap{fill:var(--surface);opacity:.6}
+.none,.cap,.glab{fill:var(--dim);font:12px var(--font)}.glab{font-size:13px}.glab.on{fill:var(--ink);font-weight:600}
+.xtra{fill:var(--warn);font:600 12px var(--font)}
+.gline{stroke:var(--line);stroke-width:2}.gline.on{stroke:var(--accent);stroke-width:3}
+
+/* saves list (Files) */
+.saves{display:grid;gap:10px}
+.save{display:flex;align-items:center;gap:14px;padding:10px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+.save.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.save img,.save .noimg{width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;flex:none;background:var(--line)}
+.save .meta{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.save .meta span{font-size:13px;overflow-wrap:anywhere}
+.save .btn{flex:none}
+@media (max-width:520px){.save{flex-wrap:wrap}.save img,.save .noimg{width:96px}}
+
+/* vehicles */
+.vcar{display:grid;grid-template-columns:auto 1fr auto;gap:6px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);margin-bottom:8px}
+.vcar.prim{border-color:var(--accent)}
+.vcar .vact{grid-column:1/-1}
+.vplate{display:flex;flex-direction:column;align-items:flex-start;font-size:13px}
+.star{font-size:22px;line-height:1;background:none;border:0;color:var(--dim);cursor:pointer;padding:2px 4px;min-width:32px;min-height:32px}
+.star.on{color:#e3a008}.star:disabled{cursor:default}.star:not(.on):disabled{opacity:.45}
+.primcard{border-width:1px}
+.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+@media(min-width:1500px){.ggrid{grid-template-columns:repeat(auto-fill,minmax(360px,1fr))}}
+.garage.locked{opacity:.6}
+.caricon{vertical-align:middle;border-radius:6px;margin-right:6px}
+.vstat{display:block;font-size:12px;color:var(--good);margin-top:2px}
+img.vchosen{width:48px;height:48px;border-radius:6px;flex:0 0 auto}
+/* vehicle picker */
+.vpick{flex:1 1 100%}
+.vpickbtn{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:8px 12px;background:var(--surface);border:1px solid var(--line);border-radius:6px;color:var(--ink);font:500 14px var(--font);cursor:pointer}
+.vpickbtn i{margin-left:auto;font-style:normal;color:var(--accent);font-size:13px}
+.vpanel{margin-top:6px;padding:12px;background:var(--surface2);border:1px solid var(--line);border-radius:var(--radius);color:var(--ink)}
+.vphead{font:600 16px var(--font);margin-bottom:8px}.vphead span{color:var(--dim)}
+.vptabs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
+.vpt{background:var(--surface);border:1px solid var(--line);color:var(--ink);padding:4px 10px;border-radius:6px;font:500 13px var(--font);cursor:pointer}
+.vpt.on{background:var(--accentbg);border-color:var(--accent);color:var(--accent)}.vpt:disabled{opacity:.4;cursor:default}
+.vpl{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:2px 7px;font:500 12px var(--font);cursor:pointer}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.vgrid.vvehs{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}
+.vtile,.vveh{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:6px;color:var(--ink);cursor:pointer;font:inherit}
+.vtile{min-height:96px}
+.vveh{align-items:center;text-align:center}
+.vtile .vti,.vveh .vti{font-size:28px;line-height:1.1}
+.vtile b,.vveh b{font:600 13px/1.2 var(--font)}
+.vtile small,.vveh small{font-size:12px;color:var(--dim);line-height:1.25}
+.vtile:hover,.vtile:focus-visible,.vveh:hover,.vveh:focus-visible{border-color:var(--accent)}
+.vtile.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.vtile:disabled{opacity:.5;cursor:default}
+.vtile.hasimg{padding:0;overflow:hidden;min-height:0}.vtile.hasimg b,.vtile.hasimg small{padding:0 8px}.vtile.hasimg small{padding-bottom:8px}
+.vtimg{position:relative;display:block;width:100%;aspect-ratio:16/10;overflow:hidden;margin-bottom:4px}.vtimg img{width:100%;height:100%;object-fit:cover}
+.vtile:disabled .vtimg img{filter:grayscale(1) brightness(.6)}.vtlock{position:absolute;inset:0;display:grid;place-items:center;font-size:24px}
+.vveh img{width:100%;max-width:110px;aspect-ratio:1;border-radius:6px}
+.vpfoot{margin-top:10px}
+
+/* bottom bar */
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:8px max(3vw,16px) calc(8px + env(safe-area-inset-bottom));z-index:10}
+.barin{max-width:1800px;margin:0 auto;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.barin .grow{flex:1 1 240px}
+#count{font-weight:600}
+#note{display:block;font-size:13px;color:var(--dim);overflow-wrap:anywhere}
+#note.bad{color:var(--bad)}
+#note.good{color:var(--good)}
+#loglist{margin:6px 0 0;padding-left:18px;font-size:13px;max-height:30vh;overflow:auto}
+.drop{outline:3px dashed var(--accent);outline-offset:-10px}
+
+/* overlays, plates, checker */
+.busy{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(0,0,0,.35);color:var(--ink);text-align:center;padding:20px}
+.busy>div{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 22px;font:600 16px var(--font)}
 .busy[hidden]{display:none}
-.busy small{display:block;font:500 16px "IBM Plex Sans",sans-serif;color:var(--dim);margin-top:6px}
-.plog{max-height:260px;overflow:auto;font:13px/1.5 "IBM Plex Mono",monospace;background:#140822;border:1px solid #3a1c58;padding:8px 10px;margin-top:12px;white-space:pre-wrap}
-.plog .bad{color:#ff9cc8}.plog .good{color:var(--good)}
+.busy small{display:block;font:400 13px var(--font);color:var(--dim);margin-top:4px}
+.plog{max-height:260px;overflow:auto;font:12px/1.5 var(--mono);background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-top:12px;white-space:pre-wrap}
+.plog .bad{color:var(--bad)}.plog .good{color:var(--good)}
 .ptable td{vertical-align:top}
-.ptable input.plate.staged{border-color:var(--hot);box-shadow:0 0 0 1px var(--hot)}
-.ptable .perr{display:block;color:#ff9cc8;font-size:12px}
+.ptable input.plate.staged{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.ptable .perr{display:block;color:var(--bad);font-size:12px}
 .pnote{display:block;font-size:12px;color:var(--dim);max-width:260px}
 .findings{margin:8px 0 0;padding-left:18px}
 .findings li{margin:4px 0}
-.findings .error b{color:#ff9cc8}.findings .warn b{color:#ffd27a}.findings .info b{color:var(--dim)}
-dialog.modal{max-width:min(720px,92vw);background:#140822;color:var(--ink);border:2px solid #ff2e88;padding:18px 20px}
-dialog.modal::backdrop{background:rgba(0,0,0,.6)}
-.advwarn{border:2px solid #ff9d3c;background:rgba(255,157,60,.08);padding:12px 14px;margin-bottom:16px}
+.findings .error b{color:var(--bad)}.findings .warn b{color:var(--warn)}.findings .info b{color:var(--dim)}
+dialog.modal{max-width:min(720px,92vw);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px}
+dialog.modal::backdrop{background:rgba(0,0,0,.45)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.q{width:7.5em}}
 </style>
 </head>
 <body>
 <header class="band top">
   <div class="wrap head">
     <div>
-      <h1>Save Editor<small>for GTA VI · PS5</small></h1>
+      <h1>GTA VI Save Editor<small>PS5 story saves</small></h1>
       <p id="status" class="status">Open the zip Garlic Saves gave you (PPSA01547). It's read and rebuilt in this page; nothing is uploaded.</p>
     </div>
-    <div class="hud" id="hud" aria-live="polite"></div>
     <div class="open">
       <select id="target" aria-label="Save file to edit" hidden></select>
       <label class="btn primary" for="file" tabindex="0" id="openbtn">Open save zip</label>
       <input id="file" type="file" multiple hidden>
-      <label class="fx" for="motion">Effects <select id="motion" aria-label="Animation effects"><option value="full">Full neon</option><option value="subtle">Subtle</option><option value="off">Off</option></select></label>
+      
     </div>
   </div>
 </header>
@@ -364,13 +308,9 @@ G6.setVehicleMods(JSON.parse($("#vmoddata").textContent));
 G6.setItemData(JSON.parse($("#itemdata").textContent));
 G6.setGunVariants(JSON.parse($("#gvardata").textContent));
 G6.setCompendium(JSON.parse($("#compdata").textContent)); try { G6.setHashLabels(JSON.parse($("#hashlabels").textContent)); } catch (e) {} // the Vehicles tab reads its standoutCats too
-const MOTION_KEY = "g6.motion";
-function setMotion(m) { document.documentElement.dataset.motion = m; $("#motion").value = m; try { localStorage.setItem(MOTION_KEY, m); } catch (e) {} }
-{ let m = null; try { m = localStorage.getItem(MOTION_KEY); } catch (e) {}
-  if (!m) m = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches ? "off" : "full";
-  setMotion(m); $("#motion").addEventListener("change", (e) => setMotion(e.target.value)); }
-function savedFlash() { if (document.documentElement.dataset.motion !== "full") return; const d = document.createElement("div"); d.className = "saved"; d.setAttribute("aria-hidden", "true"); d.textContent = "Saved!"; document.body.appendChild(d); setTimeout(() => d.remove(), 1700); }
+function savedFlash() {}
 const BRANDS = new Set("albany annis benefactor bf bollokan bravado brute buckingham canis declasse dewbauchee dinka dundreary emperor enus fathom grotti hijak hvy imponte invetero jacksheepe jobuilt karin lampadati maibatsu mammoth mtl nagasaki obey ocelot pegassi pfister principe progen schyster shitzu stanley truffade ubermacht vapid vulcar weeny western willard zirconium coil".split(" "));
+const recName = (r) => (r === 0 ? "Lucia" : r === 1 ? "Jason" : `${recName(r)}`); // the engine stores Lucia first (WHO_INV)
 const ACCT = [["cash", "Cash"], ["checking", "BuckMe"], ["savings", "Family Savings"]];
 const CAR_BADGE = "data:image/png;base64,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";
 const ICON = {
@@ -489,13 +429,11 @@ function band() {
   if (js) for (let r = 0; r < G6.playerRecords(js); r++) { try { S.money.push(G6.money(js, r)); } catch (e) { S.money.push(null); } }
   else S.money = [EXAMPLE];
   if (S.rec >= S.money.length) S.rec = 0;
-  $("#recs").innerHTML = S.money.map((m, r) => `<button type="button" role="tab" class="rec${r === S.rec ? " on" : ""}" data-rec="${r}" aria-selected="${r === S.rec}">${js ? "Record " + r : "Example"}<b>${m ? usd(m.total) : "?"}</b></button>`).join("");
+  $("#recs").innerHTML = S.money.map((m, r) => `<button type="button" role="tab" class="rec${r === S.rec ? " on" : ""}" data-rec="${r}" aria-selected="${r === S.rec}">${js ? recName(r) : "Example"}<b>${m ? usd(m.total) : "?"}</b></button>`).join("");
   const m = S.money[S.rec], parts = [];
-  { const A = (m && m.accounts) || {}, cell = (l, v) => `<div><span>${l}</span><b>${v == null ? "—" : usd(v)}</b></div>`;
-    $("#hud").innerHTML = m ? cell("Cash", m.wallet ? m.wallet.amount : null) + cell("BuckMe", A.checking ? A.checking.total : null) + cell("Savings", A.savings ? A.savings.total : null) : ""; }
   $("#total").textContent = m ? usd(m.total) : "$0";
   if (m) { if (m.wallet) parts.push(`Cash ${usd(m.wallet.amount)}`); for (const [k, a] of Object.entries(m.accounts)) if (a) parts.push(`${k === "checking" ? "BuckMe" : "Family Savings"} ${usd(a.total)}`); }
-  $("#sub").textContent = (parts.join(" · ") || "No money on this record") + (js ? (S.money.length > 1 ? ". Match totals to in-game to tell Jason from Lucia." : "") : ". Example: open your save to see yours.");
+  $("#sub").textContent = (parts.join(" · ") || "No money on this record") + (js ? "" : ". Example: open your save to see yours.");
   const has = (k) => !!m && (k === "cash" ? !!m.wallet : !!m.accounts[k]);
   if (!has(S.acct)) S.acct = (ACCT.find(([k]) => has(k)) || ["cash"])[0];
   $("#accts").innerHTML = ACCT.map(([k, l]) => `<button type="button" class="seg${k === S.acct ? " on" : ""}" data-acct="${k}" aria-pressed="${k === S.acct}"${has(k) ? "" : " disabled"}>${ICON[k]}${l}</button>`).join("");
@@ -590,9 +528,9 @@ function tabs() {
 
 function intro() {
   return `<ol class="steps">
-<li>Get your save from Garlic Saves with the second layer decrypted. Inside the zip, <span class="mono">SARC0000</span> and <span class="mono">memory.dat</span> start with JSAV.</li>
-<li>Open that zip here. Set cash, checking and savings in the teal band; ammo, stats, cars and settings are in the tabs.</li>
-<li>Download the edited zip and run it through Garlic's Encrypt, then Resign if the save came from another account. Back up first and try a small change before a big one.</li>
+<li>Export your save from the PS5 and decrypt it with Garlic Saves (second layer included). You get a zip with folders named <span class="mono">sdimg_SAVEDATASARC0000</span> and so on.</li>
+<li>Open that zip here with <b>Open save zip</b> (or drop it on the page). Each part of the save has its own section on the left: money, ammo, items, vehicles, plates and more.</li>
+<li>Download the edited zip, encrypt it with Garlic and put it back on the PS5. Keep your original zip, and try a small change before a big one. The save check runs before every download.</li>
 </ol>`;
 }
 
@@ -606,7 +544,7 @@ function pAmmoTable(js) {
   let h = '<div class="cols">';
   for (let r = 0; r < G6.playerRecords(js); r++) {
     const rows = G6.ammo(js, r), miss = G6.missingAmmo(js, r);
-    h += `<section class="card"><h3>Record ${r}</h3><div class="scroll"><table><thead><tr><th>Ammo</th><th class="num">Quantity</th></tr></thead><tbody>${rows.map((a) => `<tr><td${a.named ? "" : ' class="mono"'}>${esc(a.label)}</td><td class="num"><input class="q" inputmode="numeric" aria-label="${esc(a.name)} quantity" data-act="ammo" data-rec="${r}" data-i="${a.i}" data-name="${esc(a.name)}" value="${a.qty}"></td></tr>`).join("")}</tbody></table></div><div class="row"><button class="btn" type="button" data-act="ammomax" data-rec="${r}">Fill bullets to a full load</button></div>${miss.length ? `<div class="row" style="margin-top:10px"><select id="addammo${r}" aria-label="Ammo type to add">${miss.map((a) => `<option value="${a.hash}" data-q="${a.thrown ? 10 : 999}">${esc(a.label)}</option>`).join("")}</select><input class="q" id="addammoq${r}" inputmode="numeric" aria-label="Amount to add" value="${miss[0].thrown ? 10 : 999}"><button class="btn" type="button" data-act="addammo" data-rec="${r}">Add</button></div>` : ""}</section>`;
+    h += `<section class="card"><h3>${recName(r)}</h3><div class="scroll"><table><thead><tr><th>Ammo</th><th class="num">Quantity</th></tr></thead><tbody>${rows.map((a) => `<tr><td${a.named ? "" : ' class="mono"'}>${esc(a.label)}</td><td class="num"><input class="q" inputmode="numeric" aria-label="${esc(a.name)} quantity" data-act="ammo" data-rec="${r}" data-i="${a.i}" data-name="${esc(a.name)}" value="${a.qty}"></td></tr>`).join("")}</tbody></table></div><div class="row"><button class="btn" type="button" data-act="ammomax" data-rec="${r}">Fill bullets to a full load</button></div>${miss.length ? `<div class="row" style="margin-top:10px"><select id="addammo${r}" aria-label="Ammo type to add">${miss.map((a) => `<option value="${a.hash}" data-q="${a.thrown ? 10 : 999}">${esc(a.label)}</option>`).join("")}</select><input class="q" id="addammoq${r}" inputmode="numeric" aria-label="Amount to add" value="${miss[0].thrown ? 10 : 999}"><button class="btn" type="button" data-act="addammo" data-rec="${r}">Add</button></div>` : ""}</section>`;
   }
   return h + `</div><p class="hint" style="margin-top:12px">Add puts in an ammo type this character doesn't have yet, laid out like the ammo already there. Only types seen in real saves are offered. Rockets and machine-gun ammo aren't listed yet: their IDs haven't turned up in a save. The game cuts ammo back to a full load when it loads (pistol, revolver and shotgun 100, marksman 120, sniper 80, sporting 200, MG 200, rifle and SMG 300), so Fill sets exactly that; more is thrown away. Throwables are safest around 5 to 25.</p>` ;
 }
@@ -633,9 +571,9 @@ const cname = (h) => CLOTHES[h] || "";
 const titleCase = (w) => (w || "").replace("player_", "").replace(/^./, (x) => x.toUpperCase());
 function invCard(js) {
   let Z = []; try { Z = G6.inventorySizes(js); } catch (e) { return ""; }
-  const cap = G6.ITEM_CAP, row = (z) => { if (z.error) return `<p class="hint">Record ${z.rec}: can't be read.</p>`;
+  const cap = G6.ITEM_CAP, row = (z) => { if (z.error) return `<p class="hint">${recName(z.rec)}: can't be read.</p>`;
     const pct = Math.min(100, (z.items / cap) * 100), warn = z.items > 5000;
-    return `<div class="cline"><div class="ctop"><span><b>Record ${z.rec}</b>: ${z.items.toLocaleString("en-US")} of ${cap.toLocaleString("en-US")} item entries${warn ? ' <span class="chip warn">near the limit</span>' : ""}</span><span></span><div class="meter"><i style="width:${pct.toFixed(1)}%"></i></div><span></span></div>
+    return `<div class="cline"><div class="ctop"><span><b>${recName(z.rec)}</b>: ${z.items.toLocaleString("en-US")} of ${cap.toLocaleString("en-US")} item entries${warn ? ' <span class="chip warn">near the limit</span>' : ""}</span><span></span><div class="meter"><i style="width:${pct.toFixed(1)}%"></i></div><span></span></div>
 ${z.extraMoney ? `<div class="row"><button class="btn small primary" type="button" data-act="moneyrows" data-rec="${z.rec}">Remove ${z.extraMoney} extra money rows</button></div><p class="hint">Rows after the first in each bank box: the game never spends from them, they only inflate the balance shown and fill the inventory. With hundreds of them, phone deliveries failed on a PS5; removing them was tested on a PS5 on 4 Dec 2026. The bank drops to what the game can actually spend.</p>` : ""}</div>`; };
   return `<section class="card" style="margin-bottom:18px"><h3>Inventory size</h3><p class="hint">How full each character's inventory is. The most loaded on a PS5 so far is ${cap.toLocaleString("en-US")} entries; near that, deliveries and other actions that need a free row can fail. To make room, remove extra money rows here or single item rows under Advanced › Every item row.</p>${Z.map(row).join("")}</section>`;
 }
@@ -647,9 +585,9 @@ function pItems(js, adv = false) {
     return `<section class="card"><h3>${nm(who)}</h3>
 ${M.length ? `<div class="warnbox" style="margin-bottom:12px"><b>${M.length} weapon${M.length === 1 ? "" : "s"} with no ammo row:</b> ${M.map((a) => `${esc(a.weapon)} (${esc(a.name)})`).join(", ")}. The game only arms launchers and thrown weapons through an ammo row, so they show empty without one.<div class="row" style="margin-top:8px"><button class="btn small primary" type="button" data-act="missingammo" data-who="${who}">Add ${M.length} at the game's limit</button></div></div>` : ""}
 ${adv ? "" : `<div class="row"><button class="btn primary" type="button" data-act="pocketall" data-who="${who}">Max all pocket items</button><button class="btn" type="button" data-act="itemsall" data-who="${who}">Max every item with a known limit</button></div><p class="hint">${C.filter((c) => c.qty >= c.limit).length} of ${C.length} pocket items full; ${I.filter((x) => x.editable && x.limit > 0 && x.qty < x.limit).length} items below their limit. Exact amounts are under Advanced.</p>`}
-${adv ? `<h3 style="font-size:20px">Pocket counters</h3><div class="scroll"><table><thead><tr><th>Item</th><th class="num">Amount</th><th class="num">Max</th><th></th></tr></thead><tbody>${C.map((c) => `<tr><td>${esc(c.name)}</td><td class="num"><input class="q" style="width:64px;min-width:0" data-act="pocketset" data-who="${who}" data-item="${c.item}" value="${c.qty}" inputmode="numeric" aria-label="${esc(c.name)} amount for ${nm(who)}"></td><td class="num">${c.limit}</td><td>${c.qty < c.limit ? `<button class="btn small" type="button" data-act="pocketmax" data-who="${who}" data-item="${c.item}">Max</button>` : '<span class="dim">full</span>'}</td></tr>`).join("")}</tbody></table></div>
+${adv ? `<h3 style="font-size:15px">Pocket counters</h3><div class="scroll"><table><thead><tr><th>Item</th><th class="num">Amount</th><th class="num">Max</th><th></th></tr></thead><tbody>${C.map((c) => `<tr><td>${esc(c.name)}</td><td class="num"><input class="q" style="width:64px;min-width:0" data-act="pocketset" data-who="${who}" data-item="${c.item}" value="${c.qty}" inputmode="numeric" aria-label="${esc(c.name)} amount for ${nm(who)}"></td><td class="num">${c.limit}</td><td>${c.qty < c.limit ? `<button class="btn small" type="button" data-act="pocketmax" data-who="${who}" data-item="${c.item}">Max</button>` : '<span class="dim">full</span>'}</td></tr>`).join("")}</tbody></table></div>
 <div class="row" style="margin-top:8px"><select id="pocket-${who}" aria-label="Other pocket item for ${nm(who)}">${P.filter(([h]) => !C.some((c) => c.item === parseInt(h, 16) >>> 0)).map(([h, n, l]) => `<option value="${parseInt(h, 16)}">${esc(n)} (max ${l})</option>`).join("")}</select><button class="btn small" type="button" data-act="pocketadd" data-who="${who}">Add to pocket</button></div>` : ""}
-${T ? `<h3 style="font-size:20px;margin-top:14px">Tools</h3><div class="toolgrid">${T.tools.map((x) => x.owned ? `<span class="chip t">✓ ${esc(x.label)}</span>` : `<button class="btn small" type="button" data-act="tool1" data-who="${who}" data-id="${x.id}"${T.ok ? "" : " disabled"}>+ ${esc(x.label)}</button>`).join("")}</div>${T.tools.some((x) => !x.owned) && T.ok ? `<div class="row" style="margin-top:6px"><button class="btn small" type="button" data-act="tools" data-who="${who}">Give all tools</button></div>` : ""}` : ""}
+${T ? `<h3 style="font-size:15px;margin-top:14px">Tools</h3><div class="toolgrid">${T.tools.map((x) => x.owned ? `<span class="chip t">✓ ${esc(x.label)}</span>` : `<button class="btn small" type="button" data-act="tool1" data-who="${who}" data-id="${x.id}"${T.ok ? "" : " disabled"}>+ ${esc(x.label)}</button>`).join("")}</div>${T.tools.some((x) => !x.owned) && T.ok ? `<div class="row" style="margin-top:6px"><button class="btn small" type="button" data-act="tools" data-who="${who}">Give all tools</button></div>` : ""}` : ""}
 ${adv ? groups.map((g) => `<details style="margin-top:12px" data-key="items-${who}-${esc(g)}"><summary>${esc(g)} (${I.filter((x) => x.group === g).length})</summary><div class="scroll"><table><thead><tr><th>Item</th><th class="num">Amount</th><th class="num">Limit</th><th></th></tr></thead><tbody>${I.filter((x) => x.group === g).map((x) => `<tr><td>${esc(x.name)}</td>
 <td class="num">${x.editable ? `<input class="q" data-act="itemqty" data-who="${who}" data-row="${x.guid}" value="${x.qty}" inputmode="numeric" aria-label="${esc(x.name)} amount">` : x.qty}</td><td class="num">${x.limit == null ? "?" : x.limit < 0 ? "no limit" : x.limit}</td>
 <td>${x.editable && x.limit > 0 && x.qty < x.limit ? `<button class="btn small" type="button" data-act="itemmax" data-who="${who}" data-row="${x.guid}" data-q="${x.limit}">Max</button>` : ""}${adv ? ` <button class="btn small" type="button" data-act="itemdel" data-who="${who}" data-row="${x.guid}" data-name="${esc(x.name)}" title="Remove this row from the inventory">Remove</button>` : ""}</td></tr>`).join("")}</tbody></table></div></details>`).join("") : ""}</section>`; };
@@ -691,7 +629,7 @@ function attachCard(js) {
   if (!W.length) return "";
   const nm = (w) => (w === "lucia" ? "Lucia" : "Jason");
   return `<section class="card" style="margin-top:18px"><h3>Weapon attachments</h3><p class="hint">Fit suppressors, optics, grips, magazines and other parts to a gun a character owns, written the way the game wrote the suppressor you bought for Jason's Goodwin Comshot 12: a row under the gun's fitted kit, switched on. An empty slot gets a new part; a filled one is swapped. Part lists from Neon Tide's research; ones marked * weren't seen in a real save there. Experimental: keep your original zip.</p>
-${["lucia", "jason"].map((who) => { const L = W.filter((x) => x.who === who); return L.length ? `<h3 style="font-size:22px;margin-top:12px">${nm(who)}</h3>${L.map((g) => `<details><summary>${esc(g.label)} · ${g.slots.filter((x) => x.part).length} of ${g.slots.length} slots fitted</summary><div class="scroll"><table><thead><tr><th>Slot</th><th>Fitted</th><th>Fit</th></tr></thead><tbody>${g.slots.map((x) => `<tr><td>${esc(x.slotName)}</td><td>${x.part ? esc(x.partName) : '<span class="dim">empty</span>'}</td><td>${x.options.length && !x.shared ? `<select id="wp-${who}-${g.w}-${x.slot}" aria-label="${esc(x.slotName)} part">${x.options.map((o) => `<option value="${o.part}">${esc(o.name)}${o.seen ? "" : " *"}</option>`).join("")}</select> <button class="btn small" type="button" data-act="wpart" data-who="${who}" data-spec="${g.spec}" data-w="${g.w}" data-slot="${x.slot}">${x.part ? "Swap" : "Fit"}</button>` : '<span class="dim">no other option</span>'}</td></tr>`).join("")}</tbody></table></div></details>`).join("")}` : ""; }).join("")}</section>`;
+${["lucia", "jason"].map((who) => { const L = W.filter((x) => x.who === who); return L.length ? `<h3 style="font-size:15px;margin-top:12px">${nm(who)}</h3>${L.map((g) => `<details><summary>${esc(g.label)} · ${g.slots.filter((x) => x.part).length} of ${g.slots.length} slots fitted</summary><div class="scroll"><table><thead><tr><th>Slot</th><th>Fitted</th><th>Fit</th></tr></thead><tbody>${g.slots.map((x) => `<tr><td>${esc(x.slotName)}</td><td>${x.part ? esc(x.partName) : '<span class="dim">empty</span>'}</td><td>${x.options.length && !x.shared ? `<select id="wp-${who}-${g.w}-${x.slot}" aria-label="${esc(x.slotName)} part">${x.options.map((o) => `<option value="${o.part}">${esc(o.name)}${o.seen ? "" : " *"}</option>`).join("")}</select> <button class="btn small" type="button" data-act="wpart" data-who="${who}" data-spec="${g.spec}" data-w="${g.w}" data-slot="${x.slot}">${x.part ? "Swap" : "Fit"}</button>` : '<span class="dim">no other option</span>'}</td></tr>`).join("")}</tbody></table></div></details>`).join("")}` : ""; }).join("")}</section>`;
 }
 function variantCard(js) {
   let V; try { V = G6.weaponVariants(js); } catch (e) { return ""; }
@@ -704,12 +642,12 @@ function finishCard(js) {
   let F; try { F = G6.gunFinishes(js); } catch (e) { return ""; }
   if (!F.some((x) => x.finishes + x.parts + x.named)) return "";
   return `<section class="card" style="margin-top:18px"><h3>Gun finishes &amp; extra parts</h3><p class="hint">Gives the guns a character owns every finish (camos and kits) and extra part seen under that gun in a game-written save, written the way the game keeps them: unequipped rows you can pick at a gun shop. "Also named" adds the finishes the game names but no save has shown yet. Table from Save Garage 1.42. Not tested on a PS5; keep your original zip.</p>
-<div class="cols">${F.map((x) => `<div><h3 style="font-size:20px">${x.who === "lucia" ? "Lucia" : "Jason"}</h3><p>${x.finishes} finishes and ${x.parts} parts to add${x.named ? `, plus ${x.named} named finishes` : ""}.</p><div class="row">${x.finishes + x.parts ? `<button class="btn small" type="button" data-act="finishes" data-who="${x.who}">Add seen</button>` : ""}${x.named ? `<button class="btn small" type="button" data-act="finishes" data-who="${x.who}" data-named="1">Add seen + named</button>` : ""}</div></div>`).join("")}</div></section>`;
+<div class="cols">${F.map((x) => `<div><h3 style="font-size:15px">${x.who === "lucia" ? "Lucia" : "Jason"}</h3><p>${x.finishes} finishes and ${x.parts} parts to add${x.named ? `, plus ${x.named} named finishes` : ""}.</p><div class="row">${x.finishes + x.parts ? `<button class="btn small" type="button" data-act="finishes" data-who="${x.who}">Add seen</button>` : ""}${x.named ? `<button class="btn small" type="button" data-act="finishes" data-who="${x.who}" data-named="1">Add seen + named</button>` : ""}</div></div>`).join("")}</div></section>`;
 }
 function gunsCard(js) {
   let g; try { g = G6.guns(js); } catch (e) { return ""; }
   return `<section class="card" style="margin-top:18px"><h3>Add guns</h3><p class="hint">Adds a weapon the character doesn't have, written the way the game writes a gun it gives you: the gun, its standard kit and parts, the owned-weapons history and the compendium. Plain chips are kits seen in real saves (Save Garage 1.36.2 and the stock-kit table). Chips marked * are built from part names only and haven't been confirmed in game. Guns come without ammo; the grenade and sticky bomb come with 5 and 4. Experimental: keep your original zip.</p>
-<div class="cols">${g.map((c) => { const can = c.offered.filter((x) => !x.owned), safe = can.filter((x) => x.tested); return `<div><h3 style="font-size:22px">${c.who === "lucia" ? "Lucia" : "Jason"}: ${c.offered.length - can.length} of ${c.offered.length}</h3>
+<div class="cols">${g.map((c) => { const can = c.offered.filter((x) => !x.owned), safe = can.filter((x) => x.tested); return `<div><h3 style="font-size:15px">${c.who === "lucia" ? "Lucia" : "Jason"}: ${c.offered.length - can.length} of ${c.offered.length}</h3>
 <p>${c.offered.map((x) => x.owned ? `<span class="chip">${esc(x.label)}${x.tested ? "" : "*"}</span>` : `<span class="chip t" title="Not owned yet">${esc(x.label)}${x.tested ? "" : "*"}</span>`).join(" ")}</p><p class="hint">Pink: not owned yet. * not yet seen in a real save.</p>
 <div class="row">${safe.length ? `<button class="btn primary" type="button" data-act="addguns" data-who="${c.who}" data-which="seen">Add all ${safe.length} tested guns</button>` : ""}${can.length > safe.length ? `<button class="btn" type="button" data-act="addguns" data-who="${c.who}" data-which="all">Add all ${can.length} missing</button>` : ""}${can.length ? "" : '<span class="dim">Has them all.</span>'}</div></div>`; }).join("")}</div></section>`;
 }
@@ -769,7 +707,7 @@ ${(() => { const n = G6.upperWorn(js, o.who); return `<div class="row" style="ma
 <div class="row">${P.list.length ? `<select id="uw-${who}-${which}" aria-label="${label} for ${nm2(who)}">${[...new Set(P.list.map((x) => x.name))].map((n) => `<optgroup label="${esc(n)}">${P.list.filter((x) => x.name === n).map((x) => `<option value="${x.item}">${esc(x.name)} · ${esc(x.detail)}${x.owned ? " · owned" : ""}</option>`).join("")}</optgroup>`).join("")}</select><button class="btn small" type="button" data-act="uwear" data-who="${who}" data-which="${which}">Wear this</button>` : '<span class="dim">none in the catalogue</span>'}${P.on.length ? `<button class="btn small" type="button" data-act="uoff" data-who="${who}" data-which="${which}">Take it off</button>` : ""}</div></div>`;
   const U = ["lucia", "jason"].map((w) => { try { return [w, G6.underwear(js, w)]; } catch (e) { return [w, null]; } }).filter((x) => x[1]);
   const bra = U.length ? `<section class="card"><h3>Underwear</h3><p class="hint">Underwear has its own two slots, separate from clothes: a top (bras, bikini tops, sports tops) and a bottom (thongs, G-strings, bikini bottoms, tights). A shirt or pants never replaces them, and many of the game's own outfits simply list none. Wear this swaps whatever is in that slot of the outfit being worn (adding the piece to the closet if needed); Take it off empties the slot. Jason's catalogue is small: no regular boxers were found in the 25 saves, so his everyday underwear is probably part of the unnamed body pieces. Not tried in game yet; keep your original zip.</p>
-<div class="cols">${U.map(([w, u]) => `<div><h3 style="font-size:22px">${nm2(w)}${u.topOn ? ' <span class="dim" style="font-size:15px">· has a top on</span>' : ""}</h3>${piece(w, "top", u.top, "Top")}${piece(w, "bottom", u.bottom, "Bottom")}</div>`).join("")}</div></section>` : "";
+<div class="cols">${U.map(([w, u]) => `<div><h3 style="font-size:15px">${nm2(w)}${u.topOn ? ' <span class="dim" style="font-size:15px">· has a top on</span>' : ""}</h3>${piece(w, "top", u.top, "Top")}${piece(w, "bottom", u.bottom, "Bottom")}</div>`).join("")}</div></section>` : "";
   return bra + `<section class="card" style="margin-top:18px"><h3>Wardrobe</h3><p class="hint">Adds garments to a character's closet the way the game adds a bought one (a row under the wardrobe), and fills a saved outfit slot with a whole outfit copied from a game-written save. Bare chest takes the tops, jackets, one-pieces and armour off the outfit being worn and leaves everything else (underwear included; use the Underwear card to take that off). The catalogue lists ${C.reduce((n, c) => n + c.catalogue, 0).toLocaleString("en-US")} garments read from 25 story saves (Neon Tide's research); adding them all at once is a lot of rows, so groups are offered one at a time too. Changing the worn outfit hasn't been confirmed in game yet. Experimental: keep your original zip.</p></section>
 <div class="cols" style="margin-top:12px">${cl}</div><div class="cols" style="margin-top:12px">${of}</div><div style="height:18px"></div>`;
 }
@@ -973,7 +911,7 @@ function pVehicles(js) {
   const row = (v) => `<div class="vcar${isP(v) ? " prim" : ""}">
 <button type="button" class="star${isP(v) ? " on" : ""}" data-act="primary" data-n="${v.n}"${isP(v) || !P || P.n < 0 ? " disabled" : ""} title="${isP(v) ? "The story's primary car" : !P || P.n < 0 ? "No story car in this save" : "Copy this car into the story car's place"}" aria-label="${isP(v) ? "Primary story car" : "Make primary story car"}">${isP(v) ? "★" : "☆"}</button>
 <div class="vname">${carIcon(v)}<b>${carName(v.car, v.modelHash)}</b> ${look(v).chip}${v.owned ? "" : ' <span class="chip">not registered: won\'t stay</span>'}${v.damage ? ' <span class="chip">damaged</span>' : ""}${plates[v.plate] > 1 ? ' <span class="chip t">duplicate</span>' : ""}<br><span class="dim">${esc(v.car ? v.car.cls : "")}${who(v) ? ` · ${who(v)}` : ""}</span>${vstatLine(v.car && v.car.id) ? `<br><span class="vstat" title="This model's Progress stats: top speed, distance and time driven">🏁 ${esc(vstatLine(v.car.id))}</span>` : ""}</div>
-<label class="vplate"><span class="dim">Plate</span><span class="mono">${esc(v.plate.replace(/\s+/g, " ").trim() || "—")}</span><button type="button" class="btn small" data-tab="plates" style="margin-top:2px">Edit in Plates</button>${v.special ? '<span class="dim" style="display:block;font-size:12px;max-width:170px">in game this standout shows its own plate; the game rewrites this one (seen 3 Dec: HAD YOU shown, BOB RU saved)</span>' : ""}${!v.special && v.owned ? '<span class="dim" style="display:block;font-size:12px;max-width:170px">edits on registered cars haven\'t shown in game yet</span>' : G6.plateReverts(v.plate) ? '<span class="dim" style="display:block;font-size:12px">shows its registered plate</span>' : ""}</label>
+<label class="vplate"><span class="dim">Plate</span><span class="mono">${esc(v.plate.replace(/\s+/g, " ").trim() || "—")}</span><button type="button" class="btn small" data-tab="plates" style="margin-top:2px">Edit in Plates</button></label>
 <details class="vact"><summary>Actions</summary>
 ${v.owned ? `<div class="row">${vcat("swap", `sw-${v.n}`)}<select id="sw-${v.n}" class="lazy" data-opts="swap" aria-label="Swap this car for"><option>Loading…</option></select><button class="btn small" type="button" data-act="swapcar" data-n="${v.n}">Swap in</button></div><p class="hint">Turns this car into another model or a standout, keeping its plate, spot and registration.</p>` : ""}
 ${!v.owned && G6.canRegister(v) ? `<div class="row"><button class="btn small primary" type="button" data-act="register" data-n="${v.n}">Register to Jason</button></div><p class="hint">Adds it to Jason's owned cars, the way Garlic does for a car parked outside. Unconfirmed: in one test the registered car was gone in game. To keep a car you found for sure, use ☆ to copy it into the story car's place.</p>` : ""}
@@ -1020,7 +958,7 @@ function pPlates(js) {
 <td><input class="q plate${want != null ? " staged" : ""}" maxlength="8" data-act="pstage" data-n="${v.n}" aria-label="New plate for vehicle ${v.n + 1}" value="${esc(want != null ? want : cur)}">${err ? `<span class="perr">${esc(err)}</span>` : ""}</td><td><span class="pnote">${esc(plateNotes(v))}</span></td></tr>`; };
   return `<section class="card"><h3>Plates</h3><p class="hint">Type new plates below, or fill every car at once, then press Apply. Nothing is written to the save until you apply, and all changes are written in one go. A plate is up to 3 characters, a space, then exactly 3 (like LUC 123); the game drops anything else.</p>
 <div class="row"><input class="q plate" id="pall" maxlength="8" placeholder="ABC 123" aria-label="Plate for every car"><button class="btn" type="button" data-act="pallstage">Fill every car</button><button class="btn" type="button" data-act="pclear"${staged ? "" : " disabled"}>Clear changes</button><button class="btn primary" type="button" data-act="papply"${staged && !bad ? "" : " disabled"}>Apply ${staged} plate change${staged === 1 ? "" : "s"}</button></div>
-${bad ? `<p class="hint" style="color:#ff9cc8">${bad} plate${bad === 1 ? " doesn't" : "s don't"} fit the layout; fix ${bad === 1 ? "it" : "them"} to apply.</p>` : ""}
+${bad ? `<p class="hint" style="color:var(--bad)">${bad} plate${bad === 1 ? " doesn't" : "s don't"} fit the layout; fix ${bad === 1 ? "it" : "them"} to apply.</p>` : ""}
 <div class="plog" id="plog"${S.plateLog ? "" : " hidden"}>${S.plateLog || ""}</div></section>
 <section class="card" style="margin-top:18px"><div class="scroll"><table class="ptable"><thead><tr><th>Vehicle</th><th>Now</th><th>New plate</th><th>Note</th></tr></thead><tbody>${V.map(row).join("")}</tbody></table></div></section>`;
 }
@@ -1112,7 +1050,7 @@ function pFiles() {
 }
 function pCredits() {
   return `<section class="card"><h3>Save Editor for GTA VI</h3>
-<p style="font:400 30px/1.2 'Kaushan Script',cursive;color:#ff5fa8;margin:6px 0 4px">Created by StarOcean101</p>
+<p style="font-size:18px;font-weight:600;margin:6px 0 4px">Created by StarOcean101</p>
 <p class="hint">github.com/Starocean101/Grand-theft-auto-6-game-save-editor- · free and open source under the GNU GPL v3. Unofficial: not affiliated with Rockstar Games, Take-Two or Sony. Grand Theft Auto and related marks belong to their owners.</p></section>
 <section class="card" style="margin-top:18px"><h3>Built with work from</h3><div class="hint">
 <p><b>Save Garage</b> by NotHGM (GPL-3.0): the 100% completion features, map reveal and places, Jason & Lucia (capacities, levels, skills, profile, relationship, vest), time, health, armour, gyms, collectibles, adding guns, copy edits, PS5-tested money rules. This editor's versions are JavaScript ports of its modules and data tables.</p>
@@ -1136,7 +1074,7 @@ function pCredits() {
 
 function panel() {
   const p = $("#panel"), js = cur();
-  if (!S.entries.length) { p.innerHTML = intro(); return; }
+  if (!S.entries.length) { $(".cash").hidden = true; p.innerHTML = intro(); return; }
   if (!js && S.tab !== "files" && S.tab !== "settings" && S.tab !== "credits") { p.innerHTML = '<p class="hint">No editable game save in what you opened. See Files.</p>'; return; }
   $(".cash").hidden = S.tab !== "money";
   const f = { money: () => stashCard(js), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles, plates: () => pPlates(js), advanced: () => pAdvanced(js) }[S.tab];
@@ -1271,13 +1209,13 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "armour") edit(S.file, (js) => `Armour filled on ${G6.fillArmour(js)} part(s)`);
   else if (t.dataset.act === "cheatsall") { const story = $("#cheatstory").checked; edit(S.file, (js) => `Unlocked ${G6.unlockCheats(js, "all", story)} cheats${story ? ", usable before the story ends" : ""}`); }
   else if (t.dataset.act === "cheat") { const id = t.dataset.id, story = $("#cheatstory").checked; edit(S.file, (js) => { G6.unlockCheats(js, [id], story); return `Unlocked cheat: ${G6.cheats(js).list.find((x) => x.id === id).name}`; }); }
-  else if (t.dataset.act === "addammo") { const r = Number(t.dataset.rec), sel = $(`#addammo${r}`), q = Number(($(`#addammoq${r}`).value || "").replace(/[,\s]/g, "")); edit(S.file, (js) => { const x = G6.addAmmo(js, r, Number(sel.value), q); return `Record ${r}: added ${x.label} ammo × ${x.qty}`; }); }
+  else if (t.dataset.act === "addammo") { const r = Number(t.dataset.rec), sel = $(`#addammo${r}`), q = Number(($(`#addammoq${r}`).value || "").replace(/[,\s]/g, "")); edit(S.file, (js) => { const x = G6.addAmmo(js, r, Number(sel.value), q); return `${recName(r)}: added ${x.label} ammo × ${x.qty}`; }); }
     else if (t.dataset.act === "addcar") { const m = $("#addcar").value, to = $("#addcarto").value; edit(S.file, (js) => { const [mm, lk] = m.split("|"), x = G6.addVehicle(js, mm, to === "outside" ? "outside" : Number(to), Date.now(), lk || $("#addver").value); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built${$("#addver").value ? " as that version" : " from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
   else if (t.dataset.act === "register") { const n = Number(t.dataset.n); edit(S.file, (js) => { const x = G6.registerVehicle(js, n); return `Registered ${x.model} to ${x.who} (experimental)`; }); }
-  else if (t.dataset.act === "ammoall") { edit(S.file, (js) => { const out = []; for (let r = 0; r < G6.playerRecords(js); r++) { try { const d = G6.fillAmmo(js, r); if (d.length) out.push(`${d.length} types filled on record ${r}`); } catch (e) {} }
+  else if (t.dataset.act === "ammoall") { edit(S.file, (js) => { const out = []; for (let r = 0; r < G6.playerRecords(js); r++) { try { const d = G6.fillAmmo(js, r); if (d.length) out.push(`${d.length} types filled on ${recName(r)}`); } catch (e) {} }
       for (const who of ["jason", "lucia"]) { try { const a = G6.addMissingAmmo(js, who); if (a.length) out.push(`${who === "lucia" ? "Lucia" : "Jason"}: added ${a.join(", ")}`); } catch (e) {} }
       return out.length ? `Ammo: ${out.join("; ")}` : "Ammo: already full"; }); }
-  else if (t.dataset.act === "moneyrows") { const r = Number(t.dataset.rec); edit(S.file, (js) => { const x = G6.removeExtraMoneyRows(js, r); return x.removed ? `Record ${r}: removed ${x.removed} extra money rows (${Object.keys(x.after).filter((k) => x.after[k] !== x.before[k]).map((k) => `${k === "checking" ? "BuckMe" : "Family Savings"} ${usd(x.before[k])} → ${usd(x.after[k])}`).join(", ")})` : `Record ${r}: no extra money rows`; }); }
+  else if (t.dataset.act === "moneyrows") { const r = Number(t.dataset.rec); edit(S.file, (js) => { const x = G6.removeExtraMoneyRows(js, r); return x.removed ? `${recName(r)}: removed ${x.removed} extra money rows (${Object.keys(x.after).filter((k) => x.after[k] !== x.before[k]).map((k) => `${k === "checking" ? "BuckMe" : "Family Savings"} ${usd(x.before[k])} → ${usd(x.after[k])}`).join(", ")})` : `${recName(r)}: no extra money rows`; }); }
   else if (t.dataset.act === "itemdel") { const { who, row, name } = t.dataset; if (!confirm(`Remove ${name} from ${who === "lucia" ? "Lucia" : "Jason"}'s inventory? You can undo it from the change log.`)) return; edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: removed ${G6.removeItemRow(js, who, row)}`); }
   else if (t.dataset.act === "pocketall") { const who = t.dataset.who; edit(S.file, (js) => { const out = []; for (const c of G6.pocketCounters(js, who)) if (c.qty < c.limit) { const r = G6.addPocketItem(js, who, c.item); out.push(`${r.name} ${r.qty}`); }
       return `${who === "lucia" ? "Lucia" : "Jason"}: ${out.length ? out.join(", ") : "pocket items already full"}`; }); }
@@ -1288,7 +1226,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "papply") { applyPlates(); }
   else if (t.dataset.act === "ammomax") {
     const r = Number(t.dataset.rec);
-    edit(S.file, (js) => { const done = G6.fillAmmo(js, r); return done.length ? `Record ${r}: filled to a full load (${done.join(", ")})` : `Record ${r}: already full`; });
+    edit(S.file, (js) => { const done = G6.fillAmmo(js, r); return done.length ? `${recName(r)}: filled to a full load (${done.join(", ")})` : `${recName(r)}: already full`; });
   } else if (t.id === "undolast") { undoChange(S.log.length - 1); }
   else if (t.dataset.act === "undo") { undoChange(Number(t.dataset.i)); }
   else if (t.id === "reset") { if (!confirm("Discard all " + S.log.length + " change(s)?")) return; S.work = {}; S.log = []; S.preview = null; S.plates = {}; S.plateLog = ""; S.checkOut = null; $("#amount").value = ""; note("All changes discarded."); render(); }
@@ -1309,7 +1247,7 @@ document.addEventListener("change", (ev) => {
   else if (a === "relationship") edit(S.file, (js) => { G6.setRelationship(js, t.value); return `Relationship → ${t.value}`; });
   else if (a === "time") { const m = /^(\d{1,2}):(\d{2})$/.exec(t.value.trim()); edit(S.file, (js) => { if (!m) throw new Error("use hh:mm"); G6.setTime(js, +m[1], +m[2]); return `Time of day → ${t.value}`; }); }
   else if (a === "health") edit(S.file, (js) => { G6.setHealth(js, t.value); return `Health → ${t.value}`; });
-  else if (a === "ammo") { const r = Number(t.dataset.rec), i = Number(t.dataset.i); edit(S.file, (js) => { const x = G6.setAmmo(js, r, i, t.value); return `Record ${r} ${t.dataset.name.replace("ammo_", "")} ammo: ${x.old} → ${x.new}`; }); }
+  else if (a === "ammo") { const r = Number(t.dataset.rec), i = Number(t.dataset.i); edit(S.file, (js) => { const x = G6.setAmmo(js, r, i, t.value); return `${recName(r)} ${t.dataset.name.replace("ammo_", "")} ammo: ${x.old} → ${x.new}`; }); }
   else if (a === "stat") { const s = S.statRows[Number(t.dataset.n)]; edit(S.file, (js) => { const x = G6.setValue(js, s.path, t.value); return `${s.cat}.${s.field}${s.sub ? `[${s.sub}]` : ""}: ${x.old} → ${x.new}`; }); }
   else if (a === "pstage") { const n = Number(t.dataset.n), v = plateShown(t.value), cur0 = (G6.vehicles(cur()).find((x) => x.n === n) || { plate: "" }).plate.replace(/\s+/g, " ").trim(); S.plates = S.plates || {}; if (v === cur0) delete S.plates[n]; else S.plates[n] = v; t.value = v; refreshPlates(t); }
   else if (a === "hit") { const p = S.hits[Number(t.dataset.n)]; edit(S.file, (js) => { const x = G6.setValue(js, p, t.value); return `${G6.pathStr(p).slice(-40)}: ${x.old} → ${x.new}`; }); }
@@ -1328,9 +1266,9 @@ document.addEventListener("submit", (ev) => {
     const r = S.rec, k = S.acct;
     const also = (x) => (x.mirrors.length ? `; also updated ${[...new Set(x.mirrors)].map((m) => (m === "stat" ? "the matching stats" : "the last bank-history entry")).join(" and ")}` : "");
     edit(S.file, (js) => {
-      if (k === "cash") { const x = G6.setCash(js, r, v); return `Record ${r} cash: ${usd(x.before)} → ${usd(x.after)}${also(x)}`; }
+      if (k === "cash") { const x = G6.setCash(js, r, v); return `${recName(r)} cash: ${usd(x.before)} → ${usd(x.after)}${also(x)}`; }
       const x = G6.setAccount(js, r, k, v);
-      return `Record ${r} ${G6.ACCOUNTS[k].label}: ${usd(x.before)} → ${usd(x.after)}${x.added ? `, ${x.added} money box${x.added > 1 ? "es" : ""} added` : ""}${also(x)}`;
+      return `${recName(r)} ${G6.ACCOUNTS[k].label}: ${usd(x.before)} → ${usd(x.after)}${x.added ? `, ${x.added} money box${x.added > 1 ? "es" : ""} added` : ""}${also(x)}`;
     });
     $("#amount").value = ""; preview();
   } else if (id === "findform") {
