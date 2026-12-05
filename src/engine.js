@@ -1580,7 +1580,8 @@ const G6 = (() => {
     shootingranges(se) {
       const before = new Map(), after = new Map();
       for (const [, rng, tier] of SR_COURSES) {
-        const m = se.get("highestmedal", tier, rng); before.set(`${rng}|${tier}`, m); after.set(`${rng}|${tier}`, Math.max(m, GOLD));
+        const m = se.get("highestmedal", tier, rng), take = pick(`${rng}|${tier}`); before.set(`${rng}|${tier}`, m); after.set(`${rng}|${tier}`, take ? Math.max(m, GOLD) : m);
+        if (!take) continue;
         if (m < GOLD) se.put("highestmedal", tier, rng, GOLD);
         if (!se.get("unlocked", tier, rng)) se.put("unlocked", tier, rng, true);
         if (se.get("timescompleted", tier, rng) < 1) se.put("timescompleted", tier, rng, 1);
@@ -1941,7 +1942,7 @@ const G6 = (() => {
   }
   /* Each checklist line's own items, with what this save says about each (view), and which can be ticked one by one. */
   const pretty = (x) => String(x).replace(/^discoverable_name_|^weaponkit_/, "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-  const PICKABLE = new Set(["meditation", "hoops", "videogames", "racechallenges", "pool", "minigolf", "drones", "challenges", "animals", "weapons", "vehicles", "magazines", "styles", "cardsets", "bankjobs", "paydayloans", "smashngrabs", "stickups", "vaults"]);
+  const PICKABLE = new Set(["shootingranges", "meditation", "hoops", "videogames", "racechallenges", "pool", "minigolf", "drones", "challenges", "animals", "weapons", "vehicles", "magazines", "styles", "cardsets", "bankjobs", "paydayloans", "smashngrabs", "stickups", "vaults"]);
   function completionItems(js, key) {
     const se = new StatEdit(js), H = (h) => (typeof h === "number" ? hex8(h).slice(2) : h);
     const nm = (h, fb) => { const x = typeof h === "number" ? name(h >>> 0) : null; return x ? pretty(x) : fb; };
