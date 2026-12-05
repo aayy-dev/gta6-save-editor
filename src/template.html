@@ -38,7 +38,7 @@ h1 small{font:400 14px var(--font);color:var(--dim);margin-left:8px}
 .open{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 
 /* controls */
-select,.q,.tools input:not([type=checkbox]),.money input#amount{font:inherit;font-size:15px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);max-width:100%}
+select,.q,.tools input:not([type=checkbox]),.mamt{font:inherit;font-size:15px;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);max-width:100%}
 .q{width:9.5em;text-align:right;font-variant-numeric:tabular-nums}
 .plate{width:8.5em;text-align:left;font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 14px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:500 14px var(--font);cursor:pointer;white-space:nowrap}
@@ -254,14 +254,20 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 .ovskills{flex:1 1 auto}
 .ovskills .ovl{padding:3px 0}
 /* money */
-.mgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
-@media (max-width:900px){.mgrid{grid-template-columns:1fr}}
-.mform{padding:10px 0;border-top:1px solid var(--line)}
-.mform:first-of-type{border-top:0}
-.mhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
-.mhead b{font-size:22px;font-variant-numeric:tabular-nums}
-.mform .row{margin-top:6px}
-.mamt{flex:1 1 140px;min-width:0}
+.cash{padding:14px 18px}
+.mtable{display:grid;grid-template-columns:minmax(170px,1.2fr) minmax(120px,auto) minmax(150px,1fr) auto auto auto;align-items:center;column-gap:10px;row-gap:10px}
+.mgroup{grid-column:1/-1;display:flex;align-items:baseline;gap:10px;padding:14px 0 6px;border-bottom:1px solid var(--line);font-weight:600}
+.mgroup:first-child{padding-top:2px}
+.mgroup small{font-weight:400;color:var(--dim);font-size:13px}
+.mrow{display:contents}
+.mname{display:flex;flex-direction:column;line-height:1.25}
+.mname small{color:var(--dim);font-size:12px}
+.mnow{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums;text-align:right;padding-right:8px}
+.mrow .btn{margin:0;white-space:nowrap;justify-self:start}
+.mrow input.mamt{width:100%;min-width:0;box-sizing:border-box}
+.mrow .msg{grid-column:1/-1;margin:0;padding:0;border:0}
+.mrow .msg:empty{display:none}
+@media (max-width:900px){.mtable{grid-template-columns:1fr auto}.mrow input.mamt{grid-column:1/-1}}
 /* modes */
 #modesw .seg.on,.segs .seg.on{background:var(--accentbg);border-color:var(--accent);color:var(--accent)}
 .btn.danger.on{background:var(--bad);border-color:var(--bad);color:#fff}
@@ -498,6 +504,7 @@ function undoChange(i) { const L = S.log[i]; if (L) undoMany([L]); }
 const catOf = () => (TABS.find(([k]) => k === S.tab) || [, "Other"])[1];
 /* Sets one character's cash or one bank account, after checking the amount against what the save allows. */
 function moneySet(r, k, v) {
+  if (k === "stash") { if (!(v >= 0 && v <= 20000)) { note("The house stash holds $0 to $20,000.", "bad"); return; } edit(S.file, (js) => { const x = G6.setStash(js, v); return `House stash: ${usd(x.before)} → ${usd(x.after)}`; }, { cat: "Money" }); return; }
   const m = S.money[r]; if (!cur() || !m) return;
   const lim = k === "cash" ? { min: 0, max: m.wallet.cap } : { min: m.accounts[k].min, max: m.accounts[k].max };
   if (v < lim.min || v > lim.max) { note(`${k === "cash" ? recName(r) + "'s cash" : k === "checking" ? "BuckMe" : "Family Savings"} takes ${usd(lim.min)} to ${usd(lim.max)}${k === "cash" ? " at this point in the story; the game cuts anything above it" : ""}.`, "bad"); return; }
@@ -544,18 +551,29 @@ function band() {
   if (js) for (let r = 0; r < G6.playerRecords(js); r++) { try { S.money.push(G6.money(js, r)); } catch (e) { S.money.push(null); } }
   else S.money = [EXAMPLE];
   const live = !!js, dis = live ? "" : " disabled";
-  const btns = (r, k, now, min, max) => [["Max", max], [min ? "Min" : "Empty", min || 0]].filter(([, v]) => v !== now).map(([l, v]) => `<button type="button" class="btn small" data-mset="${v}" data-rec="${r}" data-acct="${k}"${dis}>${l} ${usd(v)}</button>`).join("");
-  const field = (r, k, label, now, min, max, hint) => `<form class="mform" data-rec="${r}" data-acct="${k}" autocomplete="off">
-<div class="mhead"><span>${label}</span><b>${usd(now)}</b></div>
-<div class="row"><input class="mamt" inputmode="numeric" aria-label="New ${esc(label)} amount" placeholder="${usd(min)} to ${usd(max)}"${dis}><button class="btn primary" type="submit"${dis}>Set</button>${btns(r, k, now, min, max)}</div>
-${hint ? `<p class="hint">${hint}</p>` : ""}<p class="msg" role="status"></p></form>`;
-  const cash = recOrder(S.money.length).map((r) => [S.money[r], r]).map(([m, r]) => m && m.wallet ? field(r, "cash", live ? recName(r) : "Example", m.wallet.amount, 0, m.wallet.cap, "") : `<div class="mform"><div class="mhead"><span>${live ? recName(r) : "Example"}</span><b>—</b></div><p class="hint">No cash slot on this character yet.</p></div>`).join("");
+  /* one row per account; every row has the same columns, so amounts, boxes and buttons line up */
+  const row = (r, k, label, sub, now, min, max) => {
+    const pre = (l, v) => `<button type="button" class="btn small" data-mset="${v}" data-rec="${r}" data-acct="${k}"${!live || v === now ? " disabled" : ""}>${l}</button>`;
+    return `<form class="mrow" data-rec="${r}" data-acct="${k}" autocomplete="off">
+<div class="mname"><b>${label}</b>${sub ? `<small>${sub}</small>` : ""}</div>
+<div class="mnow">${now == null ? "—" : usd(now)}</div>
+<input class="q mamt" inputmode="numeric" aria-label="New ${esc(label)} amount" placeholder="${usd(min)} – ${usd(max)}"${dis}>
+<button class="btn primary" type="submit"${dis}>Set</button>
+${pre(`Max ${usd(max)}`, max)}${pre(min ? `Min ${usd(min)}` : "Empty", min || 0)}
+<p class="msg" role="status"></p></form>`; };
+  const group = (title, note) => `<div class="mgroup"><span>${title}</span>${note ? `<small>${note}</small>` : ""}</div>`;
+  const cashRows = recOrder(S.money.length).map((r) => { const m = S.money[r], who = live ? recName(r) : "Example";
+    return m && m.wallet ? row(r, "cash", who, "", m.wallet.amount, 0, m.wallet.cap) : `<div class="mrow"><div class="mname"><b>${who}</b><small>no cash slot yet</small></div></div>`; }).join("");
   const banks = S.money.map((m, r) => [m, r]).filter(([m]) => m && Object.values(m.accounts).some(Boolean));
-  const bank = banks.map(([m, r]) => Object.entries(m.accounts).filter(([, a]) => a).map(([k, a]) => field(r, k, `${k === "checking" ? "BuckMe" : "Family Savings"}${banks.length > 1 ? ` (${recName(r)}'s record)` : ""}`, a.total, a.min, a.max, k === "checking" ? extraNote(m) : "")).join("")).join("");
-  $("#moneyview").innerHTML = `<div class="mgrid">
-<section class="card"><h3>Cash</h3><p class="hint">Each character carries their own cash, up to ${usd((S.money.find((m) => m && m.wallet) || { wallet: { cap: 20000 } }).wallet.cap)} at this point in the story.</p><div class="cols two">${cash}</div></section>
-<section class="card"><h3>Bank</h3><p class="hint">BuckMe and Family Savings are shared: Jason and Lucia spend from the same account.</p>${bank || '<p class="dim">No bank account in this save yet.</p>'}</section>
-</div>${live ? "" : '<p class="hint">Example figures: open your save to see yours.</p>'}`;
+  const bankRows = banks.map(([m, r]) => Object.entries(m.accounts).filter(([, a]) => a).map(([k, a]) =>
+    row(r, k, `${k === "checking" ? "BuckMe" : "Family Savings"}${banks.length > 1 ? ` (${recName(r)})` : ""}`, k === "checking" ? "what the game spends from" : "can't be spent in game", a.total, a.min, a.max)).join("")).join("");
+  let stash = null; if (live) { try { const x = G6.stash(js); if (x.length === 1) stash = x[0]; } catch (e) {} }
+  const cap = (S.money.find((m) => m && m.wallet) || { wallet: { cap: 20000 } }).wallet.cap, note = live ? extraNote(S.money.find((m) => m && m.accounts && m.accounts.checking) || {}) : "";
+  $("#moneyview").innerHTML = `<div class="mtable">
+${group("Cash", `each character carries their own, up to ${usd(cap)} at this point in the story`)}${cashRows}
+${group("Bank", "shared: Jason and Lucia spend from the same BuckMe account")}${bankRows || '<div class="mrow"><div class="mname"><small>No bank account in this save yet.</small></div></div>'}
+${stash ? group("Safehouse", "") + row(0, "stash", "House stash", "found by Vice Editor and ViceHex", stash.amount, 0, stash.cap || 20000) : ""}
+</div>${note ? `<p class="hint" style="margin:10px 0 0">${note}</p>` : ""}${live ? "" : '<p class="hint" style="margin:10px 0 0">Example figures: open your save to see yours.</p>'}`;
 }
 
 function extraNote(m) {
@@ -1198,7 +1216,7 @@ function panel() {
   if (!js && S.tab !== "files" && S.tab !== "settings" && S.tab !== "credits") { p.innerHTML = S.entries.some((e) => e.kind === "jsav") ? `<section class="card"><h3>Pick the save to edit</h3><p class="hint">This zip has more than one save. Choose the slot you play on; every change goes into that slot only. The names are the last mission of each save.</p></section>${pickList()}` : '<p class="hint">No editable game save in what you opened. See Files.</p>'; return; }
   const eb = js && S.tab !== "credits" && S.tab !== "files" && S.tab !== "overview" ? editingBar() : "";
   $(".cash").hidden = S.tab !== "money";
-  const f = { overview: () => pOverview(js), money: () => stashCard(js), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles, plates: () => pPlates(js), advanced: () => pAdvanced(js) }[S.tab];
+  const f = { overview: () => pOverview(js), money: () => (G6.stash(js).length > 1 ? stashCard(js) : ""), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles, plates: () => pPlates(js), advanced: () => pAdvanced(js) }[S.tab];
   const keyOf = (d, i) => d.dataset.key || `${S.tab}:${(d.querySelector("summary") || {}).textContent || i}`;
   const open = new Set([...p.querySelectorAll("details[open]")].map(keyOf));
   $("#editbar").innerHTML = eb;
@@ -1418,7 +1436,7 @@ document.addEventListener("input", (ev) => {
 document.addEventListener("submit", (ev) => {
   ev.preventDefault();
   const id = ev.target.id;
-  if (ev.target.classList.contains("mform")) {
+  if (ev.target.classList.contains("mrow")) {
     const f = ev.target, v = f.querySelector(".mamt").value.replace(/[$,_\s]/g, "");
     if (!/^\d+$/.test(v)) { const m = f.querySelector(".msg"); m.textContent = "Enter a whole dollar amount."; m.className = "msg bad"; return; }
     moneySet(Number(f.dataset.rec), f.dataset.acct, Number(v));
