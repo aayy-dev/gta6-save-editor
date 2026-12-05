@@ -854,6 +854,7 @@ const G6 = (() => {
       registered: (r) => items.includes(String(r * 16 + 1)),
       handles: () => items.map(Number),
       setQty: (r, q) => { c[K.QTY][r] = String(q); dirty.main = true; },
+      setItem: (r, it) => { c[K.ITEM][r] = String(it >>> 0); dirty.main = true; },
       parentIndex: (g) => { let i = parents.indexOf(g); if (i < 0) { parents.push(g); i = parents.length - 1; dirty.parents = true; } return i; },
       freshGuid: () => pool.take(),
       addItem: (code) => { items.push(String(code)); dirty.items = true; },
@@ -1654,6 +1655,26 @@ const G6 = (() => {
     const own = v.car ? new Set(WEAR_ROWS.map(([kind]) => joaat(`slotid_vmod_${v.car.id}_base_wear_${kind}`) >>> 0)) : new Set();
     const inv = invRaw(js, link.rec), rows = inv.kidsOfGuid(g).filter((r) => inv.slot(r) !== TRUNK_SLOT && inv.slot(r) !== REG_SLOT && (all || !own.has(inv.slot(r))) && !inv.isParent(r));
     return { v, link, rows, inv };
+  }
+  /* Trunk space: a registered car's trunk is one row in slotid_trunk under the car's owned-list row, and its item says the
+     size (vehicle_trunk_storage_2, _4, _6 or _10; vans have 10). Bags in the trunk are rows under that row. Giving a car a
+     bigger trunk swaps that item for a bigger size and leaves the bags as they are. Save Garage only writes each model's
+     own size; whether the game keeps a bigger one on a smaller model is untested. */
+  const TRUNK_SIZES = [2, 4, 6, 10], TRUNK_ITEM = new Map(TRUNK_SIZES.map((n) => [joaat(`vehicle_trunk_storage_${n}`) >>> 0, n]));
+  function trunks(js) {
+    const k = js.codeIndex(K.PED_BLOCK), out = [];
+    vehicles(js).forEach((v, n) => { const link = ownedLinks(js).find((o) => o.id === v.id); if (!link) return;
+      let inv, g; try { inv = invRaw(js, link.rec); g = js.tokens(["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, link.rec, OWNED, K.ID, "$data"])[link.i]; } catch (e) { return; }
+      const r = inv.kidsOfGuid(g).find((x) => inv.slot(x) === TRUNK_SLOT); if (r === undefined) return;
+      out.push({ n, name: v.car ? v.car.name : "car", rec: link.rec, row: r, size: TRUNK_ITEM.get(inv.item(r)) || null, bags: inv.kids(r).length }); });
+    return out;
+  }
+  function setTrunks(js, size = 10) {
+    if (!TRUNK_SIZES.includes(size)) throw new Error("a trunk holds 2, 4, 6 or 10 bags");
+    const item = joaat(`vehicle_trunk_storage_${size}`) >>> 0, byRec = new Map(); let changed = 0;
+    for (const t of trunks(js)) { if (!t.size || t.size >= size) continue; if (!byRec.has(t.rec)) byRec.set(t.rec, invRaw(js, t.rec)); byRec.get(t.rec).setItem(t.row, item); changed++; }
+    for (const inv of byRec.values()) inv.save();
+    return { changed };
   }
   function resetVehicleParts(js, n, all = false) {
     const { v, link, rows, inv } = carPartsRaw(js, n, all); if (!link) throw new Error("only a registered car has mod-shop parts");
@@ -3193,7 +3214,7 @@ const G6 = (() => {
   }
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
-    readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
+    readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
@@ -4108,6 +4129,10 @@ function pVehicles(js) {
   const who = (v) => (!v.owned ? "" : v.whoHash === 0xffffffff ? "garage" : v.who ? esc(v.who.replace("player_", "").replace(/^./, (x) => x.toUpperCase())) : "either character");
   const carName = (c, h) => (c ? `${esc(c.name)}${c.sure ? "" : '<span class="dim" title="Name from the SaveRift catalog">*</span>'}${AKA[c.id] ? ` <span class="dim" style="font-weight:400">${esc(AKA[c.id])}</span>` : ""}` : `<span class="mono">${h ? G6.hex8(h) : "unknown"}</span>`);
   const isP = (v) => P && P.n === v.n;
+  let TK = []; try { TK = G6.trunks(js); } catch (e) {}
+  const tsize = new Map(TK.map((t) => [t.n, t.size])), small = TK.filter((t) => t.size && t.size < 10);
+  const trunkCard = TK.length ? `<section class="card" style="margin-top:18px"><h3>Trunk space</h3><div class="hint desc"><p>A trunk holds 2, 4, 6 or 10 stash bags depending on the model (vans have 10). This gives every registered car a 10-bag trunk. Bags already inside stay where they are.</p><p class="foot">Not tested on a PS5 yet: the game may put a car back to its own size. Save Garage only writes each model's own size. Experimental: keep your original zip.</p></div>
+<div class="row">${small.length ? `<button class="btn primary" type="button" data-act="trunks10">Give ${plural(small.length, "car")} a 10-bag trunk</button>` : '<button class="btn" type="button" disabled>✓ Every trunk holds 10</button>'}<span class="dim">${[2, 4, 6, 10].map((n) => [n, TK.filter((t) => t.size === n).length]).filter(([, c]) => c).map(([n, c]) => `${c} × ${n}`).join(" · ")}</span></div></section>` : "";
   const lookCache = new Map(), look = (v) => lookCache.get(v.n) || (lookCache.set(v.n, lookRaw(v)), lookCache.get(v.n));
   const lookRaw = (v) => { if (!v.owned) return { chip: v.special ? `<span class="chip t">custom: ${esc(v.special.name)}${AKA_VERSION[v.special.name] ? ` · ${esc(AKA_VERSION[v.special.name])}` : ""}</span>` : "", n: 0 };
     let c = { rows: [], inv: null }; try { c = G6.carParts(js, v.n); } catch (e) {}
@@ -4117,7 +4142,7 @@ function pVehicles(js) {
     return { chip, n, foreign }; };
   const row = (v) => `<div class="vcar${isP(v) ? " prim" : ""}">
 <button type="button" class="star${isP(v) ? " on" : ""}" data-act="primary" data-n="${v.n}"${isP(v) || !P || P.n < 0 ? " disabled" : ""} title="${isP(v) ? "The story's primary car" : !P || P.n < 0 ? "No story car in this save" : "Copy this car into the story car's place"}" aria-label="${isP(v) ? "Primary story car" : "Make primary story car"}">${isP(v) ? "★" : "☆"}</button>
-<div class="vname">${carIcon(v)}<b>${carName(v.car, v.modelHash)}</b> ${look(v).chip}${v.owned ? "" : ' <span class="chip">not registered: won\'t stay</span>'}${v.damage ? ' <span class="chip">damaged</span>' : ""}${plates[v.plate] > 1 ? ' <span class="chip t">duplicate</span>' : ""}<br><span class="dim">${esc(v.car ? v.car.cls : "")}${who(v) ? ` · ${who(v)}` : ""}</span></div>${vstatBox(v)}
+<div class="vname">${carIcon(v)}<b>${carName(v.car, v.modelHash)}</b> ${look(v).chip}${tsize.get(v.n) ? ` <span class="chip" title="Trunk space in stash bags">trunk ${tsize.get(v.n)}</span>` : ""}${v.owned ? "" : ' <span class="chip">not registered: won\'t stay</span>'}${v.damage ? ' <span class="chip">damaged</span>' : ""}${plates[v.plate] > 1 ? ' <span class="chip t">duplicate</span>' : ""}<br><span class="dim">${esc(v.car ? v.car.cls : "")}${who(v) ? ` · ${who(v)}` : ""}</span></div>${vstatBox(v)}
 <label class="vplate"><span class="dim">Plate</span><span class="mono">${esc(v.plate.replace(/\s+/g, " ").trim() || "—")}</span><button type="button" class="btn small" data-tab="plates" style="margin-top:2px">Edit in Plates</button></label>
 <details class="vact"><summary>Actions</summary>
 ${v.owned ? `<div class="row">${vcat("swap", `sw-${v.n}`)}<select id="sw-${v.n}" class="lazy" data-opts="swap" aria-label="Swap this car for"><option>Loading…</option></select><button class="btn small" type="button" data-act="swapcar" data-n="${v.n}">Swap in</button></div><p class="hint">Turns this car into another model or a standout, keeping its plate, spot and registration.</p>` : ""}
@@ -4136,7 +4161,7 @@ ${pv ? `<p>${carIcon(pv)}<b style="font-size:20px">${carName(pv.car, pv.modelHas
     const cars = V.filter((v) => v.garage && v.garage.hash === g.hash), lost = O.filter((o) => o.spot === g.hash), full = cars.length + lost.length > 0;
     return `<section class="card garage"><h3>${esc(g.name)} <span class="dim" style="font-size:14px">${cars.length + lost.length} car${cars.length + lost.length === 1 ? "" : "s"}</span></h3>${cars.map(row).join("")}${lost.map((o) => `<div class="vcar"><span class="star" aria-hidden="true">☆</span><div class="vname">${o.car ? carName(o.car) : "Unknown model"} <span class="chip">no saved record</span></div></div>`).join("")}
 ${full ? "" : `<p class="dim">Empty</p><details class="vact"><summary>Park a car here</summary><div class="row">${vcat("add", `park-${g.hash}`)}<select id="park-${g.hash}" class="lazy" data-opts="add" aria-label="Vehicle to park in ${esc(g.name)}"><option>Loading…</option></select><button class="btn small primary" type="button" data-act="parkcar" data-place="${g.hash}">Park it here</button></div></details>`}</section>`; };
-  return `${dupBanner(js)}${primCard}
+  return `${dupBanner(js)}${primCard}${trunkCard}
 <h2 class="vsec">Outside <span class="dim">${outside.length}</span></h2>
 <div class="vlist">${outside.length ? outside.map(row).join("") : '<p class="dim">No cars outside.</p>'}</div>
 <details class="vact" style="margin-top:10px"><summary>Add a car outside</summary><div class="row">${vcat("add", "park-outside")}<select id="park-outside" class="lazy" data-opts="add" aria-label="Vehicle to add outside"><option>Loading…</option></select><button class="btn small primary" type="button" data-act="parkcar" data-place="outside">Add it outside</button></div><p class="hint">Police, special and other versions: More vehicle options, below.</p></details>
@@ -4519,6 +4544,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "wpart") { const { who, spec, w, slot } = t.dataset, part = Number($(`#wp-${who}-${w}-${slot}`).value); edit(S.file, (js) => { const r = G6.setWeaponPart(js, who, spec, Number(slot), part); return `${who === "lucia" ? "Lucia" : "Jason"}'s ${r.weapon}: ${r.slot} ${r.from ? `${r.from} → ` : ""}${r.to}`; }); }
   else if (t.dataset.act === "swapcar") { const n = Number(t.dataset.n), sel = $(`#${t.dataset.sel || "sw-" + n}`), [m, lk] = sel.value.split("|"); if (!m || m === "Loading…") return;
     { const v0 = G6.vehicles(cur())[n], to = (sel.selectedOptions[0] || {}).textContent || m; if (!confirm(`Swap ${v0 ? carName(v0.car, v0.modelHash).replace(/<[^>]+>/g, "") : "this car"} for ${to.trim()}?\n\nIts plate, spot and owner stay. Its mod-shop parts (paint, rims, kits) are taken off. You can undo this from Changes.`)) return; } const ref = carRef(cur(), n); edit(S.file, (js) => { const r = G6.replaceVehicle(js, carAt(js, ref), m, lk || ""); return `Swapped ${r.from} (${r.plate.trim()}) for ${r.to}${r.built ? ", built" : ""}; ${r.cleared ? `${r.cleared} old mod-shop parts taken off; ` : ""}${r.tracking} tracking entr${r.tracking === 1 ? "y" : "ies"} moved`; }); }
+  else if (t.dataset.act === "trunks10") { if (!confirm("Give every registered car a 10-bag trunk?\n\nNot tested on a PS5 yet: keep your original zip. You can undo this from Changes.")) return; edit(S.file, (js) => { const r = G6.setTrunks(js, 10); return `Trunk space: ${r.changed} car${r.changed === 1 ? "" : "s"} now hold 10 bags`; }, { cat: "Vehicles" }); }
   else if (t.dataset.act === "vreset") { if (!confirm("Take off this car's mod-shop parts (paint, rims, kits) and put it back to its own stock look? You can undo this from Changes.")) return; const ref = carRef(cur(), Number(t.dataset.n)); edit(S.file, (js) => { const r = G6.resetVehicleParts(js, carAt(js, ref)); return `${r.name}: ${r.removed} mod-shop part${r.removed === 1 ? "" : "s"} taken off, back to its own look`; }); }
   else if (t.dataset.act === "fixguids") { edit(S.file, (js) => { const r = G6.fixDuplicateGuids(js); return `Gave ${r.fixed} row${r.fixed === 1 ? "" : "s"} a new ID: ${r.names.slice(0, 8).join(", ")}${r.names.length > 8 ? "…" : ""}`; }); }
   else if (t.dataset.act === "primary") { const ref = carRef(cur(), Number(t.dataset.n)); edit(S.file, (js) => { const P = G6.primary(js); if (!P || P.n < 0) throw new Error("no story car in this save"); const r = G6.replaceVehicle(js, P.n, "", `record:${carAt(js, ref)}`); return `★ The story car is now ${r.to} (copied from the car you picked)${r.cleared ? `; ${r.cleared} old mod-shop parts taken off` : ""}`; }); }

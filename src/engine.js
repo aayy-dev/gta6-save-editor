@@ -385,6 +385,7 @@ const G6 = (() => {
       registered: (r) => items.includes(String(r * 16 + 1)),
       handles: () => items.map(Number),
       setQty: (r, q) => { c[K.QTY][r] = String(q); dirty.main = true; },
+      setItem: (r, it) => { c[K.ITEM][r] = String(it >>> 0); dirty.main = true; },
       parentIndex: (g) => { let i = parents.indexOf(g); if (i < 0) { parents.push(g); i = parents.length - 1; dirty.parents = true; } return i; },
       freshGuid: () => pool.take(),
       addItem: (code) => { items.push(String(code)); dirty.items = true; },
@@ -1185,6 +1186,26 @@ const G6 = (() => {
     const own = v.car ? new Set(WEAR_ROWS.map(([kind]) => joaat(`slotid_vmod_${v.car.id}_base_wear_${kind}`) >>> 0)) : new Set();
     const inv = invRaw(js, link.rec), rows = inv.kidsOfGuid(g).filter((r) => inv.slot(r) !== TRUNK_SLOT && inv.slot(r) !== REG_SLOT && (all || !own.has(inv.slot(r))) && !inv.isParent(r));
     return { v, link, rows, inv };
+  }
+  /* Trunk space: a registered car's trunk is one row in slotid_trunk under the car's owned-list row, and its item says the
+     size (vehicle_trunk_storage_2, _4, _6 or _10; vans have 10). Bags in the trunk are rows under that row. Giving a car a
+     bigger trunk swaps that item for a bigger size and leaves the bags as they are. Save Garage only writes each model's
+     own size; whether the game keeps a bigger one on a smaller model is untested. */
+  const TRUNK_SIZES = [2, 4, 6, 10], TRUNK_ITEM = new Map(TRUNK_SIZES.map((n) => [joaat(`vehicle_trunk_storage_${n}`) >>> 0, n]));
+  function trunks(js) {
+    const k = js.codeIndex(K.PED_BLOCK), out = [];
+    vehicles(js).forEach((v, n) => { const link = ownedLinks(js).find((o) => o.id === v.id); if (!link) return;
+      let inv, g; try { inv = invRaw(js, link.rec); g = js.tokens(["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, link.rec, OWNED, K.ID, "$data"])[link.i]; } catch (e) { return; }
+      const r = inv.kidsOfGuid(g).find((x) => inv.slot(x) === TRUNK_SLOT); if (r === undefined) return;
+      out.push({ n, name: v.car ? v.car.name : "car", rec: link.rec, row: r, size: TRUNK_ITEM.get(inv.item(r)) || null, bags: inv.kids(r).length }); });
+    return out;
+  }
+  function setTrunks(js, size = 10) {
+    if (!TRUNK_SIZES.includes(size)) throw new Error("a trunk holds 2, 4, 6 or 10 bags");
+    const item = joaat(`vehicle_trunk_storage_${size}`) >>> 0, byRec = new Map(); let changed = 0;
+    for (const t of trunks(js)) { if (!t.size || t.size >= size) continue; if (!byRec.has(t.rec)) byRec.set(t.rec, invRaw(js, t.rec)); byRec.get(t.rec).setItem(t.row, item); changed++; }
+    for (const inv of byRec.values()) inv.save();
+    return { changed };
   }
   function resetVehicleParts(js, n, all = false) {
     const { v, link, rows, inv } = carPartsRaw(js, n, all); if (!link) throw new Error("only a registered car has mod-shop parts");
@@ -2724,7 +2745,7 @@ const G6 = (() => {
   }
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
-    readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
+    readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
