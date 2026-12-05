@@ -380,6 +380,9 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 .mrow .btn{margin:0;white-space:nowrap}
 .mrow .msg{margin:0;padding:0;border:0}
 .mrow .msg:empty{display:none}
+.pendform{gap:10px 14px}
+.pendform .pf{display:flex;align-items:center;gap:8px;font-size:14px}
+.pendform .check{margin:0}
 /* modes */
 #modesw .seg.on,.segs .seg.on{background:var(--accentbg);border-color:var(--accent);color:var(--accent)}
 .btn.danger.on{background:var(--bad);border-color:var(--bad);color:#fff}
@@ -956,6 +959,55 @@ const G6 = (() => {
      plus this (Save Garage 1.41.0, from game-written saves), so a mirror has to look for old + pending. */
   function pendingTotal(js, rec) {
     try { const v = invRaw(js, rec); let t = 0; for (let r = 0; r < v.n(); r++) if (v.item(r) === 0x72151ac3) for (const k of v.kids(r)) if (v.item(k) === MONEY.CASH) t += v.qty(k); return t; } catch (e) { return 0; }
+  }
+  /* Pending payments: BuckMe's queue of payments waiting for room under the checking limit. Three things move together,
+     as in game-written saves: the ledger queue (ScriptSaveBlocks bank ledger $0x92a8e532), the single pending cash row
+     (currency_cash at slotid_currency) and stats moneyownednowbank and moneyownednow, which the game keeps as checking +
+     pending. PS5-tested 4-5 Dec 2026 (slot packs v4-v6: 1,000 payments of $1M plus position delivered, cleared oldest
+     first, survived a game save). Each payment must stay under $2,000,000 or it can never clear. */
+  const PL = { pending: "$0x92a8e532", checking: "$0x1e1e8a08", savings: "$0xf4a14422" }, PE = { id: "$0x9d8e7980", amt: "$0xa662d8be", bal: "$0x818f6f6d", uuid: "$0x1d8ea5ae" };
+  const PENDING_MAX_ONE = 1999999, PENDING_MAX_TOTAL = 2147483647;
+  function splitTop(text) { const out = []; let d = 0, q = false, st = -1;
+    for (let i = 0; i < text.length; i++) { const c = text[i]; if (q) { if (c === "\\") i++; else if (c === '"') q = false; continue; } if (c === '"') { q = true; continue; }
+      if (c === "[" || c === "{") { if (d === 1 && c === "{" && st < 0) st = i; d++; } else if (c === "]" || c === "}") { d--; if (d === 1 && c === "}") { out.push(text.slice(st, i + 1)); st = -1; } } }
+    return out; }
+  const pkey = (key) => key.replace("$", "\\$");
+  const pnum = (raw, key) => Number((raw.match(new RegExp(`"${pkey(key)}":(-?\\d+)`)) || [])[1]);
+  const pset = (raw, key, v) => { const re = new RegExp(`"${pkey(key)}":-?\\d+`); if (!re.test(raw)) throw new Error(`${key} missing in a pending entry`); return raw.replace(re, `"${key}":${v}`); };
+  function ledgerPath(js) { const S = js.doc().ScriptSaveBlocks || []; let found = null;
+    (function walk(o, p) { if (found || !o || typeof o !== "object") return; if (!Array.isArray(o) && o[PL.pending]) { found = p; return; } for (const [k, v] of Object.entries(o)) walk(v, [...p, Array.isArray(o) ? Number(k) : k]); })(S, ["ScriptSaveBlocks"]);
+    return found; }
+  function pendingInfo(js) { const lp = ledgerPath(js); if (!lp) return null; const els = splitTop(js.text([...lp, PL.pending]));
+    const amts = els.map((e) => pnum(e, PE.amt)); return { count: els.length, total: amts.reduce((a, b) => a + b, 0), largest: amts.length ? Math.max(...amts) : 0, stuck: amts.filter((a) => a >= 2000000).length,
+      canAdd: els.some((e) => pnum(e, PE.bal) === -1) }; }
+  function pendingCashRow(js) { const CASHH = joaat("currency_cash") >>> 0, SL = joaat("slotid_currency") >>> 0, hits = [];
+    for (let rec = 0; rec < playerRecords(js); rec++) { let v; try { v = invRaw(js, rec); } catch (e) { continue; } for (let r = 0; r < v.n(); r++) if (v.item(r) === CASHH && v.slot(r) === SL) hits.push({ rec, row: r, qty: v.qty(r) }); }
+    if (hits.length !== 1) throw new Error(`expected one pending cash row, found ${hits.length}`); return hits[0]; }
+  function addPending(js, count, amount, numbered = false) {
+    count = Math.floor(Number(count)); amount = Math.floor(Number(amount));
+    const most = DANGER ? 5000 : 1000;
+    if (!(count >= 1 && count <= most)) throw new Error(`add 1 to ${most.toLocaleString("en-US")} payments at a time`);
+    const lp = ledgerPath(js); if (!lp) throw new Error("this save has no bank ledger yet");
+    const qp = [...lp, PL.pending], els = splitTop(js.text(qp)), ids = [];
+    if (!(amount >= 1) || amount + (numbered ? els.length + count : 0) > PENDING_MAX_ONE) throw new Error("each payment must be under $2,000,000, or it can never clear");
+    for (const key of Object.values(PL)) { try { splitTop(js.text([...lp, key])).forEach((e) => ids.push(pnum(e, PE.id))); } catch (e) {} }
+    const tpl = els.filter((e) => pnum(e, PE.bal) === -1 && /"\$0x706a1287":0[,}]/.test(e)).pop() || els.filter((e) => pnum(e, PE.bal) === -1).pop();
+    if (!tpl) throw new Error("this save has no game-written pending payment to copy the layout from: get one in game first (sell to a fence while the bank is full)");
+    let id = Math.max(0, ...ids.filter((x) => Number.isFinite(x))); const add = [];
+    for (let i = 0; i < count; i++) { let e = pset(pset(tpl, PE.id, ++id), PE.amt, amount + (numbered ? els.length + i + 1 : 0));
+      const h = (n) => (joaat(`pending:${id}:${n}`) >>> 0).toString(16).padStart(8, "0"), u = `${h(1)}-${h(2).slice(0, 4)}-4${h(2).slice(5, 8)}-a${h(3).slice(1, 4)}-${h(4)}${h(5).slice(0, 4)}`;
+      e = e.replace(new RegExp(`"${pkey(PE.uuid)}":\\{"\\$data":"[^"]*"\\}`), `"${PE.uuid}":{"$data":"${u}"}`); add.push(e); }
+    const all = els.concat(add), total = all.reduce((a, e) => a + pnum(e, PE.amt), 0);
+    if (total > PENDING_MAX_TOTAL) throw new Error(`the pending total would pass $${PENDING_MAX_TOTAL.toLocaleString("en-US")}, which the game may not handle`);
+    const pr = pendingCashRow(js), old = pr.qty;
+    const [k, sp, ep] = js.span(qp); js.replaceSpan(k, sp, ep, enc.encode(`[${all.join(",")}]`));
+    const v2 = invRaw(js, pr.rec); v2.setQty(pr.row, total); v2.save();
+    const S = statsArrays(js); let stats = false;
+    if (S) { const delta = total - old, names = arr(js.block(K.STATS_BLOCK).$0x50983a95).map((x) => x >>> 0), i262 = names.indexOf(joaat("moneyownednowbank") >>> 0), i274 = names.indexOf(joaat("moneyownednow") >>> 0);
+      let r = S.A.map((a, i) => i).filter((i) => S.A[i] === i262 && Number(S.toks[i]) >= old && Number(S.toks[i]) - old <= 2000000);
+      if (r.length > 1) { try { const chk = money(js, pr.rec).accounts.checking.total; r = r.filter((i) => Number(S.toks[i]) - old === chk); } catch (e) {} }
+      if (r.length === 1) { const owner = S.C[r[0]]; for (const i of [r[0], ...S.A.map((a, x) => x).filter((x) => S.A[x] === i274 && S.C[x] === owner)]) S.toks[i] = String(Number(S.toks[i]) + delta); js.setTokens(S.path, S.toks); stats = true; } }
+    return { added: count, total, count: all.length, stats };
   }
   function statMirror(js, cat, old, nv, alsoBoth, extra = 0) {
     const S = statsArrays(js);
@@ -3275,7 +3327,7 @@ const G6 = (() => {
   }
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
-    readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
+    readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
@@ -3572,11 +3624,21 @@ function undoMany(list, label) {
 function undoChange(i) { const L = S.log[i]; if (L) undoMany([L]); }
 const catOf = () => (TABS.find(([k]) => k === S.tab) || [, "Other"])[1];
 /* Sets one character's cash or one bank account, after checking the amount against what the save allows. */
+/* BuckMe's game limit is $2,000,000; more (the extra $1.5M rows) is Advanced only: hundreds of rows broke phone deliveries on a PS5. */
+const BANK_SAFE = 2000000;
+const acctMax = (k, a) => (k === "checking" && !ADV() ? Math.min(a.max, Math.max(BANK_SAFE, a.min)) : a.max);
+/* Pending payments: money waiting for room in BuckMe. PS5-tested: 1,000 payments of about $1M each loaded, delivered cars
+   and cleared oldest first as the bank made room (slot packs v5 and v6). */
+function pendingCard(js) {
+  let P = null; try { P = G6.pendingInfo(js); } catch (e) {} if (!P) return "";
+  return `<section class="card wide"><h3>Pending payments: ${P.count.toLocaleString("en-US")} waiting, ${usd(P.total)}</h3><div class="hint desc"><p>Money waiting for room in BuckMe. Whenever the bank drops below its $2,000,000 limit, the game moves the oldest payments in, as many as fit.</p><ul><li>Each payment must be under $2,000,000, or it can never clear</li><li>Numbering adds each payment's position to its amount, so you can see which one cleared</li></ul><p class="foot">PS5-tested: 1,000 payments of about $1M loaded, kept deliveries working, cleared oldest first and survived a game save (5 Dec). ${P.stuck ? `<b>${P.stuck} payment${P.stuck === 1 ? " is" : "s are"} $2,000,000 or more and will never clear.</b> ` : ""}Experimental: keep your original zip.</p></div>
+${P.canAdd ? `<form class="row pendform" autocomplete="off"><label class="pf">Add <input class="q" id="pendn" inputmode="numeric" value="100" style="width:6em" aria-label="How many payments"></label><label class="pf">of <input class="q" id="penda" inputmode="numeric" value="1,000,000" style="width:9em" aria-label="Amount of each payment"></label><label class="check" style="margin:0"><input type="checkbox" id="pendnum" checked> number them</label><button class="btn primary" type="submit">Add payments</button></form>` : '<p class="hint">This save has no pending payment yet to copy the layout from. Get one in game first: sell to a fence while BuckMe is full.</p>'}</section>`;
+}
 function moneySet(r, k, v) {
   if (k === "stash") { if (!(v >= 0 && v <= 20000)) { note("The house stash holds $0 to $20,000.", "bad"); return; } edit(S.file, (js) => { const x = G6.setStash(js, v); return `House stash: ${usd(x.before)} → ${usd(x.after)}`; }, { cat: "Money" }); return; }
   const m = S.money[r]; if (!cur() || !m) return;
-  const lim = k === "cash" ? { min: 0, max: m.wallet.cap } : { min: m.accounts[k].min, max: m.accounts[k].max };
-  if (v < lim.min || v > lim.max) { note(`${k === "cash" ? recName(r) + "'s cash" : k === "checking" ? "BuckMe" : "Family Savings"} takes ${usd(lim.min)} to ${usd(lim.max)}${k === "cash" ? " at this point in the story; the game cuts anything above it" : ""}.`, "bad"); return; }
+  const lim = k === "cash" ? { min: 0, max: m.wallet.cap } : { min: m.accounts[k].min, max: acctMax(k, m.accounts[k]) };
+  if (v < lim.min || v > lim.max) { note(`${k === "cash" ? recName(r) + "'s cash" : k === "checking" ? "BuckMe" : "Family Savings"} takes ${usd(lim.min)} to ${usd(lim.max)}${k === "cash" ? " at this point in the story; the game cuts anything above it" : k === "checking" && !ADV() ? " (the game's limit). More is in Advanced mode: amounts above it caused problems in game" : ""}.`, "bad"); return; }
   const also = (x) => (x.mirrors.length ? `; also updated ${[...new Set(x.mirrors)].map((y) => (y === "stat" ? "the matching stats" : "the last bank-history entry")).join(" and ")}` : "");
   edit(S.file, (js) => {
     if (k === "cash") { const x = G6.setCash(js, r, v); return `${recName(r)} cash: ${usd(x.before)} → ${usd(x.after)}${also(x)}`; }
@@ -3637,14 +3699,14 @@ function band() {
     return m && m.wallet ? row(r, "cash", who, "", m.wallet.amount, 0, m.wallet.cap) : `<div class="mrow"><div class="mhead"><div class="mname"><b>${who}</b><small>no cash slot yet</small></div></div></div>`; }).join("");
   const banks = S.money.map((m, r) => [m, r]).filter(([m]) => m && Object.values(m.accounts).some(Boolean));
   const bankRows = banks.map(([m, r]) => Object.entries(m.accounts).filter(([, a]) => a).map(([k, a]) =>
-    row(r, k, `${k === "checking" ? "BuckMe" : "Family Savings"}${banks.length > 1 ? ` (${recName(r)})` : ""}`, k === "checking" ? "what the game spends from" : "can't be spent in game", a.total, a.min, a.max)).join("")).join("");
+    row(r, k, `${k === "checking" ? "BuckMe" : "Family Savings"}${banks.length > 1 ? ` (${recName(r)})` : ""}`, k === "checking" ? "what the game spends from" : "can't be spent in game", a.total, a.min, acctMax(k, a))).join("")).join("");
   let stash = null; if (live) { try { const x = G6.stash(js); if (x.length === 1) stash = x[0]; } catch (e) {} }
   const cap = (S.money.find((m) => m && m.wallet) || { wallet: { cap: 20000 } }).wallet.cap, note = live ? extraNote(S.money.find((m) => m && m.accounts && m.accounts.checking) || {}) : "";
   $("#moneyview").innerHTML = `<div class="mtable">
 ${group("Cash", `each character carries their own, up to ${usd(cap)} at this point in the story`, cashRows)}
 ${group("Bank", "shared: Jason and Lucia spend from the same BuckMe account", bankRows || '<div class="mrow"><div class="mhead"><div class="mname"><small>No bank account in this save yet.</small></div></div></div>')}
 ${stash && (chapterOf(S.file) ?? 1) === 1 ? group("Safehouse", "Jason's house in Key Lento; the game gives it up at the end of Chapter 1", row(0, "stash", "House stash", "", stash.amount, 0, stash.cap || 20000)) : ""}
-</div>${note ? `<p class="hint" style="margin:10px 0 0">${note}</p>` : ""}${live ? "" : '<p class="hint" style="margin:10px 0 0">Example figures: open your save to see yours.</p>'}`;
+</div>${ADV() ? `<p class="hint" style="margin:10px 0 0">BuckMe above $2,000,000 is Advanced only: the extra $1.5M rows it needs broke phone deliveries on a PS5.</p>` : ""}${note ? `<p class="hint" style="margin:10px 0 0">${note}</p>` : ""}${live ? "" : '<p class="hint" style="margin:10px 0 0">Example figures: open your save to see yours.</p>'}`;
 }
 
 function extraNote(m) {
@@ -3764,7 +3826,7 @@ ${card("money", "Money", money)}
 ${card("people", "Jason &amp; Lucia", lv || '<p class="dim">Can\'t be read.</p>')}
 ${card("ammo", "Weapons", guns + line("Weapon variants", of(now.variants), was.variants ? of(was.variants) : null))}
 ${card("complete", "Progress", line("Map areas uncovered", of(now.map), was.map ? of(was.map) : null) + line("Cheats unlocked", of(now.cheats), was.cheats ? of(was.cheats) : null))}
-${card("vehicles", "Vehicles &amp; inventory", line("Vehicles", now.cars ?? "—", was.cars) + inv)}
+${card("vehicles", "Vehicles &amp; inventory", line("Vehicles", now.cars == null ? "—" : `${now.cars} of 40`, was.cars == null ? null : `${was.cars} of 40`) + inv)}
 ${card("", "Your changes", ( mine.length ? `<p><b>${mine.length}</b> change${mine.length === 1 ? "" : "s"} to this save: ${cats.map((c) => `${esc(c)} (${mine.filter((l) => (l.cat || "Other") === c).length})`).join(", ")}.</p><div class="row"><button type="button" class="btn small" data-openlog="1">See or undo changes</button></div>` : '<p class="dim">No changes yet. Figures that change show what they were when you opened the save.</p>'), "ovwide")}
 </div>`;
 }
@@ -4028,7 +4090,7 @@ function addCarCard(js, G, V, O) {
   const places = [`<option value="outside">Outside, for Jason (My Vehicles)</option>`].concat(G.map((g) => `<option value="${g.hash}"${taken.has(g.hash) ? " disabled" : ""}>${esc(g.name)}${taken.has(g.hash) ? " (occupied)" : ""}</option>`));
   const copy = cars.filter((c) => c.source === "copy"), built = cars.filter((c) => c.source === "build");
   const opt = (c) => `<option value="${c.id}">${esc(c.name)}${c.source === "build" ? (c.air ? " (aircraft)" : "") + (c.tested ? "" : " (untested)") : ""}</option>`;
-  return `<section class="card" style="margin-top:18px"><h3><img class="badge" src="${CAR_BADGE}" alt="">Add a vehicle</h3><div class="hint desc"><p>${cars.length} vehicles to pick from. This save has ${V.length} vehicle${V.length === 1 ? "" : "s"} and ${G.length} garage${G.length === 1 ? "" : "s"} (one car each).</p><ul><li><b>Copied:</b> real records from game-written saves, plate and look included</li><li><b>Built:</b> made from the model's stock configuration, with a fresh VC plate and a full tank</li><li><b>Special</b> (military, emergency, police, aircraft, the Marshall): written exactly the way Neon Tide writes them, the editor whose tanks, jets and Marshall worked on your PS5. Not yet tested from this editor</li><li>Aircraft show in the phone as "Flying ...": order them somewhere wide open, one at a time</li></ul><p class="foot">Garlic notes the phone lists up to 40${V.length >= 40 ? ", so more may not show up in game" : ""}. Built specs from SaveRift and the HTOS-web native catalog. Experimental: keep your original zip.</p></div><div class="row"><select id="addcar" aria-label="Vehicle to add"><optgroup label="Copied from real saves (${copy.length})">${copy.map(opt).join("")}</optgroup><optgroup label="Built from stock configuration (${built.length})">${built.map(opt).join("")}</optgroup>${stOpts()}</select><select id="addver" aria-label="Version">${verOpts(cars[0])}</select><select id="addcarto" aria-label="Where to put it">${places.join("")}</select><button class="btn primary" type="button" data-act="addcar">Add vehicle</button></div></section>`;
+  return `<section class="card" style="margin-top:18px"><h3><img class="badge" src="${CAR_BADGE}" alt="">Add a vehicle</h3><div class="hint desc"><p>${cars.length} vehicles to pick from. This save has ${V.length} of the 40 vehicles the phone lists, and ${G.length} garage${G.length === 1 ? "" : "s"} (one car each).</p><ul><li><b>Copied:</b> real records from game-written saves, plate and look included</li><li><b>Built:</b> made from the model's stock configuration, with a fresh VC plate and a full tank</li><li><b>Special</b> (military, emergency, police, aircraft, the Marshall): written exactly the way Neon Tide writes them, the editor whose tanks, jets and Marshall worked on your PS5. Not yet tested from this editor</li><li>Aircraft show in the phone as "Flying ...": order them somewhere wide open, one at a time</li></ul><p class="foot">Garlic notes the phone lists up to 40${V.length >= 40 ? ", so more may not show up in game" : ""}. Built specs from SaveRift and the HTOS-web native catalog. Experimental: keep your original zip.</p></div><div class="row"><select id="addcar" aria-label="Vehicle to add"><optgroup label="Copied from real saves (${copy.length})">${copy.map(opt).join("")}</optgroup><optgroup label="Built from stock configuration (${built.length})">${built.map(opt).join("")}</optgroup>${stOpts()}</select><select id="addver" aria-label="Version">${verOpts(cars[0])}</select><select id="addcarto" aria-label="Where to put it">${places.join("")}</select><button class="btn primary" type="button" data-act="addcar">Add vehicle</button></div></section>`;
 }
 /* What players call a car: the real car each model is based on (Supercar Blondie's GTA VI list, GTABase, guides) and
    nicknames for one-off versions. Shown next to names and searchable in the vehicle menus. */
@@ -4442,7 +4504,7 @@ function secBody(tab, js) {
     if (S.view === "all" && tab !== "overview") return '<p class="hint">Pick a save to edit first (Overview or Files).</p>';
     return S.entries.some((e) => e.kind === "jsav") ? `<section class="card wide"><h3>Pick the save to edit</h3><p class="hint">This zip has more than one save. Choose the slot you play on; every change goes into that slot only. The names are the last mission of each save.</p></section>${pickList()}` : '<p class="hint">No editable game save in what you opened. See Files.</p>';
   }
-  const f = { overview: () => pOverview(js), money: () => MONEYBOX + (G6.stash(js).length > 1 ? stashCard(js) : ""), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles, plates: () => pPlates(js), advanced: () => pAdvanced(js) }[tab];
+  const f = { overview: () => pOverview(js), money: () => MONEYBOX + pendingCard(js) + (G6.stash(js).length > 1 ? stashCard(js) : ""), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles, plates: () => pPlates(js), advanced: () => pAdvanced(js) }[tab];
   return f ? f() : "";
 }
 function fillSec(el, js) {
@@ -4709,6 +4771,9 @@ document.addEventListener("input", (ev) => {
 document.addEventListener("submit", (ev) => {
   ev.preventDefault();
   const id = ev.target.id;
+  if (ev.target.classList.contains("pendform")) { ev.preventDefault();
+    const n = Number($("#pendn").value.replace(/[,_\s]/g, "")), a = Number($("#penda").value.replace(/[$,_\s]/g, "")), num = $("#pendnum").checked;
+    edit(S.file, (js) => { const r = G6.addPending(js, n, a, num); return `Pending payments: added ${r.added.toLocaleString("en-US")} of ${usd(a)}${num ? " plus position" : ""}; ${r.count.toLocaleString("en-US")} waiting, ${usd(r.total)} in all`; }, { cat: "Money" }); return; }
   if (ev.target.classList.contains("mrow")) {
     const f = ev.target, v = f.querySelector(".mamt").value.replace(/[$,_\s]/g, "");
     if (!/^\d+$/.test(v)) { const m = f.querySelector(".msg"); m.textContent = "Enter a whole dollar amount."; m.className = "msg bad"; return; }

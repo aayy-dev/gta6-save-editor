@@ -380,6 +380,9 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 .mrow .btn{margin:0;white-space:nowrap}
 .mrow .msg{margin:0;padding:0;border:0}
 .mrow .msg:empty{display:none}
+.pendform{gap:10px 14px}
+.pendform .pf{display:flex;align-items:center;gap:8px;font-size:14px}
+.pendform .check{margin:0}
 /* modes */
 #modesw .seg.on,.segs .seg.on{background:var(--accentbg);border-color:var(--accent);color:var(--accent)}
 .btn.danger.on{background:var(--bad);border-color:var(--bad);color:#fff}
@@ -628,11 +631,21 @@ function undoMany(list, label) {
 function undoChange(i) { const L = S.log[i]; if (L) undoMany([L]); }
 const catOf = () => (TABS.find(([k]) => k === S.tab) || [, "Other"])[1];
 /* Sets one character's cash or one bank account, after checking the amount against what the save allows. */
+/* BuckMe's game limit is $2,000,000; more (the extra $1.5M rows) is Advanced only: hundreds of rows broke phone deliveries on a PS5. */
+const BANK_SAFE = 2000000;
+const acctMax = (k, a) => (k === "checking" && !ADV() ? Math.min(a.max, Math.max(BANK_SAFE, a.min)) : a.max);
+/* Pending payments: money waiting for room in BuckMe. PS5-tested: 1,000 payments of about $1M each loaded, delivered cars
+   and cleared oldest first as the bank made room (slot packs v5 and v6). */
+function pendingCard(js) {
+  let P = null; try { P = G6.pendingInfo(js); } catch (e) {} if (!P) return "";
+  return `<section class="card wide"><h3>Pending payments: ${P.count.toLocaleString("en-US")} waiting, ${usd(P.total)}</h3><div class="hint desc"><p>Money waiting for room in BuckMe. Whenever the bank drops below its $2,000,000 limit, the game moves the oldest payments in, as many as fit.</p><ul><li>Each payment must be under $2,000,000, or it can never clear</li><li>Numbering adds each payment's position to its amount, so you can see which one cleared</li></ul><p class="foot">PS5-tested: 1,000 payments of about $1M loaded, kept deliveries working, cleared oldest first and survived a game save (5 Dec). ${P.stuck ? `<b>${P.stuck} payment${P.stuck === 1 ? " is" : "s are"} $2,000,000 or more and will never clear.</b> ` : ""}Experimental: keep your original zip.</p></div>
+${P.canAdd ? `<form class="row pendform" autocomplete="off"><label class="pf">Add <input class="q" id="pendn" inputmode="numeric" value="100" style="width:6em" aria-label="How many payments"></label><label class="pf">of <input class="q" id="penda" inputmode="numeric" value="1,000,000" style="width:9em" aria-label="Amount of each payment"></label><label class="check" style="margin:0"><input type="checkbox" id="pendnum" checked> number them</label><button class="btn primary" type="submit">Add payments</button></form>` : '<p class="hint">This save has no pending payment yet to copy the layout from. Get one in game first: sell to a fence while BuckMe is full.</p>'}</section>`;
+}
 function moneySet(r, k, v) {
   if (k === "stash") { if (!(v >= 0 && v <= 20000)) { note("The house stash holds $0 to $20,000.", "bad"); return; } edit(S.file, (js) => { const x = G6.setStash(js, v); return `House stash: ${usd(x.before)} → ${usd(x.after)}`; }, { cat: "Money" }); return; }
   const m = S.money[r]; if (!cur() || !m) return;
-  const lim = k === "cash" ? { min: 0, max: m.wallet.cap } : { min: m.accounts[k].min, max: m.accounts[k].max };
-  if (v < lim.min || v > lim.max) { note(`${k === "cash" ? recName(r) + "'s cash" : k === "checking" ? "BuckMe" : "Family Savings"} takes ${usd(lim.min)} to ${usd(lim.max)}${k === "cash" ? " at this point in the story; the game cuts anything above it" : ""}.`, "bad"); return; }
+  const lim = k === "cash" ? { min: 0, max: m.wallet.cap } : { min: m.accounts[k].min, max: acctMax(k, m.accounts[k]) };
+  if (v < lim.min || v > lim.max) { note(`${k === "cash" ? recName(r) + "'s cash" : k === "checking" ? "BuckMe" : "Family Savings"} takes ${usd(lim.min)} to ${usd(lim.max)}${k === "cash" ? " at this point in the story; the game cuts anything above it" : k === "checking" && !ADV() ? " (the game's limit). More is in Advanced mode: amounts above it caused problems in game" : ""}.`, "bad"); return; }
   const also = (x) => (x.mirrors.length ? `; also updated ${[...new Set(x.mirrors)].map((y) => (y === "stat" ? "the matching stats" : "the last bank-history entry")).join(" and ")}` : "");
   edit(S.file, (js) => {
     if (k === "cash") { const x = G6.setCash(js, r, v); return `${recName(r)} cash: ${usd(x.before)} → ${usd(x.after)}${also(x)}`; }
@@ -693,14 +706,14 @@ function band() {
     return m && m.wallet ? row(r, "cash", who, "", m.wallet.amount, 0, m.wallet.cap) : `<div class="mrow"><div class="mhead"><div class="mname"><b>${who}</b><small>no cash slot yet</small></div></div></div>`; }).join("");
   const banks = S.money.map((m, r) => [m, r]).filter(([m]) => m && Object.values(m.accounts).some(Boolean));
   const bankRows = banks.map(([m, r]) => Object.entries(m.accounts).filter(([, a]) => a).map(([k, a]) =>
-    row(r, k, `${k === "checking" ? "BuckMe" : "Family Savings"}${banks.length > 1 ? ` (${recName(r)})` : ""}`, k === "checking" ? "what the game spends from" : "can't be spent in game", a.total, a.min, a.max)).join("")).join("");
+    row(r, k, `${k === "checking" ? "BuckMe" : "Family Savings"}${banks.length > 1 ? ` (${recName(r)})` : ""}`, k === "checking" ? "what the game spends from" : "can't be spent in game", a.total, a.min, acctMax(k, a))).join("")).join("");
   let stash = null; if (live) { try { const x = G6.stash(js); if (x.length === 1) stash = x[0]; } catch (e) {} }
   const cap = (S.money.find((m) => m && m.wallet) || { wallet: { cap: 20000 } }).wallet.cap, note = live ? extraNote(S.money.find((m) => m && m.accounts && m.accounts.checking) || {}) : "";
   $("#moneyview").innerHTML = `<div class="mtable">
 ${group("Cash", `each character carries their own, up to ${usd(cap)} at this point in the story`, cashRows)}
 ${group("Bank", "shared: Jason and Lucia spend from the same BuckMe account", bankRows || '<div class="mrow"><div class="mhead"><div class="mname"><small>No bank account in this save yet.</small></div></div></div>')}
 ${stash && (chapterOf(S.file) ?? 1) === 1 ? group("Safehouse", "Jason's house in Key Lento; the game gives it up at the end of Chapter 1", row(0, "stash", "House stash", "", stash.amount, 0, stash.cap || 20000)) : ""}
-</div>${note ? `<p class="hint" style="margin:10px 0 0">${note}</p>` : ""}${live ? "" : '<p class="hint" style="margin:10px 0 0">Example figures: open your save to see yours.</p>'}`;
+</div>${ADV() ? `<p class="hint" style="margin:10px 0 0">BuckMe above $2,000,000 is Advanced only: the extra $1.5M rows it needs broke phone deliveries on a PS5.</p>` : ""}${note ? `<p class="hint" style="margin:10px 0 0">${note}</p>` : ""}${live ? "" : '<p class="hint" style="margin:10px 0 0">Example figures: open your save to see yours.</p>'}`;
 }
 
 function extraNote(m) {
@@ -820,7 +833,7 @@ ${card("money", "Money", money)}
 ${card("people", "Jason &amp; Lucia", lv || '<p class="dim">Can\'t be read.</p>')}
 ${card("ammo", "Weapons", guns + line("Weapon variants", of(now.variants), was.variants ? of(was.variants) : null))}
 ${card("complete", "Progress", line("Map areas uncovered", of(now.map), was.map ? of(was.map) : null) + line("Cheats unlocked", of(now.cheats), was.cheats ? of(was.cheats) : null))}
-${card("vehicles", "Vehicles &amp; inventory", line("Vehicles", now.cars ?? "—", was.cars) + inv)}
+${card("vehicles", "Vehicles &amp; inventory", line("Vehicles", now.cars == null ? "—" : `${now.cars} of 40`, was.cars == null ? null : `${was.cars} of 40`) + inv)}
 ${card("", "Your changes", ( mine.length ? `<p><b>${mine.length}</b> change${mine.length === 1 ? "" : "s"} to this save: ${cats.map((c) => `${esc(c)} (${mine.filter((l) => (l.cat || "Other") === c).length})`).join(", ")}.</p><div class="row"><button type="button" class="btn small" data-openlog="1">See or undo changes</button></div>` : '<p class="dim">No changes yet. Figures that change show what they were when you opened the save.</p>'), "ovwide")}
 </div>`;
 }
@@ -1084,7 +1097,7 @@ function addCarCard(js, G, V, O) {
   const places = [`<option value="outside">Outside, for Jason (My Vehicles)</option>`].concat(G.map((g) => `<option value="${g.hash}"${taken.has(g.hash) ? " disabled" : ""}>${esc(g.name)}${taken.has(g.hash) ? " (occupied)" : ""}</option>`));
   const copy = cars.filter((c) => c.source === "copy"), built = cars.filter((c) => c.source === "build");
   const opt = (c) => `<option value="${c.id}">${esc(c.name)}${c.source === "build" ? (c.air ? " (aircraft)" : "") + (c.tested ? "" : " (untested)") : ""}</option>`;
-  return `<section class="card" style="margin-top:18px"><h3><img class="badge" src="${CAR_BADGE}" alt="">Add a vehicle</h3><div class="hint desc"><p>${cars.length} vehicles to pick from. This save has ${V.length} vehicle${V.length === 1 ? "" : "s"} and ${G.length} garage${G.length === 1 ? "" : "s"} (one car each).</p><ul><li><b>Copied:</b> real records from game-written saves, plate and look included</li><li><b>Built:</b> made from the model's stock configuration, with a fresh VC plate and a full tank</li><li><b>Special</b> (military, emergency, police, aircraft, the Marshall): written exactly the way Neon Tide writes them, the editor whose tanks, jets and Marshall worked on your PS5. Not yet tested from this editor</li><li>Aircraft show in the phone as "Flying ...": order them somewhere wide open, one at a time</li></ul><p class="foot">Garlic notes the phone lists up to 40${V.length >= 40 ? ", so more may not show up in game" : ""}. Built specs from SaveRift and the HTOS-web native catalog. Experimental: keep your original zip.</p></div><div class="row"><select id="addcar" aria-label="Vehicle to add"><optgroup label="Copied from real saves (${copy.length})">${copy.map(opt).join("")}</optgroup><optgroup label="Built from stock configuration (${built.length})">${built.map(opt).join("")}</optgroup>${stOpts()}</select><select id="addver" aria-label="Version">${verOpts(cars[0])}</select><select id="addcarto" aria-label="Where to put it">${places.join("")}</select><button class="btn primary" type="button" data-act="addcar">Add vehicle</button></div></section>`;
+  return `<section class="card" style="margin-top:18px"><h3><img class="badge" src="${CAR_BADGE}" alt="">Add a vehicle</h3><div class="hint desc"><p>${cars.length} vehicles to pick from. This save has ${V.length} of the 40 vehicles the phone lists, and ${G.length} garage${G.length === 1 ? "" : "s"} (one car each).</p><ul><li><b>Copied:</b> real records from game-written saves, plate and look included</li><li><b>Built:</b> made from the model's stock configuration, with a fresh VC plate and a full tank</li><li><b>Special</b> (military, emergency, police, aircraft, the Marshall): written exactly the way Neon Tide writes them, the editor whose tanks, jets and Marshall worked on your PS5. Not yet tested from this editor</li><li>Aircraft show in the phone as "Flying ...": order them somewhere wide open, one at a time</li></ul><p class="foot">Garlic notes the phone lists up to 40${V.length >= 40 ? ", so more may not show up in game" : ""}. Built specs from SaveRift and the HTOS-web native catalog. Experimental: keep your original zip.</p></div><div class="row"><select id="addcar" aria-label="Vehicle to add"><optgroup label="Copied from real saves (${copy.length})">${copy.map(opt).join("")}</optgroup><optgroup label="Built from stock configuration (${built.length})">${built.map(opt).join("")}</optgroup>${stOpts()}</select><select id="addver" aria-label="Version">${verOpts(cars[0])}</select><select id="addcarto" aria-label="Where to put it">${places.join("")}</select><button class="btn primary" type="button" data-act="addcar">Add vehicle</button></div></section>`;
 }
 /* What players call a car: the real car each model is based on (Supercar Blondie's GTA VI list, GTABase, guides) and
    nicknames for one-off versions. Shown next to names and searchable in the vehicle menus. */
@@ -1498,7 +1511,7 @@ function secBody(tab, js) {
     if (S.view === "all" && tab !== "overview") return '<p class="hint">Pick a save to edit first (Overview or Files).</p>';
     return S.entries.some((e) => e.kind === "jsav") ? `<section class="card wide"><h3>Pick the save to edit</h3><p class="hint">This zip has more than one save. Choose the slot you play on; every change goes into that slot only. The names are the last mission of each save.</p></section>${pickList()}` : '<p class="hint">No editable game save in what you opened. See Files.</p>';
   }
-  const f = { overview: () => pOverview(js), money: () => MONEYBOX + (G6.stash(js).length > 1 ? stashCard(js) : ""), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles, plates: () => pPlates(js), advanced: () => pAdvanced(js) }[tab];
+  const f = { overview: () => pOverview(js), money: () => MONEYBOX + pendingCard(js) + (G6.stash(js).length > 1 ? stashCard(js) : ""), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles, plates: () => pPlates(js), advanced: () => pAdvanced(js) }[tab];
   return f ? f() : "";
 }
 function fillSec(el, js) {
@@ -1765,6 +1778,9 @@ document.addEventListener("input", (ev) => {
 document.addEventListener("submit", (ev) => {
   ev.preventDefault();
   const id = ev.target.id;
+  if (ev.target.classList.contains("pendform")) { ev.preventDefault();
+    const n = Number($("#pendn").value.replace(/[,_\s]/g, "")), a = Number($("#penda").value.replace(/[$,_\s]/g, "")), num = $("#pendnum").checked;
+    edit(S.file, (js) => { const r = G6.addPending(js, n, a, num); return `Pending payments: added ${r.added.toLocaleString("en-US")} of ${usd(a)}${num ? " plus position" : ""}; ${r.count.toLocaleString("en-US")} waiting, ${usd(r.total)} in all`; }, { cat: "Money" }); return; }
   if (ev.target.classList.contains("mrow")) {
     const f = ev.target, v = f.querySelector(".mamt").value.replace(/[$,_\s]/g, "");
     if (!/^\d+$/.test(v)) { const m = f.querySelector(".msg"); m.textContent = "Enter a whole dollar amount."; m.className = "msg bad"; return; }

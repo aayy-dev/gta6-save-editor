@@ -488,6 +488,55 @@ const G6 = (() => {
   function pendingTotal(js, rec) {
     try { const v = invRaw(js, rec); let t = 0; for (let r = 0; r < v.n(); r++) if (v.item(r) === 0x72151ac3) for (const k of v.kids(r)) if (v.item(k) === MONEY.CASH) t += v.qty(k); return t; } catch (e) { return 0; }
   }
+  /* Pending payments: BuckMe's queue of payments waiting for room under the checking limit. Three things move together,
+     as in game-written saves: the ledger queue (ScriptSaveBlocks bank ledger $0x92a8e532), the single pending cash row
+     (currency_cash at slotid_currency) and stats moneyownednowbank and moneyownednow, which the game keeps as checking +
+     pending. PS5-tested 4-5 Dec 2026 (slot packs v4-v6: 1,000 payments of $1M plus position delivered, cleared oldest
+     first, survived a game save). Each payment must stay under $2,000,000 or it can never clear. */
+  const PL = { pending: "$0x92a8e532", checking: "$0x1e1e8a08", savings: "$0xf4a14422" }, PE = { id: "$0x9d8e7980", amt: "$0xa662d8be", bal: "$0x818f6f6d", uuid: "$0x1d8ea5ae" };
+  const PENDING_MAX_ONE = 1999999, PENDING_MAX_TOTAL = 2147483647;
+  function splitTop(text) { const out = []; let d = 0, q = false, st = -1;
+    for (let i = 0; i < text.length; i++) { const c = text[i]; if (q) { if (c === "\\") i++; else if (c === '"') q = false; continue; } if (c === '"') { q = true; continue; }
+      if (c === "[" || c === "{") { if (d === 1 && c === "{" && st < 0) st = i; d++; } else if (c === "]" || c === "}") { d--; if (d === 1 && c === "}") { out.push(text.slice(st, i + 1)); st = -1; } } }
+    return out; }
+  const pkey = (key) => key.replace("$", "\\$");
+  const pnum = (raw, key) => Number((raw.match(new RegExp(`"${pkey(key)}":(-?\\d+)`)) || [])[1]);
+  const pset = (raw, key, v) => { const re = new RegExp(`"${pkey(key)}":-?\\d+`); if (!re.test(raw)) throw new Error(`${key} missing in a pending entry`); return raw.replace(re, `"${key}":${v}`); };
+  function ledgerPath(js) { const S = js.doc().ScriptSaveBlocks || []; let found = null;
+    (function walk(o, p) { if (found || !o || typeof o !== "object") return; if (!Array.isArray(o) && o[PL.pending]) { found = p; return; } for (const [k, v] of Object.entries(o)) walk(v, [...p, Array.isArray(o) ? Number(k) : k]); })(S, ["ScriptSaveBlocks"]);
+    return found; }
+  function pendingInfo(js) { const lp = ledgerPath(js); if (!lp) return null; const els = splitTop(js.text([...lp, PL.pending]));
+    const amts = els.map((e) => pnum(e, PE.amt)); return { count: els.length, total: amts.reduce((a, b) => a + b, 0), largest: amts.length ? Math.max(...amts) : 0, stuck: amts.filter((a) => a >= 2000000).length,
+      canAdd: els.some((e) => pnum(e, PE.bal) === -1) }; }
+  function pendingCashRow(js) { const CASHH = joaat("currency_cash") >>> 0, SL = joaat("slotid_currency") >>> 0, hits = [];
+    for (let rec = 0; rec < playerRecords(js); rec++) { let v; try { v = invRaw(js, rec); } catch (e) { continue; } for (let r = 0; r < v.n(); r++) if (v.item(r) === CASHH && v.slot(r) === SL) hits.push({ rec, row: r, qty: v.qty(r) }); }
+    if (hits.length !== 1) throw new Error(`expected one pending cash row, found ${hits.length}`); return hits[0]; }
+  function addPending(js, count, amount, numbered = false) {
+    count = Math.floor(Number(count)); amount = Math.floor(Number(amount));
+    const most = DANGER ? 5000 : 1000;
+    if (!(count >= 1 && count <= most)) throw new Error(`add 1 to ${most.toLocaleString("en-US")} payments at a time`);
+    const lp = ledgerPath(js); if (!lp) throw new Error("this save has no bank ledger yet");
+    const qp = [...lp, PL.pending], els = splitTop(js.text(qp)), ids = [];
+    if (!(amount >= 1) || amount + (numbered ? els.length + count : 0) > PENDING_MAX_ONE) throw new Error("each payment must be under $2,000,000, or it can never clear");
+    for (const key of Object.values(PL)) { try { splitTop(js.text([...lp, key])).forEach((e) => ids.push(pnum(e, PE.id))); } catch (e) {} }
+    const tpl = els.filter((e) => pnum(e, PE.bal) === -1 && /"\$0x706a1287":0[,}]/.test(e)).pop() || els.filter((e) => pnum(e, PE.bal) === -1).pop();
+    if (!tpl) throw new Error("this save has no game-written pending payment to copy the layout from: get one in game first (sell to a fence while the bank is full)");
+    let id = Math.max(0, ...ids.filter((x) => Number.isFinite(x))); const add = [];
+    for (let i = 0; i < count; i++) { let e = pset(pset(tpl, PE.id, ++id), PE.amt, amount + (numbered ? els.length + i + 1 : 0));
+      const h = (n) => (joaat(`pending:${id}:${n}`) >>> 0).toString(16).padStart(8, "0"), u = `${h(1)}-${h(2).slice(0, 4)}-4${h(2).slice(5, 8)}-a${h(3).slice(1, 4)}-${h(4)}${h(5).slice(0, 4)}`;
+      e = e.replace(new RegExp(`"${pkey(PE.uuid)}":\\{"\\$data":"[^"]*"\\}`), `"${PE.uuid}":{"$data":"${u}"}`); add.push(e); }
+    const all = els.concat(add), total = all.reduce((a, e) => a + pnum(e, PE.amt), 0);
+    if (total > PENDING_MAX_TOTAL) throw new Error(`the pending total would pass $${PENDING_MAX_TOTAL.toLocaleString("en-US")}, which the game may not handle`);
+    const pr = pendingCashRow(js), old = pr.qty;
+    const [k, sp, ep] = js.span(qp); js.replaceSpan(k, sp, ep, enc.encode(`[${all.join(",")}]`));
+    const v2 = invRaw(js, pr.rec); v2.setQty(pr.row, total); v2.save();
+    const S = statsArrays(js); let stats = false;
+    if (S) { const delta = total - old, names = arr(js.block(K.STATS_BLOCK).$0x50983a95).map((x) => x >>> 0), i262 = names.indexOf(joaat("moneyownednowbank") >>> 0), i274 = names.indexOf(joaat("moneyownednow") >>> 0);
+      let r = S.A.map((a, i) => i).filter((i) => S.A[i] === i262 && Number(S.toks[i]) >= old && Number(S.toks[i]) - old <= 2000000);
+      if (r.length > 1) { try { const chk = money(js, pr.rec).accounts.checking.total; r = r.filter((i) => Number(S.toks[i]) - old === chk); } catch (e) {} }
+      if (r.length === 1) { const owner = S.C[r[0]]; for (const i of [r[0], ...S.A.map((a, x) => x).filter((x) => S.A[x] === i274 && S.C[x] === owner)]) S.toks[i] = String(Number(S.toks[i]) + delta); js.setTokens(S.path, S.toks); stats = true; } }
+    return { added: count, total, count: all.length, stats };
+  }
   function statMirror(js, cat, old, nv, alsoBoth, extra = 0) {
     const S = statsArrays(js);
     if (!S) return [];
@@ -2806,7 +2855,7 @@ const G6 = (() => {
   }
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
-    readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
+    readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
