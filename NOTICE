@@ -71,6 +71,13 @@ The mod-shop option lists in data/vehicle_mods.json (part ids grouped into the g
 are research from Vice Editor by iforgottosave (vehicle_parts_data.py), credited here; the code using them is ours.
 Special-version names come from Neon Tide's presets.rs (from the SixStarMods vehicle list); police markings and
 special-version parts from Neon Tide's builds.rs.
+From Neon Tide 0.6.14 (the released NeonTide.exe; its source is not published, so these were read from the program's
+tables, and from its code where no table holds them) and carried in data/vehicle_builds.json: the 11 builds added since
+0.5.18 (among them the Invetero Coquette D10, the '96 Infernus and four boats), the Coquette D10's police parts, the
+unmarked police parts of the '19 Buffalo and the Gauntlet Hellfire, the tuning rows of 24 models and the rows of two
+looks (lookRows), the list of tracker parts left out of a built record (omitParts, omitByModel), and the rules for the
+owned row and the rows under a built vehicle. The SERVICE table (service) and the police-item list come from Neon Tide's
+vehicles.rs and save.rs (0.5.18 source). The code that writes vehicles from these tables is this project's own.
 
 Item names and stack limits (data/item_data.json) are research from Vice Editor by iforgottosave (item_data.py).
 Gun finishes and extra parts (data/weapon_variants.json) come from Save Garage 1.42's gunvariants.py (NotHGM, GPL-3.0);

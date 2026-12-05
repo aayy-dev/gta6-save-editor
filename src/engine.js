@@ -1045,9 +1045,13 @@ const G6 = (() => {
   }
   let TEMPLATES = {};
   const JASON_CARS = 0x9d966c16;
-  /* The radio station of the first car parked in the street (no garage), as Neon Tide copies it; RADIO_CIRCOLOCO if none. */
-  function streetRadio(js) { try { const O = js.block(K.PED_BLOCK)[K.PEDS][0][OWNED], sp = arr(O.$0xb4ca9f4d), rad = arr(O.$0x6a775761), key = arr(O.$0xd65b1f97);
-    const i = sp.findIndex((x, r) => Number(x) === 0 && Number(key[r]) !== 0); const r = i >= 0 ? Number(rad[i]) >>> 0 : 0; return r || 0xe3d4f136; } catch (e) { return 0xe3d4f136; } }
+  /* The first car parked in the street (a row with a vehicle record and no garage), as Neon Tide's vehicle pool finds it:
+     a new vehicle copies its radio station (RADIO_CIRCOLOCO if it has none) and hangs under the same parent. */
+  function streetRow(js) { try { const O = js.block(K.PED_BLOCK)[K.PEDS][0][OWNED], sp = arr(O.$0xb4ca9f4d), rad = arr(O.$0x6a775761), key = arr(O.$0xd65b1f97), cat = arr(O[K.CAT]);
+    const rec = new Set(arr(js.block(K.VEH_BLOCK).$0x74b31be3).map((x) => x.$0x1b60404d >>> 0));
+    const i = sp.findIndex((x, r) => Number(x) === 0 && Number(key[r]) !== 0 && rec.has(Number(key[r]) >>> 0));
+    return i < 0 ? null : { row: i, cat: Number(cat[i]), radio: (Number(rad[i]) >>> 0) || 0xe3d4f136 }; } catch (e) { return null; } }
+  function streetRadio(js) { const s = streetRow(js); return s ? s.radio : 0xe3d4f136; }
   function addOwnedRow(js, v, mid, place, seed, ex = {}) {
     const k = js.codeIndex(K.PED_BLOCK), base = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, 0];
     const ped = js.block(K.PED_BLOCK)[K.PEDS][0], O = ped[OWNED];
@@ -1061,7 +1065,7 @@ const G6 = (() => {
       if (ownedLinks(js).some((o) => o.spot === g.hash)) throw new Error(`${g.name} already has a car in it`);
       holder = g.box;
     }
-    const pidx = inv.parentIndex(inv.guid(holder));
+    const st = ex.nt && place === "outside" ? streetRow(js) : null, pidx = st ? st.cat : inv.parentIndex(inv.guid(holder));
     inv.save();
     const used = new Set();
     js.tokens([...base, K.INV, K.ID, "$data"]).forEach((x) => used.add(x)); js.tokens([...base, MONEY.PARENTS, "$data"]).forEach((x) => used.add(x));
@@ -1084,11 +1088,15 @@ const G6 = (() => {
       const path = O[key] && O[key].$data ? [...base, OWNED, key, "$data"] : [...base, OWNED, key];
       const toks = js.tokens(path);
       if (toks.length !== row) throw new Error("owned-list columns disagree in length");
-      js.setTokens(path, toks.concat(vals[key]));
+      // Neon Tide writes a 32-bit value signed only in a column that already holds a negative number.
+      let val = vals[key];
+      if (ex.nt && key !== K.ID && /^-?\d+$/.test(val) && Math.abs(Number(val)) < 2 ** 32) val = String(toks.some((t) => t.startsWith("-")) ? Number(val) | 0 : Number(val) >>> 0);
+      js.setTokens(path, toks.concat(val));
     }
     const ip = [...base, MONEY.ITEMS, "$data"];
     js.setTokens(ip, js.tokens(ip).concat(String(row * 16 + 2)));
-    addCarChildRows(js, g, mid, ex.air, false);
+    if (ex.rows) { if (ex.rows.length) { const inv2 = invRaw(js, 0), pi = inv2.parentIndex(String(g)); for (const [item, slot, flag] of ex.rows) inv2.addRow(pi, item >>> 0, slot >>> 0, 1, !!flag); inv2.save(); } }
+    else addCarChildRows(js, g, mid, ex.air, false);
   }
   /* Rows the game hangs under an owned road vehicle, as Save Garage found (NotHGM, GPL-3.0; wear-row findings from Neon
      Tide and NexusRisen): five base wear rows for four-wheeled civilian cars, none for bikes, boats or aircraft. The
@@ -1141,23 +1149,43 @@ const G6 = (() => {
     put(0, b.length);
     return b;
   }
-  /* Special vehicles (military, emergency, police, aircraft, the Marshall monster truck, and every build not yet seen
-     working on a PS5) are written exactly as Neon Tide writes them, the one editor whose added tanks, jets, police cars,
-     helicopters and Marshall the user found working in game (5 Dec 2026; side-by-side runs of both editors on the same
-     save showed the same record and parts, and these owned-row differences): serial = the build's configuration hash,
-     VehicleBitSets 48, no owner, the street car's radio, record number 0, and no wear rows under the car. Normal cars keep
-     the game-style values below, which passed PS5 tests. */
+  /* Neon Tide's way (0.6.14, the release the user runs). Special vehicles (military, emergency, police, aircraft, the
+     Marshall monster truck, every build not yet seen working on a PS5, every model with tuning rows) and every version
+     but the police markings are written exactly as Neon Tide 0.6.14 writes them. Its records of a Coquette D10 and a
+     '19 Buffalo in their police looks loaded and drove on the user's PS5 (save MAIN-edited-v5, 3 Dec 2026). The rules
+     below were read from that release (its tables, and its code where the tables don't say) and checked by rebuilding
+     all twelve vehicles it added to that save, byte for byte: a serial of the car's own, joaat("neontide:<model>:<record
+     id in hex>"); the record number (bytes 24-25) the record id's halves XORed; VehicleBitSets 48; no owner; the street
+     car's radio and parent; the trackers of BUILDS.omitParts left out of the part list; and the rows of `ntRows` under
+     the car. Normal cars keep the game-style values below, which passed PS5 tests. */
   const isSpecialKind = (mid) => { const B = BUILDS.builds[mid]; return !!B && (B.air || mid === "marshall" || /^(military|emergency|police|service)$/i.test(B.cls || "")); };
-  const isSpecialBuild = (mid) => { const B = BUILDS.builds[mid]; return !!B && (!B.sure || isSpecialKind(mid)); };
+  const isSpecialBuild = (mid) => { const B = BUILDS.builds[mid]; return !!B && (!B.sure || isSpecialKind(mid) || !!(BUILDS.modrows || {})[mid]); };
+  /* Parts Neon Tide 0.6.14 leaves out of every record it builds (trackers; its function at file offset 0x3ffa4), two
+     more on the Coquette D10. Game-style builds leave out only BUILDS.omit, as tested. */
+  const ntKeep = (mid) => { const out = new Set([...(BUILDS.omitParts || [BUILDS.omit]), ...((BUILDS.omitByModel || {})[mid] || [])].map((x) => x >>> 0)); return (p) => !out.has(p >>> 0); };
+  /* Registration, five wear rows and a trunk row (Neon Tide's basic_rows): none for aircraft, boats, bicycles and trains,
+     the registration only for motorcycles. */
+  function ntBasicRows(mid, B) {
+    if (B.air || /^(bicycle|boat|helicopter|plane|rail)$/i.test(B.cls || "")) return [];
+    const rows = [[REG_ITEM, REG_SLOT, true]];
+    if (!/^motorcycle$/i.test(B.cls || "")) { for (const [kind, item] of WEAR_ROWS) rows.push([item, joaat(`slotid_vmod_${mid}_base_wear_${kind}`) >>> 0, false]); rows.push([joaat("vehicle_trunk_storage_2") >>> 0, joaat("slotid_trunk") >>> 0, false]); }
+    return rows;
+  }
+  /* The rows Neon Tide 0.6.14 hangs under a vehicle it builds (its added_rows, file offset 0x2a540): the look's own rows
+     (the Coquette D10's police look, the '19 Buffalo's unmarked look), else the model's tuning rows, else for the police
+     look the basic rows, else none. */
+  function ntRows(mid, look) {
+    const B = BUILDS.builds[mid], own = (BUILDS.lookRows || {})[`${mid}:${look}`], mr = (BUILDS.modrows || {})[mid];
+    if (!look) return mr || [];
+    return own || mr || (look === "parts" ? ntBasicRows(mid, B) : []);
+  }
   /* Wear rows (slotid_vmod_<model>_base_wear_*) only for civilian road classes: game-written saves only hold them there. */
   const CIVIL_CLS = /^(sedan|pickup|suv|muscle|coupe|sports|van|super|off-?road|compact)/i;
   function vehicleSource(mid) {
-    if (isSpecialKind(mid) && !(BUILDS.modrows || {})[mid]) return "build"; // a special vehicle is always built the Neon Tide way, never copied (a normal car keeps a player's copied record when there is one)
+    if (isSpecialKind(mid)) return BUILDS.builds[mid] ? "build" : null; // a special vehicle is always built the Neon Tide way, never copied (a normal car keeps a player's copied record when there is one)
     const T = TEMPLATES[mid];
     if (T && T.b && ITEM_OF_MODEL[mid] && CONFIG_OF_MODEL[mid] !== undefined) return "copy";
-    const B = BUILDS.builds[mid];
-    if (B && !(BUILDS.modrows || {})[mid]) return "build";
-    return null;
+    return BUILDS.builds[mid] ? "build" : null;
   }
   function addableCars() {
     const ids = new Set(Object.keys(TEMPLATES).concat(Object.keys(BUILDS.builds)));
@@ -1165,44 +1193,101 @@ const G6 = (() => {
       return { id: m, name: (TEMPLATES[m] && TEMPLATES[m].name) || (car(joaat(m)) || B || { name: m }).name, source: src,
         air: !!(B && B.air), tested: src === "copy" || !!(B && B.sure), versions: versions(m), cls: B ? B.cls : (car(joaat(m)) || {}).cls || "" }; })
       .sort((a, b) => a.name.localeCompare(b.name)); }
-  /* Versions a vehicle can be built as, besides stock: Neon Tide's police builds in each department's markings (the paint
-     job is one entry of the record's part list; the record names the model's normal spec, as Save Garage 1.47.0 does)
-     and the special versions read from players' saves (their parts, the row naming the version). */
+  /* The police spec of a model that has a civilian build and a police build in the game (<model>_police_spec), as Neon
+     Tide's police_spec decides it: a road vehicle whose stock build is the game's own (or whose police parts are known),
+     listed with a police service build in Neon Tide's SERVICE table. That table also lists taxi and lifeguard builds;
+     Neon Tide builds none of them, and neither do we. */
+  function policeSpec(mid) {
+    const B = BUILDS.builds[mid], spec = joaat(`${mid}_police_spec`) >>> 0;
+    if (!B || B.air || (B.donor && !(BUILDS.police || {})[mid]) || B.spec >>> 0 === spec) return 0;
+    return (BUILDS.service || []).some(([m, k]) => m === mid && k === "police") ? spec : 0;
+  }
+  /* Versions a vehicle can be added as, besides stock. Every entry is
+       { id, name, about, kind, tested }
+     id      the look to pass to addVehicle / replaceVehicle (see lookBuild): "police:N", "parts", "unmarked", "service",
+             "equipped", "special:P" or "preset:P"
+     name    what to call it; about: one or two sentences for the user
+     kind    "police" (police:N markings, parts, unmarked, service, equipped), "special" (special:P: parts read from a car
+             of that version in a save) or "preset" (preset:P: a named standout the row names, on stock parts)
+     tested  true only where a car of exactly this version was seen loading and driving on a PS5
+   From Neon Tide 0.6.14: police builds and conversions, the police and unmarked looks on the normal car, and the special
+   versions with parts. Ours: the department markings (Save Garage 1.47.0's method, PS5-tested) and the presets. */
+  const PS5_TESTED = new Set(["buffalo6:parts", "coquette4:parts"]); // MAIN-edited-v5, written by Neon Tide 0.6.14, 3 Dec 2026
   function versions(mid) {
     const out = [], B = BUILDS.builds[mid]; if (!B) return out;
-    (BUILDS.markings && BUILDS.police && BUILDS.police[mid] ? BUILDS.markings[mid] || [] : []).forEach((m, i) => out.push({ id: `police:${i}`, name: `Police: ${m.name}`, about: m.about }));
+    const P = BUILDS.police || {}, only = (BUILDS.policeLookOnly || []).includes(mid);
+    if (!only && policeSpec(mid)) {
+      const marks = P[mid] ? (BUILDS.markings || {})[mid] || [] : [];
+      if (marks.length) marks.forEach((m, i) => out.push({ id: `police:${i}`, name: `Police: ${m.name}`, about: m.about, kind: "police", tested: true }));
+      else if (P[mid]) out.push({ id: "service", name: "Police build", about: "The game's own police build: siren bar, police parts and markings, as read from a patrol car in a save. Untested on a PS5.", kind: "police", tested: false });
+      else {
+        out.push({ id: "service", name: "Police conversion", about: "The civilian build under the game's police spec. Neon Tide found the game delivers and keeps it but adds no police parts, so expect a plain car.", kind: "police", tested: false });
+        out.push({ id: "equipped", name: "Police conversion with light bar", about: "The same, with the five police parts the game's own patrol cars share, the roof light bar among them. Untried: the game may fit them or leave them off.", kind: "police", tested: false });
+      }
+    }
+    if (P[mid] && !B.air) out.push({ id: "parts", name: "Police look, normal car", about: "The patrol car's markings and light bar on the normal car, built as your own car.", kind: "police", tested: PS5_TESTED.has(`${mid}:parts`) });
+    if ((BUILDS.unmarked || {})[mid]) out.push({ id: "unmarked", name: "Unmarked police, normal car", about: "The unmarked police car as the game puts it on the street: no markings and no roof light bar, on the normal car.", kind: "police", tested: PS5_TESTED.has(`${mid}:unmarked`) });
     const withParts = new Set((BUILDS.specials || []).filter((x) => x.model === mid).map((x) => x.preset >>> 0));
-    (BUILDS.specials || []).filter((x) => x.model === mid).forEach((x) => out.push({ id: `special:${x.preset}`, name: (x.name || `Special version ${hex8(x.preset).slice(2)}`) + " (with its parts)", about: "As a player's own copy was saved; may carry their paint and mod-shop parts." }));
-    Object.entries(BUILDS.presets || {}).filter(([h, v]) => v[0] === mid && !withParts.has(parseInt(h, 16) >>> 0)).forEach(([h, v]) => out.push({ id: `preset:${parseInt(h, 16) >>> 0}`, name: v[1], about: v[2] + " Standout vehicle: the row names this version; its paint and parts aren't known, so it may come out looking stock." }));
+    (BUILDS.specials || []).filter((x) => x.model === mid).forEach((x) => out.push({ id: `special:${x.preset >>> 0}`, name: (x.name || `Special version ${hex8(x.preset).slice(2)}`) + " (with its parts)", about: "As a player's own copy was saved; may carry their paint and mod-shop parts.", kind: "special", tested: false }));
+    Object.entries(BUILDS.presets || {}).filter(([h, v]) => v[0] === mid && !withParts.has(parseInt(h, 16) >>> 0)).forEach(([h, v]) => out.push({ id: `preset:${parseInt(h, 16) >>> 0}`, name: v[1], about: v[2] + " Standout vehicle: the row names this version; its paint and parts aren't known, so it may come out looking stock.", kind: "preset", tested: false }));
     return out;
   }
   function standouts() { const wp = new Set((BUILDS.specials || []).map((x) => x.preset >>> 0)), unsure = new Set((BUILDS.specials || []).filter((x) => x.unconfirmed).map((x) => x.preset >>> 0));
     return Object.entries(BUILDS.presets || {}).map(([h, v]) => ({ model: v[0], preset: parseInt(h, 16) >>> 0, name: v[1], about: v[2], ok: !!vehicleSource(v[0]), parts: wp.has(parseInt(h, 16) >>> 0) && !!BUILDS.builds[v[0]], unsure: unsure.has(parseInt(h, 16) >>> 0) }))
     .sort((a, b) => a.name.localeCompare(b.name)); }
-  function buildVehicle(js, mid, place, seed, look) {
-    const B0 = BUILDS.builds[mid];
-    let B = B0, preset = B0.preset || 0;
-    if (look && look.startsWith("police:")) {
-      const all = (BUILDS.markings || {})[mid] || [], ch = all[Number(look.slice(7))], base = BUILDS.police[mid];
-      if (!ch || !base) throw new Error("no police build in those markings");
-      const parts = base.filter((p) => !(ch.bareRoof && p >>> 0 === BUILDS.roofBar >>> 0)).map((p) => (p >>> 0 === all[0].paint >>> 0 ? ch.paint : p));
-      // The patrol car's parts under the model's normal spec (Save Garage 1.47.0, Neon Tide's method; PS5, 3 Dec: the
-      // Tempesta and '19 Buffalo arrive with the look and can be fuelled and modded). A record naming <model>_police_spec
-      // was driven but took no fuel and no mods.
-      B = { ...B0, parts, name: `${B0.name} (${ch.name})` }; preset = 0;
-    } else if (look && look.startsWith("preset:")) {
+  /* What a look builds: the record's spec and parts, the row's item and preset, and whether it is written Neon Tide's way. */
+  function lookBuild(mid, look) {
+    const B0 = BUILDS.builds[mid], P = (BUILDS.police || {})[mid];
+    const base = { B: B0, spec: B0.spec, parts: B0.parts, item: B0.item, preset: B0.preset || 0, nt: isSpecialBuild(mid), name: B0.name };
+    if (!look) return base;
+    if (look.startsWith("police:")) {
+      const all = (BUILDS.markings || {})[mid] || [], ch = all[Number(look.slice(7))];
+      if (!ch || !P) throw new Error("no police build in those markings");
+      // The patrol car's parts under the model's normal spec (Save Garage 1.47.0's method; PS5, 3 Dec: the Tempesta and
+      // '19 Buffalo arrive with the look and can be fuelled and modded). A record naming <model>_police_spec was driven but
+      // took no fuel and no mods. Written game-style, as tested.
+      const parts = P.filter((p) => !(ch.bareRoof && p >>> 0 === BUILDS.roofBar >>> 0)).map((p) => (p >>> 0 === all[0].paint >>> 0 ? ch.paint : p));
+      return { ...base, parts, preset: 0, nt: false, name: `${B0.name} (${ch.name})` };
+    }
+    if (look.startsWith("preset:")) {
       const ph = Number(look.slice(7)) >>> 0, pv = (BUILDS.presets || {})[hex8(ph).slice(2)];
       if (!pv || pv[0] !== mid) throw new Error("that standout version isn't for this model");
-      B = { ...B0, name: pv[1] }; preset = ph;
-    } else if (look && look.startsWith("special:")) {
+      return { ...base, preset: ph, name: pv[1] };
+    }
+    if (look.startsWith("special:")) {
       const sp = (BUILDS.specials || []).find((x) => x.model === mid && x.preset >>> 0 === Number(look.slice(8)) >>> 0);
       if (!sp) throw new Error("that special version isn't known");
-      B = { ...B0, parts: sp.parts, name: sp.name || `${B0.name} (special version)` }; preset = sp.preset;
+      return { ...base, parts: sp.parts, preset: sp.preset, nt: true, name: sp.name || `${B0.name} (special version)` };
     }
+    if (!versions(mid).some((v) => v.id === look)) throw new Error("that version isn't offered for this vehicle");
+    if (look === "parts") return { ...base, parts: P, preset: 0, nt: true, name: `${B0.name} (police look)` };
+    if (look === "unmarked") return { ...base, parts: BUILDS.unmarked[mid], preset: 0, nt: true, name: `${B0.name} (unmarked police)` };
+    if (look === "service" || look === "equipped") {
+      // Neon Tide: the police spec in the record; the row names the police spec's item where the game is known to take
+      // it (its police_row_item), the civilian car's item elsewhere.
+      const shared = (BUILDS.policeShared || []).filter((p) => !B0.parts.some((q) => q >>> 0 === p >>> 0));
+      const parts = P || (look === "equipped" ? B0.parts.concat(shared) : B0.parts);
+      const item = (BUILDS.policeItemSeen || []).includes(mid) ? joaat(`vehiclespec_${mid}_police_spec_item`) >>> 0 : B0.item;
+      return { ...base, spec: policeSpec(mid), parts, item, preset: 0, nt: true, name: `${B0.name} (police)` };
+    }
+    throw new Error("unknown version " + look);
+  }
+  /* A parked record (Neon Tide's test): its plate, section 7 of 8 bytes with flag 0, is the last section. */
+  function isParked(u) {
+    const dv = new DataView(u.buffer, u.byteOffset, u.byteLength); let at = 26, found = false;
+    while (at + 12 <= u.length) { const id = dv.getUint32(at, true), len = dv.getUint32(at + 4, true);
+      if (id === 0xffffffff) return at + 12 === u.length && found;
+      if (at + 12 + len > u.length - 12) return false;
+      found = id === 7 && len === 8 && dv.getUint32(at + 8, true) === 0 && at + 12 + len + 12 === u.length;
+      at += 12 + len; }
+    return false;
+  }
+  function buildVehicle(js, mid, place, seed, look) {
+    const L = lookBuild(mid, look), B = { ...L.B, name: L.name };
     const b = js.block(K.VEH_BLOCK), list = b.$0x74b31be3, V = vehicles(js), owned = ownedLinks(js);
     if (V.some((v) => v.modelHash === B.hash >>> 0)) throw new Error(`this save already has a ${B.name}`);
     const items = new Set(owned.map((o) => o.item >>> 0)), models = new Set(V.map((v) => v.modelHash));
-    let item = B.item >>> 0, nick1 = 0, nick2 = 0;
+    let item = L.item >>> 0, nick1 = 0, nick2 = 0;
     if (B.air) {
       const spare = Object.entries(BUILDS.builds).find(([, x]) => !x.air && x.sure && !items.has(x.item >>> 0) && !models.has(x.hash >>> 0));
       if (!spare) throw new Error("no spare vehicle id is left in this save for an aircraft");
@@ -1216,19 +1301,24 @@ const G6 = (() => {
     const plates = new Set(V.map((v) => v.plate)), A = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     let plate, n = id;
     do { let t = ""; for (let i = 0, v = n; i < 4; i++, v = Math.floor(v / 36)) t = A[v % 36] + t; plate = `VC${t[0]}  ${t.slice(1)}`; n = (n + 1) >>> 0; } while (plates.has(plate));
-    const last = list.length ? Uint8Array.from(arr(list[list.length - 1].$0x08ccb621), (x) => x & 255) : null;
-    const footer = last && last.length >= 12 ? new DataView(last.buffer).getUint32(last.length - 8, true) : 0;
-    const nt = isSpecialBuild(mid) && !(look || "").startsWith("police:");
-    const bytes = buildRecord(B.spec, B.hash, B.parts.filter((p) => p >>> 0 !== BUILDS.omit >>> 0), plate, footer, nt ? 0 : recordNumber(id));
+    const nt = L.nt, keep = nt ? ntKeep(mid) : (p) => p >>> 0 !== BUILDS.omit >>> 0;
+    const raw = (i) => { const r = list[i].$0x08ccb621; return Uint8Array.from(arr(r.$data || r), (x) => x & 255); };
+    const tail = (u) => (u.length >= 12 ? new DataView(u.buffer).getUint32(u.length - 8, true) : 0);
+    // The end mark's middle value: Neon Tide copies the last parked record's (else 2); game-style, the last record's.
+    let footer = 0;
+    if (nt) { footer = 2; for (let i = list.length - 1; i >= 0; i--) { const u = raw(i); if (isParked(u)) { footer = tail(u); break; } } }
+    else if (list.length) footer = tail(raw(list.length - 1));
+    const bytes = buildRecord(L.spec, B.hash, L.parts.filter(keep), plate, footer, recordNumber(id));
     const text = `{"$0x1b60404d":${id},"$0x68c27e33":1,"$0x5405a4f4":${crc32(bytes)},"$0x08ccb621":{"$content":"char_array","$data":[${Array.from(bytes).join(",")}]}}`;
     appendToList(js, ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3"], text);
     const at = js.block(K.VEH_BLOCK).$0x74b31be3.length - 1, v = vehicles(js)[at];
-    addOwnedRow(js, v, mid, place, seed, { item, preset: preset ? preset | 0 : 0, nick1, nick2, air: B.air, ...(nt ? { nt: true, cfg: B.config | 0 } : {}) });
-    return { n: at, model: B.name, where: vehicles(js)[at].where, plate, built: true, tested: B.sure, air: B.air, special: nt };
+    const ntex = nt ? { nt: true, cfg: joaat(`neontide:${mid}:${hex8(id).slice(2)}`) | 0, rows: ntRows(mid, look || "") } : {};
+    addOwnedRow(js, v, mid, place, seed, { item, preset: L.preset ? L.preset | 0 : 0, nick1, nick2, air: B.air, ...ntex });
+    return { n: at, model: B.name, where: vehicles(js)[at].where, plate, built: true, tested: look ? versions(mid).some((x) => x.id === look && x.tested) : B.sure, air: B.air, special: nt };
   }
   function addVehicle(js, mid, place, seed = Date.now(), look = "") {
-    const copyPreset = look && look.startsWith("preset:") && !(BUILDS.builds[mid] && !(BUILDS.modrows || {})[mid]) && vehicleSource(mid) === "copy";
-    const src = copyPreset ? "copy" : look ? (BUILDS.builds[mid] && !(BUILDS.modrows || {})[mid] ? "build" : null) : vehicleSource(mid);
+    const copyPreset = look && look.startsWith("preset:") && !BUILDS.builds[mid] && vehicleSource(mid) === "copy";
+    const src = copyPreset ? "copy" : look ? (BUILDS.builds[mid] ? "build" : null) : vehicleSource(mid);
     if (!src) throw new Error("that vehicle can't be added yet");
     const b0 = js.block(K.VEH_BLOCK);
     if (!b0 || !Array.isArray(b0.$0x74b31be3)) throw new Error("no vehicle list in this save");
@@ -1393,6 +1483,7 @@ const G6 = (() => {
     if (look) { if (!B) throw new Error("versions need the model's stock build");
       if (look.startsWith("preset:")) { const ph = Number(look.slice(7)) >>> 0, pv = (BUILDS.presets || {})[hex8(ph).slice(2)]; if (!pv || pv[0] !== mid) throw new Error("that standout version isn't for this model"); preset = ph; vname = pv[1]; }
       else if (look.startsWith("special:")) { const sp = (BUILDS.specials || []).find((x) => x.model === mid && x.preset >>> 0 === Number(look.slice(8)) >>> 0); if (!sp) throw new Error("unknown special version"); B = { ...B, parts: sp.parts }; preset = sp.preset >>> 0; vname = sp.name || ""; }
+      else throw new Error("that version can be added as a new vehicle, not swapped in");
       src = "build"; }
     if (v.car && v.car.id === mid && !fromRec) throw new Error("it's already that car");
     if (fromRec) { preset = fromRec.preset; const pv = (BUILDS.presets || {})[hex8(preset).slice(2)]; vname = pv ? pv[1] : ""; }
