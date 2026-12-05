@@ -179,33 +179,77 @@ td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .prow>div{min-width:0}.prow .btn{flex:none;margin:0}
 .caricon{vertical-align:middle;border-radius:6px;margin-right:6px}
 .vstat{display:block;font-size:12px;color:var(--good);margin-top:2px}
-img.vchosen{width:48px;height:48px;border-radius:6px;flex:0 0 auto}
-/* vehicle picker */
-.vpick{flex:1 1 100%}
-.vpickbtn{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:8px 12px;background:var(--surface);border:1px solid var(--line);border-radius:6px;color:var(--ink);font:500 14px var(--font);cursor:pointer}
-.vpickbtn i{margin-left:auto;font-style:normal;color:var(--accent);font-size:13px}
-.vpanel{margin-top:6px;padding:12px;background:var(--surface2);border:1px solid var(--line);border-radius:var(--radius);color:var(--ink)}
-.vphead{font:600 16px var(--font);margin-bottom:8px}.vphead span{color:var(--dim)}
-.vptabs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px}
-.vpt{background:var(--surface);border:1px solid var(--line);color:var(--ink);padding:4px 10px;border-radius:6px;font:500 13px var(--font);cursor:pointer}
-.vpt.on{background:var(--accentbg);border-color:var(--accent);color:var(--accent)}.vpt:disabled{opacity:.4;cursor:default}
-.vpl{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:2px 7px;font:500 12px var(--font);cursor:pointer}
-.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.vgrid.vvehs{grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}
-.vtile,.vveh{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:6px;color:var(--ink);cursor:pointer;font:inherit}
-.vtile{min-height:96px}
-.vveh{align-items:center;text-align:center}
-.vtile .vti,.vveh .vti{font-size:28px;line-height:1.1}
-.vtile b,.vveh b{font:600 13px/1.2 var(--font)}
-.vtile small,.vveh small{font-size:12px;color:var(--dim);line-height:1.25}
-.vtile:hover,.vtile:focus-visible,.vveh:hover,.vveh:focus-visible{border-color:var(--accent)}
-.vtile.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.vtile:disabled{opacity:.5;cursor:default}
-.vtile.hasimg{padding:0;overflow:hidden;min-height:0}.vtile.hasimg b,.vtile.hasimg small{padding:0 8px}.vtile.hasimg small{padding-bottom:8px}
-.vtimg{position:relative;display:block;width:100%;aspect-ratio:16/10;overflow:hidden;margin-bottom:4px}.vtimg img{width:100%;height:100%;object-fit:cover}
-.vtile:disabled .vtimg img{filter:grayscale(1) brightness(.6)}.vtlock{position:absolute;inset:0;display:grid;place-items:center;font-size:24px}
-.vveh img{width:100%;max-width:110px;aspect-ratio:1;border-radius:6px}
-.vpfoot{margin-top:10px}
+/* vehicle picker: a field button, then a dialog with search, menu chips, a list and version cards */
+.vpk{flex:1 1 300px;min-width:0;max-width:560px}
+.vpkbtn{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;text-align:left;padding:5px 12px 5px 6px;background:light-dark(#fff,#1a1534);border:1px solid var(--line2);border-radius:8px;color:var(--ink);font:500 14px var(--font);cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.vpkbtn:hover{border-color:var(--accent2);box-shadow:0 0 0 3px var(--glow2)}
+.vpkbtn.set{border-color:var(--accent)}
+.vpkbimg{flex:none;width:38px;height:38px;display:grid;place-items:center;border-radius:6px;background:var(--surface2);font-size:20px;overflow:hidden}.vpkbimg img{width:100%;height:100%;object-fit:cover}
+.vpkbtxt{display:flex;flex-direction:column;min-width:0}.vpkbtxt b,.vpkbtxt small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vpkbtxt b{font-weight:600}.vpkbtxt small{color:var(--dim);font-size:12px}
+.vpkbtn i{margin-left:auto;font-style:normal;color:var(--accent);font-size:13px;flex:none}
+dialog.vpkdlg{width:min(940px,calc(100vw - 24px));height:min(820px,calc(100dvh - 24px));max-width:none;max-height:none;padding:0;background:var(--surface);color:var(--ink);border:1px solid var(--line2);border-radius:var(--radius);box-shadow:0 24px 80px -20px rgba(0,0,0,.6);overflow:hidden}
+dialog.vpkdlg[open]{display:flex;flex-direction:column}
+dialog.vpkdlg::backdrop{background:rgba(8,4,20,.72);backdrop-filter:blur(2px)}
+.vpkhead{display:flex;align-items:center;gap:10px;padding:12px 16px 10px;border-bottom:1px solid var(--line)}
+.vpkhead h3{margin:0;font-size:17px;flex:1;min-width:0}
+.vpkx{flex:none;width:34px;height:34px;border-radius:8px;border:1px solid var(--line2);background:transparent;color:var(--ink);font-size:16px;cursor:pointer}
+.vpkx:hover{border-color:var(--accent)}
+.vpkstep{display:flex;flex-direction:column;min-height:0;flex:1;padding:12px 16px 10px;gap:8px}
+.vpkstep[hidden]{display:none}
+.vpkq{width:100%;box-sizing:border-box;min-height:42px;padding:0 12px;font:500 15px var(--font);border-radius:8px;border:1px solid var(--line2);background:light-dark(#fff,#0f0b22);color:var(--ink)}
+.vpkq:focus{outline:2px solid var(--accent2);outline-offset:1px}
+.vpkchips{display:flex;flex-wrap:wrap;gap:6px}
+.vpkchips.sub{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
+.vpkchips[hidden]{display:none}
+.vpkchip{flex:none;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--line2);background:light-dark(#fff,#1a1534);color:var(--ink);font:500 13px var(--font);cursor:pointer;white-space:nowrap}
+.vpkchip .n{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
+.vpkchip:hover{border-color:var(--accent2)}
+.vpkchip.on{background:var(--accentbg);border-color:var(--accent);color:var(--accent)}.vpkchip.on .n{color:var(--accent)}
+.vpkchip[data-zero]{opacity:.55}
+.vpkchip:focus-visible,.vpkbtn:focus-visible,.vpkx:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+.vpkstat{font-size:13px;color:var(--dim);display:flex;align-items:center;gap:10px;flex-wrap:wrap}.vpkstat .btn{margin:0}.vpkstat b{color:var(--ink)}
+.vpklist{position:relative;flex:1;min-height:120px;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:10px;background:light-dark(#faf7f8,#0f0b22)}
+.vpkrow{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:6px 12px 6px 8px;border-bottom:1px solid var(--line);cursor:pointer}
+.vpkrow:last-child{border-bottom:0}
+.vpkrow.act{background:var(--accentbg);box-shadow:inset 3px 0 0 var(--accent)}
+.vpkpic{width:56px;height:56px;display:grid;place-items:center;border-radius:8px;background:var(--surface2);font-size:24px;overflow:hidden}.vpkpic img{width:100%;height:100%;object-fit:cover}
+.vpkpic.big{flex:none;width:64px;height:64px}
+.vpkmain{min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+.vpkmain b{font-weight:600;font-size:14px}
+.vpkmain small{flex-basis:100%;font-size:12px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vpkmain small.vstat{color:var(--good);margin:0}
+.vpkmain small.vpkhit{color:var(--accent2);font-weight:500}
+.vpkcl{font-size:11px;padding:0 7px;border-radius:999px;border:1px solid var(--line2);color:var(--dim);white-space:nowrap}
+.vpkbadges{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;max-width:260px}
+.vb{display:inline-block;padding:1px 7px;border-radius:999px;font:600 11px/1.5 var(--font);white-space:nowrap;border:1px solid var(--line2);color:var(--dim);background:var(--surface)}
+.vb.ver{background:var(--accentbg);border-color:transparent;color:var(--accent)}
+.vb.pol,.vb.k-police{background:light-dark(#e3ecfb,#14234a);border-color:transparent;color:light-dark(#1f4fa8,#8fb6ff)}
+.vb.std,.vb.k-standout{background:light-dark(#fbf0d9,#2d2410);border-color:transparent;color:light-dark(#8a5a00,#ffcf6e)}
+.vb.air{background:var(--accent2bg);border-color:transparent;color:var(--accent2)}
+.vb.warn{background:var(--warnbg);border-color:var(--warn);color:var(--warn)}
+.vb.own{background:light-dark(#e0f4ea,#0f2a20);border-color:transparent;color:var(--good)}
+.vb.k-stock{background:var(--surface2);color:var(--ink)}
+.vb.cat{font-weight:500}
+.vpkkeys{margin:0;font-size:12px;color:var(--dim)}
+.vpkkeys kbd{display:inline-block;min-width:1.4em;padding:0 4px;margin-right:2px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;font:600 11px/1.4 var(--font);text-align:center;background:var(--surface2)}
+.vpkvhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.vpkvhead .btn{margin:0}
+.vpkvhead div{display:flex;flex-direction:column;min-width:0}.vpkvhead b{font-size:17px}.vpkvhead small{color:var(--dim);font-size:13px}
+.vpkcards{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));align-content:start;gap:8px;padding:2px}
+.vpkgh{grid-column:1/-1;margin:8px 0 0;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--dim)}
+.vpkcard{position:relative;display:grid;grid-template-columns:auto 48px minmax(0,1fr);gap:10px;align-items:start;padding:10px;border:1px solid var(--line2);border-radius:10px;background:light-dark(#fff,#1a1534);cursor:pointer}
+.vpkcard input{margin:4px 0 0;accent-color:var(--accent)}
+.vpkcard:hover{border-color:var(--accent2)}
+.vpkcard:has(input:checked){border-color:var(--accent);background:var(--accentbg);box-shadow:0 0 0 1px var(--accent) inset}
+.vpkcard:has(input:focus-visible){outline:2px solid var(--accent2);outline-offset:2px}
+.vpkcard.dis{opacity:.55;cursor:default}
+.vpkcimg{width:48px;height:48px;display:grid;place-items:center;border-radius:6px;background:var(--surface2);overflow:hidden;font-size:20px}.vpkcimg img{width:100%;height:100%;object-fit:cover}
+.vpkctext{display:flex;flex-direction:column;gap:3px;min-width:0}
+.vpkctext b{font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.vpkctext small{font-size:12px;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.vpktags{display:flex;flex-wrap:wrap;gap:4px}
+.vpkwarn{margin:0;padding:6px 10px;border-radius:8px;background:var(--warnbg);color:var(--warn);font-size:13px}
+.vpkfoot{display:flex;justify-content:flex-end;gap:8px;padding-top:8px;border-top:1px solid var(--line)}.vpkfoot .btn{margin:0}
+@media(max-width:700px){.vpkrow{grid-template-columns:48px minmax(0,1fr)}.vpkpic{width:48px;height:48px}.vpkbadges{grid-column:2;justify-content:flex-start;max-width:none}.vpkkeys{display:none}}
 
 /* bottom bar */
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:8px max(3vw,16px) calc(8px + env(safe-area-inset-bottom));z-index:10}
@@ -469,7 +513,7 @@ input:focus,select:focus{border-color:var(--accent2)}
 .btn.undo:disabled{border-color:var(--line);color:var(--dim)}
 .btn.undo:hover:not(:disabled){box-shadow:0 0 0 3px var(--glow2);border-color:var(--accent2)}
 .btn.done,.btn.done:disabled{box-shadow:none;background:none;color:var(--good);opacity:1}
-.btn:focus-visible,input:focus-visible,select:focus-visible,.tab:focus-visible,.rec:focus-visible,.seg:focus-visible,summary:focus-visible,.vtile:focus-visible,.vveh:focus-visible,.vpickbtn:focus-visible,.dropzone:focus-visible,.todo:focus-visible,.rtile:focus-visible{outline:2px solid var(--accent2);outline-offset:2px;box-shadow:0 0 0 5px var(--glow2)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.tab:focus-visible,.rec:focus-visible,.seg:focus-visible,summary:focus-visible,.dropzone:focus-visible,.todo:focus-visible,.rtile:focus-visible{outline:2px solid var(--accent2);outline-offset:2px;box-shadow:0 0 0 5px var(--glow2)}
 .check input,input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 details.vact>summary,a,.seclink{color:var(--accent2)}
 /* Simple / Advanced: one segmented control */
@@ -477,11 +521,9 @@ details.vact>summary,a,.seclink{color:var(--accent2)}
 #modesw .seg{min-height:30px;padding:0 14px;border:0;border-radius:7px;background:none;color:var(--dim);font-weight:600;box-shadow:none}
 #modesw .seg:hover:not(.on){color:var(--ink)}
 #modesw .seg.on{background:var(--grad);color:#fff;box-shadow:0 4px 14px -6px var(--glow)}
-.rec,.seg,.vpt,.presets button,.vtile,.vveh,.vpickbtn,.vpl{border-color:var(--line2);background:light-dark(#fff,#1a1534);transition:border-color .15s,box-shadow .15s}
-.rec.on,.seg.on,.vpt.on,.vtile.on,.segs .seg.on{background:var(--accentbg);border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 3px light-dark(rgba(176,22,95,.08),rgba(255,107,181,.1))}
-.rec:hover,.seg:hover:not(:disabled),.presets button:hover,.vpl:hover{border-color:var(--accent)}
-.vpanel{background:light-dark(#f7f2f4,#0f0b22)}
-.vtile:hover,.vveh:hover{border-color:var(--accent2);box-shadow:0 0 0 3px var(--glow2)}
+.rec,.seg,.presets button{border-color:var(--line2);background:light-dark(#fff,#1a1534);transition:border-color .15s,box-shadow .15s}
+.rec.on,.seg.on,.segs .seg.on{background:var(--accentbg);border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 3px light-dark(rgba(176,22,95,.08),rgba(255,107,181,.1))}
+.rec:hover,.seg:hover:not(:disabled),.presets button:hover{border-color:var(--accent)}
 .star.on{color:#ffb020}
 
 /* ---------- 4. sidebar ---------- */
@@ -1435,8 +1477,6 @@ ${(() => { const n = G6.upperWorn(js, o.who); return `<div class="row" style="ma
 <div class="lookgrid">${pairs(cards("jason"), cards("lucia"))}</div>${slots}`;
 }
 
-function stOpts() { const L = G6.standouts().filter((x) => x.ok); return `<optgroup label="Standout vehicles (${L.length} of 280; ★ = real parts known, others may look stock)">${L.map((x) => `<option value="${x.model}|${x.parts ? "special" : "preset"}:${x.preset}" title="${esc(x.about)}">${esc(x.name)}${x.parts ? " ★ real look" : ""} · ${esc((G6.car(G6.joaat(x.model)) || { name: x.model }).name)}</option>`).join("")}</optgroup>`; }
-function verOpts(c) { return `<option value="">Standard</option>${(c && c.versions || []).map((v) => `<option value="${esc(v.id)}" title="${esc(v.about)}">${esc(v.name)}</option>`).join("")}`; }
 function modsCard(js) {
   let M; try { M = G6.vehicleMods(js); } catch (e) { return ""; }
   if (!M.length) return "";
@@ -1452,9 +1492,7 @@ function addCarCard(js, G, V, O) {
   const cars = G6.addableCars(), taken = new Set(V.filter((v) => v.garage).map((v) => v.garage.hash).concat(O.map((o) => o.spot)));
   if (!cars.length) return "";
   const places = [`<option value="outside">Outside, for Jason (My Vehicles)</option>`].concat(G.map((g) => `<option value="${g.hash}"${taken.has(g.hash) ? " disabled" : ""}>${esc(g.name)}${taken.has(g.hash) ? " (occupied)" : ""}</option>`));
-  const copy = cars.filter((c) => c.source === "copy"), built = cars.filter((c) => c.source === "build");
-  const opt = (c) => `<option value="${c.id}">${esc(c.name)}${c.source === "build" ? (c.air ? " (aircraft)" : "") + (c.tested ? "" : " (untested)") : ""}</option>`;
-  return `<section class="card" style="margin-top:18px"><h3><img class="badge" src="${CAR_BADGE}" alt="">Add a vehicle</h3><div class="hint desc"><p>${cars.length} vehicles to pick from. This save has ${V.length} of the 40 vehicles the phone lists, and ${G.length} garage${G.length === 1 ? "" : "s"} (one car each).</p><ul><li><b>Copied:</b> real records from game-written saves, plate and look included</li><li><b>Built:</b> made from the model's stock configuration, with a fresh VC plate and a full tank</li><li><b>Special</b> (military, emergency, police, aircraft, the Marshall): written exactly the way Neon Tide writes them, the editor whose tanks, jets and Marshall worked on your PS5. Not yet tested from this editor</li><li>Aircraft show in the phone as "Flying ...": order them somewhere wide open, one at a time</li></ul><p class="foot">Garlic notes the phone lists up to 40${V.length >= 40 ? ", so more may not show up in game" : ""}. Built specs from SaveRift and the HTOS-web native catalog. Experimental: keep your original zip.</p></div><div class="row"><select id="addcar" aria-label="Vehicle to add"><optgroup label="Copied from real saves (${copy.length})">${copy.map(opt).join("")}</optgroup><optgroup label="Built from stock configuration (${built.length})">${built.map(opt).join("")}</optgroup>${stOpts()}</select><select id="addver" aria-label="Version">${verOpts(cars[0])}</select><select id="addcarto" aria-label="Where to put it">${places.join("")}</select><button class="btn primary" type="button" data-act="addcar">Add vehicle</button></div></section>`;
+  return `<section class="card" style="margin-top:18px"><h3><img class="badge" src="${CAR_BADGE}" alt="">Add a vehicle</h3><div class="hint desc"><p>${cars.length} vehicles to pick from. This save has ${V.length} of the 40 vehicles the phone lists, and ${G.length} garage${G.length === 1 ? "" : "s"} (one car each).</p><ul><li><b>Copied:</b> real records from game-written saves, plate and look included</li><li><b>Built:</b> made from the model's stock configuration, with a fresh VC plate and a full tank</li><li><b>Special</b> (military, emergency, police, aircraft, the Marshall): written exactly the way Neon Tide writes them, the editor whose tanks, jets and Marshall worked on your PS5. Not yet tested from this editor</li><li>Aircraft show in the phone as "Flying ...": order them somewhere wide open, one at a time</li></ul><p class="foot">Garlic notes the phone lists up to 40${V.length >= 40 ? ", so more may not show up in game" : ""}. Built specs from SaveRift and the HTOS-web native catalog. Experimental: keep your original zip.</p></div><div class="row">${vpkField("more", "addcar", "Vehicle to add", "Add a vehicle: every model, version and aircraft")}<select id="addcarto" aria-label="Where to put it">${places.join("")}</select><button class="btn primary" type="button" data-act="addcar">Add vehicle</button></div></section>`;
 }
 /* What players call a car: the real car each model is based on (Supercar Blondie's GTA VI list, GTABase, guides) and
    nicknames for one-off versions. Shown next to names and searchable in the vehicle menus. */
@@ -1538,58 +1576,194 @@ function grpLabel(grp) {
   return ["📦", "Not in the Progress menu"];
 }
 const grpTab = (grp) => { const [k, v] = grp.split(":"); return k === "tab" ? v : k === "cls" ? TAB_OF[v] : k === "std" || grp === "std" ? "Standout" : "Cars"; };
-function vtile(kind, grp, cur) {
-  const n = vcount(kind, grp), [ic, l] = grpLabel(grp), { stock, cust } = n ? groupItems(kind, grp) : { stock: [], cust: [] };
-  const eg = [...cust.map((x) => x.name), ...stock.map((c) => c.name)].slice(0, 2).join(", ");
-  const img = tileImg(grp);
-  return `<button type="button" class="vtile${img ? " hasimg" : ""}${grp === cur ? " on" : ""}" data-act="vtile" data-grp="${grp}"${n ? "" : " disabled"}>${img ? `<span class="vtimg"><img src="${img}" alt="">${n ? "" : '<span class="vtlock">🔒</span>'}</span>` : `<span class="vti">${n ? ic : "🔒"}</span>`}<b>${esc(l)}</b><small>${n ? `${n} to pick${eg ? ` · ${esc(eg)}` : ""}` : "none the editor can make yet"}</small></button>`;
+/* One vehicle picker for every place that chooses a vehicle (park, add, swap). The field is a button plus a hidden
+   input that keeps the old select's id, so the Add / Park / Swap buttons read it the same way: "model" or
+   "model|version" (police:N, preset:N, special:N). The button opens a dialog with a search box, the game menu's tabs
+   and classes as filter chips (Progress > Vehicles: Cars, Bikes, Watercraft, Aircraft, Service, Standout) and a list
+   with each vehicle's picture, class and badges. A vehicle with versions (police looks, standouts, special builds)
+   then shows them as cards, Standard first. Kinds: "add" (park), "more" (every vehicle, aircraft and untested
+   builds included) and "swap" (no aircraft; standouts and special builds only, the versions the swap can write). */
+const VPK = { data: {} };
+const VPK_KINDS = { police: "Police", standout: "Standout", special: "Special build", stock: "Standard" }, VPK_ORDER = ["police", "standout", "special"];
+const vpkKindOf = (v) => { const k = String(v.kind || String(v.id).split(":")[0] || "other").toLowerCase(); return v.kind ? k : k === "preset" || k === "special" ? "standout" : k; };
+const vpkKindName = (k) => VPK_KINDS[k] || titleCase(String(k).replace(/[_-]+/g, " "));
+const vpkVName = (v) => (v.kind === "police" ? v.name.replace(/^Police:\s*/, "") : v.name); // the POLICE tag already says it
+const vpkCls = (m) => (TAB_OF[m] ? (grpLabel("cls:" + m)[1]) : m || "Not in the menu");
+function vpkData(kind) {
+  const key = kind + (DANGER() ? "!" : "");
+  if (VPK.data[key]) return VPK.data[key];
+  VLISTS = VLISTS || { cars: G6.addableCars(), std: G6.standouts() };
+  const air = new Set(VLISTS.cars.filter((c) => c.air).map((c) => c.id));
+  const cars = VLISTS.cars.filter((c) => kind === "more" || ((kind === "add" || !c.air) && (DANGER() || (!c.air && (c.source !== "build" || c.tested)))));
+  const okLook = (id) => kind !== "swap" || /^(preset|special):/.test(id); // the swap writes standouts and special builds, not police looks
+  const M = new Map(), low = (a) => a.filter(Boolean).join(" ").toLowerCase();
+  const base = (id, c) => { const info = G6.car(G6.joaat(id)) || {}, mcls = c ? (c.mcls = c.mcls || menuCls(id, c.cls)) : menuCls(id);
+    return { id, name: c ? c.name : info.name || id, maker: info.maker || "", raw: c ? c.cls : info.cls || "", mcls, tab: TAB_OF[mcls] || "", img: modelImg(id), src: c ? c.source : "", air: c ? c.air : air.has(id), untested: !!(c && c.source === "build" && !c.tested), stock: !!c, vers: [] }; };
+  cars.forEach((c) => { const m = base(c.id, c); (c.versions || []).filter((v) => v && v.id && okLook(String(v.id))).forEach((v) => m.vers.push({ ...v, id: String(v.id), name: v.name || String(v.id), kind: vpkKindOf(v) })); M.set(c.id, m); });
+  VLISTS.std.filter((x) => x.ok && !(kind === "swap" && air.has(x.model))).forEach((x) => {
+    const id = `${x.parts ? "special" : "preset"}:${x.preset}`; let m = M.get(x.model); if (!m) { m = base(x.model, null); M.set(x.model, m); }
+    let v = m.vers.find((y) => y.id === id); if (!v) { v = { id, kind: "standout" }; m.vers.push(v); }
+    Object.assign(v, { name: x.name, about: x.about || v.about || "", std: x, cat: stdCat(x), img: itemImg(x), parts: x.parts, unsure: x.unsure });
+  });
+  const models = [...M.values()].sort((a, b) => a.name.localeCompare(b.name)), stds = [];
+  models.forEach((m) => {
+    const rank = (v) => { const i = VPK_ORDER.indexOf(v.kind); return i < 0 ? VPK_ORDER.length : i; };
+    m.vers.sort((a, b) => rank(a) - rank(b) || (a.std && b.std ? a.name.localeCompare(b.name) : 0));
+    m.cl = vpkCls(m.mcls); m.police = m.vers.some((v) => v.kind === "police"); m.standout = m.vers.some((v) => v.std);
+    m.base = low([m.name, m.id, m.maker, m.mcls, m.cl, m.raw, m.tab, AKA[m.id], m.air && "aircraft", m.untested && "untested", m.police && "police", m.standout && "standout", m.src === "copy" && "copied", m.src === "build" && "built"]);
+    m.vers.forEach((v) => { v.hay = low([v.name, vpkKindName(v.kind), v.cat >= 0 && STD_CATS[v.cat][0], v.cat >= 0 && /law|order/i.test(STD_CATS[v.cat][0]) && "police cop", AKA_VERSION[v.name], v.tested === false && "untested"]);
+      if (v.std) stds.push({ type: "s", m, v, hay: `${v.hay} ${m.name.toLowerCase()} ${m.maker.toLowerCase()} ${(AKA[m.id] || "").toLowerCase()}` }); });
+  });
+  stds.sort((a, b) => a.v.name.localeCompare(b.v.name));
+  const seen = {}; models.forEach((m) => { seen[m.name] = (seen[m.name] || 0) + 1; }); models.forEach((m) => { m.dup = seen[m.name] > 1; }); // two models with one name: show the model id
+  return (VPK.data[key] = { models, stds, n: models.length });
 }
-function vpanel(kind, tab, cur) {
-  const tabN = (t) => vcount(kind, t === "Standout" ? "std" : "tab:" + t);
-  let tiles;
-  if (tab === "Standout") tiles = ["std", ...STD_CATS.map((x, i) => "std:" + i), ...(vcount(kind, "std:x") ? ["std:x"] : [])];
-  else { const cs = VTABS.find(([t]) => t === tab)[1]; tiles = cs.length > 1 ? ["tab:" + tab, ...cs.map(([c]) => "cls:" + c)] : ["tab:" + tab]; }
-  return `<div class="vphead"><span>Progress</span> / Vehicles</div><div class="vptabs"><button type="button" class="vpl" data-act="vtab" data-step="-1" aria-label="Previous tab">L1</button>${VPTABS.map((t) => `<button type="button" class="vpt${t === tab ? " on" : ""}" data-act="vtab" data-vt="${t}"${tabN(t) ? "" : " disabled"}>${t}</button>`).join("")}<button type="button" class="vpl" data-act="vtab" data-step="1" aria-label="Next tab">R1</button></div>
-<div class="vgrid">${tiles.map((g) => vtile(kind, g, cur)).join("")}</div>
-<div class="row vpfoot"><button type="button" class="btn small" data-act="vtile" data-grp="all">All vehicles (${vcount(kind, "all")})</button>${vcount(kind, "other") ? `<button type="button" class="btn small" data-act="vtile" data-grp="other">Not in the Progress menu (${vcount(kind, "other")})</button>` : ""}<button type="button" class="btn small" data-act="vpick">Close</button></div>`;
+function vpkField(kind, id, label, title) {
+  let n = 0; try { n = vpkData(kind).n; } catch (e) {}
+  return `<div class="vpk" data-kind="${kind}" data-title="${esc(title || label)}"><input type="hidden" id="${id}" value=""><button type="button" class="vpkbtn" data-act="vpk" aria-haspopup="dialog" aria-label="${esc(label)}: none chosen yet" data-label="${esc(label)}"><span class="vpkbimg" aria-hidden="true">🚘</span><span class="vpkbtxt"><b>Choose a vehicle…</b><small>${n} to pick · search or browse</small></span><i aria-hidden="true">▾</i></button></div>`;
 }
-function vcat(kind, target) {
-  const [ic, l] = grpLabel("all");
-  return `<div class="vpick" data-kind="${kind}" data-for="${target}" data-grp="all" data-tab="Cars"><button type="button" class="vpickbtn" data-act="vpick" aria-expanded="false"><span class="vpi">${ic}</span> <span class="vpl2">${l} (${vcount(kind, "all")})</span> <i>Choose by game menu ▾</i></button><div class="vpanel" hidden></div></div>`;
+function vpkOwned() { const own = {}, sp = {};
+  try { G6.vehicles(cur()).forEach((v) => { if (v.car) own[v.car.id] = (own[v.car.id] || 0) + 1; if (v.special) sp[v.special.name] = (sp[v.special.name] || 0) + 1; }); } catch (e) {}
+  return { own, sp }; }
+const vpkB = (cls, t, tip) => `<span class="vb ${cls}"${tip ? ` title="${esc(tip)}"` : ""}>${esc(t)}</span>`;
+function vpkRowHtml(r, k, O, kind) {
+  const swapOwn = (id) => kind === "swap" && O.own[id] ? vpkB("warn", "already in save", "A swap can't make a second one of a model this save already has") : "";
+  const pic = (src) => `<span class="vpkpic">${src ? `<img src="${src}" alt="" loading="lazy">` : '<span aria-hidden="true">🚘</span>'}</span>`;
+  if (r.type === "s") { const { m, v } = r, cat = v.cat >= 0 ? STD_CATS[v.cat][0] : "Found in players' saves";
+    return `<div class="vpkrow" role="option" aria-selected="false" id="vpko${k}" data-k="${k}">${pic(v.img || m.img)}<span class="vpkmain"><b>${esc(v.name)}</b><span class="vpkcl">${esc(cat)}</span><small>Standout version of ${esc(m.name)}${AKA_VERSION[v.name] ? ` · ${esc(AKA_VERSION[v.name])}` : ""}</small></span><span class="vpkbadges">${v.parts ? vpkB("std", "★ real look", "Its paint and parts are known") : ""}${v.unsure ? vpkB("warn", "look unconfirmed") : ""}${m.air ? vpkB("air", "aircraft") : ""}${swapOwn(m.id) || (O.sp[v.name] ? vpkB("own", "in save", "This save already has this standout") : "")}</span></div>`; }
+  const m = r.m, nv = m.vers.length, st = vstatLine(m.id);
+  const sub = [m.maker && !m.name.toLowerCase().includes(m.maker.toLowerCase()) ? m.maker : "", m.dup ? `model ${m.id}` : "", AKA[m.id], m.src === "copy" ? "copied from a real save" : m.src === "build" ? "built from stock" : "standouts only"].filter(Boolean).join(" · ");
+  return `<div class="vpkrow" role="option" aria-selected="false" id="vpko${k}" data-k="${k}">${pic(m.img)}<span class="vpkmain"><b>${esc(m.name)}</b><span class="vpkcl">${esc(m.cl)}</span><small>${esc(sub)}</small>${st ? `<small class="vstat">🏁 ${esc(st)}</small>` : ""}<small class="vpkhit" hidden></small></span><span class="vpkbadges">${nv ? vpkB("ver", `${nv} version${nv === 1 ? "" : "s"}`, "Choose the version after picking") : ""}${m.police ? vpkB("pol", "police") : ""}${m.standout ? vpkB("std", "standout") : ""}${m.air ? vpkB("air", "aircraft") : ""}${m.untested ? vpkB("warn", "untested", "Built from stock; not yet tested in game") : ""}${swapOwn(m.id) || (O.own[m.id] ? vpkB("own", O.own[m.id] > 1 ? `in save ×${O.own[m.id]}` : "in save", "This save already has this model") : "")}</span></div>`;
 }
-function vvehTile(x) { const stock = x.preset === undefined, img = itemImg(x);
-  const val = stock ? x.id : `${x.model}|${x.parts ? "special" : "preset"}:${x.preset}`;
-  const tag = stock ? `stock${x.source === "build" && !x.tested ? ", untested" : ""}` : `custom${x.parts ? " ★" : ""}${x.unsure ? " · look unconfirmed" : ""}`;
-  return `<button type="button" class="vveh${stock ? "" : " std"}" data-act="vveh" data-val="${esc(val)}" title="${esc(x.about || x.name)}">${img ? `<img src="${img}" alt="">` : '<span class="vti">🚘</span>'}<b>${esc(x.name)}</b><small>${tag}${AKA[x.id] ? ` · ${esc(AKA[x.id])}` : AKA_VERSION[x.name] ? ` · ${esc(AKA_VERSION[x.name])}` : ""}</small>${stock && vstatLine(x.id) ? `<small class="vstat">🏁 ${esc(vstatLine(x.id))}</small>` : ""}</button>`; }
-function vvehPanel(kind, grp) { const { stock, cust } = groupItems(kind, grp), [, l] = grpLabel(grp);
-  return `<div class="vphead"><span>Progress / Vehicles /</span> ${esc(l)}</div><div class="row" style="margin-bottom:10px"><button type="button" class="vpl" data-act="vtab" data-vt="${grpTab(grp)}">◀ Back</button><span style="opacity:.8">Tap a vehicle to pick it</span></div>
-<div class="vgrid vvehs">${[...cust, ...stock].map(vvehTile).join("")}</div><div class="row vpfoot"><button type="button" class="btn small" data-act="vpick">Close</button></div>`; }
-function vpickAct(t) { // clicks inside a picker: open/close, change tab, pick a tile
-  const box = t.closest(".vpick"), kind = box.dataset.kind, pan = box.querySelector(".vpanel"), btn = box.querySelector(".vpickbtn");
-  const show = (tab) => { box.dataset.tab = tab; pan.innerHTML = vpanel(kind, tab, box.dataset.grp); pan.hidden = false; btn.setAttribute("aria-expanded", "true"); };
-  if (t.dataset.act === "vpick") { if (pan.hidden) show(box.dataset.tab); else { pan.hidden = true; btn.setAttribute("aria-expanded", "false"); } return; }
-  if (t.dataset.act === "vveh") { const sel = $(`#${box.dataset.for}`); if (!sel) return; sel.value = t.dataset.val; vchosen(box, sel);
-    pan.hidden = true; btn.setAttribute("aria-expanded", "false"); sel.focus(); return; }
-  if (t.dataset.act === "vtab") { let tab = t.dataset.vt;
-    if (!tab) { const ok = VPTABS.filter((x) => vcount(kind, x === "Standout" ? "std" : "tab:" + x)); tab = ok[(ok.indexOf(box.dataset.tab) + Number(t.dataset.step) + ok.length) % ok.length]; }
-    show(tab); return; }
-  const grp = t.dataset.grp, sel = $(`#${box.dataset.for}`), [ic, l] = grpLabel(grp);
-  box.dataset.grp = grp; if (grp !== "all" && grp !== "other") box.dataset.tab = grpTab(grp);
-  if (sel) { sel.innerHTML = vehOpts(kind, grp); sel.classList.remove("lazy"); }
-  box.querySelector(".vpi").textContent = ic; box.querySelector(".vpl2").textContent = `${grp.startsWith("cls:") ? box.dataset.tab + " › " : grp.startsWith("std:") ? "Standout › " : ""}${l} (${vcount(kind, grp)})`;
-  if (sel) vchosen(box, sel);
-  if (grp !== "all" && grp !== "other") { pan.innerHTML = vvehPanel(kind, grp); pan.scrollIntoView && pan.scrollIntoView({ block: "nearest" }); return; } // show the group's vehicles, as the game does
-  pan.hidden = true; btn.setAttribute("aria-expanded", "false"); if (sel) sel.focus();
+function vpkDialog() {
+  let d = $("#vpkdlg"); if (d) return d;
+  d = document.createElement("dialog"); d.id = "vpkdlg"; d.className = "vpkdlg"; d.setAttribute("aria-labelledby", "vpkttl");
+  d.innerHTML = `<div class="vpkhead"><h3 id="vpkttl">Choose a vehicle</h3><button type="button" class="vpkx" data-vpk="close" aria-label="Close">✕</button></div>
+<div class="vpkstep" id="vpkstep1"><input type="text" id="vpkq" class="vpkq" role="combobox" aria-expanded="true" aria-controls="vpklist" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Search name, maker, class or version: coq, buffalo, police, heli…" aria-label="Search vehicles">
+<div class="vpkchips" id="vpktabs" role="group" aria-label="Game menu tab"></div><div class="vpkchips sub" id="vpksubs" role="group" aria-label="Class"></div>
+<div class="vpkstat" id="vpkstat" aria-live="polite"></div><div class="vpklist" id="vpklist" role="listbox" aria-label="Vehicles"></div>
+<p class="vpkkeys"><kbd>↑</kbd><kbd>↓</kbd> move · <kbd>Enter</kbd> pick · <kbd>Esc</kbd> close</p></div>
+<div class="vpkstep" id="vpkstep2" hidden></div>`;
+  document.body.append(d);
+  d.addEventListener("cancel", (e) => { e.preventDefault(); vpkEsc(); });
+  d.addEventListener("close", () => { const C = VPK.cur; VPK.cur = null; if (C && C.btn.isConnected) C.btn.focus(); });
+  d.addEventListener("click", vpkClick);
+  d.addEventListener("dblclick", (e) => { if (e.target.closest(".vpkcard")) vpkUse(); });
+  d.addEventListener("keydown", vpkKey);
+  d.addEventListener("mousemove", (e) => { const r = e.target.closest(".vpkrow"); if (r && VPK.cur && !r.classList.contains("act")) vpkActive(VPK.cur.vis.indexOf(Number(r.dataset.k)), false); });
+  d.querySelector("#vpkq").addEventListener("input", (e) => { VPK.cur.q = e.target.value; vpkFilter(); });
+  return d;
 }
-function vchosen(box, sel) { // the picked vehicle's icon beside the list
-  const v = sel.value || "", [m, lk] = v.split("|"); let img = "";
-  if (lk) { const pre = Number(lk.split(":")[1]) >>> 0, x = (VLISTS ? VLISTS.std : []).find((y) => y.preset >>> 0 === pre); img = x ? itemImg(x) : modelImg(m); } else img = modelImg(m);
-  let el = box.parentNode.querySelector(`img.vchosen[data-for="${box.dataset.for}"]`);
-  if (!el) { el = document.createElement("img"); el.className = "vchosen"; el.dataset.for = box.dataset.for; el.alt = ""; sel.before(el); }
-  if (img) { el.src = img; el.hidden = false; } else el.hidden = true;
+function vpkOpen(btn) {
+  const box = btn.closest(".vpk"), kind = box.dataset.kind, inp = box.querySelector("input[type=hidden]"), d = vpkDialog(), D = vpkData(kind), O = vpkOwned();
+  const rows = [...D.models.map((m) => ({ type: "m", m })), ...D.stds];
+  const C = VPK.cur = { box, btn, inp, kind, rows, O, tab: "", sub: "", q: "", vis: [], act: 0, model: null };
+  $("#vpkttl").textContent = box.dataset.title || "Choose a vehicle";
+  $("#vpklist").innerHTML = rows.map((r, k) => vpkRowHtml(r, k, O, kind)).join("");
+  C.els = [...$("#vpklist").children];
+  $("#vpkq").value = ""; $("#vpkstep1").hidden = false; $("#vpkstep2").hidden = true;
+  const [m0] = (inp.value || "").split("|"), pre = m0 ? rows.findIndex((r) => r.type === "m" && r.m.id === m0) : -1;
+  vpkFilter(); d.showModal(); btn.setAttribute("aria-expanded", "true");
+  if (pre >= 0) vpkActive(C.vis.indexOf(pre)); else $("#vpklist").scrollTop = 0;
+  $("#vpkq").focus();
 }
-function swapOpts() { return vehOpts("swap"); }
-function addOpts() { return vehOpts("add"); }
+function vpkFilter() {
+  const C = VPK.cur, toks = C.q.toLowerCase().split(/\s+/).filter(Boolean);
+  C.rows.forEach((r) => { r.hit = null; r.hits = 0;
+    if (!toks.length) { r.ok = true; return; }
+    if (r.type === "s") { r.ok = toks.every((t) => r.hay.includes(t)); return; }
+    if (toks.every((t) => r.m.base.includes(t))) { r.ok = true; // a search for a version word (police, a standout's name) also picks out that version
+      if (!toks.every((t) => `${r.m.name} ${r.m.id} ${AKA[r.m.id] || ""}`.toLowerCase().includes(t))) { const H = r.m.vers.filter((v) => toks.every((t) => v.hay.includes(t))); r.hit = H[0] || null; r.hits = H.length; } return; }
+    const H = r.m.vers.filter((v) => toks.every((t) => r.m.base.includes(t) || v.hay.includes(t))); r.ok = !!H.length; r.hit = H[0] || null; r.hits = H.length; });
+  const inTab = (r, tab) => (tab === "" ? r.type === "m" : tab === "Standout" ? r.type === "s" : r.type === "m" && (tab === "Other" ? !r.m.tab : r.m.tab === tab));
+  const inSub = (r, sub) => sub === "" || (r.type === "s" ? String(r.v.cat >= 0 ? r.v.cat : "x") === sub : r.m.mcls === sub);
+  const cnt = (f) => C.rows.reduce((n, r) => n + (r.ok && f(r) ? 1 : 0), 0), all = (f) => C.rows.some(f);
+  const fc = document.activeElement && document.activeElement.closest && document.activeElement.closest(".vpkchip"), fcKey = fc ? (fc.dataset.vtab !== undefined ? `[data-vtab="${fc.dataset.vtab}"]` : `[data-vsub="${fc.dataset.vsub}"]`) : ""; // chips are redrawn: keep keyboard focus on the same one
+  const tabs = ["", ...VPTABS, "Other"].filter((t) => t !== "Other" || all((r) => inTab(r, "Other")));
+  const chip = (attr, val, label, n, on) => `<button type="button" class="vpkchip${on ? " on" : ""}" ${attr}="${esc(val)}" aria-pressed="${on}"${n ? "" : ' data-zero="1"'}>${label} <span class="n">${n}</span></button>`;
+  $("#vpktabs").innerHTML = tabs.map((t) => chip("data-vtab", t, t === "" ? "All vehicles" : t === "Other" ? "Not in the menu" : `${VICON[t] || ""} ${t}`, cnt((r) => inTab(r, t)), C.tab === t)).join("");
+  let subs = [];
+  if (C.tab === "Standout") subs = [...STD_CATS.map((s, i) => [String(i), `${SICON[i] || ""} ${s[0]}`]), ["x", "Others found in saves"]];
+  else if (C.tab && C.tab !== "Other") { const cs = (VTABS.find(([t]) => t === C.tab) || [, []])[1]; if (cs.length > 1) subs = cs.map(([c, l]) => [c, `${VICON[c] || ""} ${l}`]); }
+  subs = subs.filter(([v]) => all((r) => inTab(r, C.tab) && inSub(r, v)));
+  const sw = $("#vpksubs"); sw.hidden = !subs.length;
+  sw.innerHTML = subs.length ? chip("data-vsub", "", C.tab === "Standout" ? "Every category" : `Every class`, cnt((r) => inTab(r, C.tab)), C.sub === "") + subs.map(([v, l]) => chip("data-vsub", v, l, cnt((r) => inTab(r, C.tab) && inSub(r, v)), C.sub === v)).join("") : "";
+  if (fcKey) { const f = $(`#vpkdlg ${fcKey}`) || $("#vpktabs .vpkchip.on"); if (f) f.focus(); }
+  const q = toks.join(" "), score = (r) => { const n = (r.type === "s" ? r.v.name : r.m.name).toLowerCase(); return !q ? 0 : n.startsWith(q) ? 0 : n.split(/[^a-z0-9']+/).some((w) => w.startsWith(toks[0])) ? 1 : n.includes(q) ? 2 : r.hit ? 4 : 3; };
+  const vis = C.rows.map((r, k) => k).filter((k) => { const r = C.rows[k]; return r.ok && inTab(r, C.tab) && inSub(r, C.sub); });
+  if (q) vis.sort((a, b) => score(C.rows[a]) - score(C.rows[b]) || a - b);
+  const keep = C.vis[C.act]; C.vis = vis;
+  const L = $("#vpklist"), on = new Set(vis); C.els.forEach((el, k) => { el.hidden = !on.has(k); });
+  vis.forEach((k) => { const el = C.els[k], r = C.rows[k]; L.append(el); if (r.type === "m") { const h = el.querySelector(".vpkhit"); h.hidden = !r.hit; if (r.hit) h.textContent = `Has version: ${r.hit.name}${r.hits > 1 ? ` (+${r.hits - 1} more)` : ""}`; } });
+  const tabName = C.tab === "" || (C.tab === "Standout" && !C.sub) ? "" : C.tab === "Other" ? " not in the menu" : ` in ${C.tab}${C.sub ? " › " + (C.tab === "Standout" ? (C.sub === "x" ? "Others" : STD_CATS[Number(C.sub)][0]) : vpkCls(C.sub)) : ""}`;
+  $("#vpkstat").innerHTML = vis.length ? `${plural(vis.length, C.tab === "Standout" ? "standout" : "vehicle")}${tabName}${q ? ` matching “${esc(C.q.trim())}”` : ""}` : `<b>Nothing${tabName}${q ? ` matches “${esc(C.q.trim())}”` : ""}.</b> ${q || C.tab ? '<button type="button" class="btn small" data-vpk="reset">Show every vehicle</button>' : ""}`;
+  vpkActive(Math.max(0, vis.indexOf(keep)), true);
+}
+function vpkActive(i, quiet) {
+  const C = VPK.cur; if (!C) return; const old = C.actEl; if (old) { old.classList.remove("act"); old.setAttribute("aria-selected", "false"); }
+  C.act = Math.max(0, Math.min(i, C.vis.length - 1)); const el = C.actEl = C.els[C.vis[C.act]], q = $("#vpkq");
+  if (!el) { q.removeAttribute("aria-activedescendant"); return; }
+  el.classList.add("act"); el.setAttribute("aria-selected", "true"); q.setAttribute("aria-activedescendant", el.id);
+  if (quiet !== false) { const L = $("#vpklist"), t = el.offsetTop; if (quiet === true && C.act === 0) L.scrollTop = 0; else if (t < L.scrollTop) L.scrollTop = t; else if (t + el.offsetHeight > L.scrollTop + L.clientHeight) L.scrollTop = t + el.offsetHeight - L.clientHeight; }
+}
+function vpkPick(k) {
+  const C = VPK.cur, r = C.rows[k]; if (!r) return;
+  const m = r.m, pre = r.type === "s" ? r.v : r.hit, [m0, l0] = (C.inp.value || "").split("|");
+  if (!m.vers.length) { vpkSet(m, null); return; }
+  vpkVersions(m, pre ? pre.id : m0 === m.id ? l0 || "" : m.stock ? "" : m.vers[0].id);
+}
+function vpkVersions(m, sel) {
+  const C = VPK.cur; C.model = m;
+  const pic = (src) => `<span class="vpkcimg">${src ? `<img src="${src}" alt="">` : '<span aria-hidden="true">🚘</span>'}</span>`;
+  const card = (v) => { const id = v ? v.id : "", k = v ? v.kind : "stock", dis = !v && !m.stock;
+    const tags = v ? [vpkB(`k-${k.replace(/[^a-z0-9]/g, "")}`, vpkKindName(k).toUpperCase()), v.parts ? vpkB("std", "★ real look") : "", v.unsure ? vpkB("warn", "look unconfirmed") : "", v.tested === false || (k === "police" && m.untested) ? vpkB("warn", "untested") : "", v.cat >= 0 ? vpkB("cat", STD_CATS[v.cat][0]) : "", v.std && C.O.sp[v.name] ? vpkB("own", "in save") : ""].join("") : vpkB("k-stock", "STANDARD") + (m.untested ? vpkB("warn", "untested") : "");
+    const about = v ? v.about || "" : dis ? "The plain model can't be made from this list yet: pick one of its versions." : C.kind === "swap" ? "The plain model. The car keeps its plate, spot and registration." : m.src === "copy" ? "The plain model, copied from a real game-written save (plate and look included)." : "The plain model from its stock configuration, with a fresh plate and a full tank.";
+    return `<label class="vpkcard${dis ? " dis" : ""}"><input type="radio" name="vpkver" value="${esc(id)}"${dis ? " disabled" : ""}${id === sel ? " checked" : ""}>${pic(v ? v.img || m.img : m.img)}<span class="vpkctext"><b>${esc(v ? vpkVName(v) : "Standard")}</b><small title="${esc(about)}">${esc(about)}</small><span class="vpktags">${tags}</span></span></label>`; };
+  const groups = []; m.vers.forEach((v) => { const g = groups.find((x) => x[0] === v.kind); if (g) g[1].push(v); else groups.push([v.kind, [v]]); });
+  const many = groups.length > 1;
+  $("#vpkstep2").innerHTML = `<div class="vpkvhead"><button type="button" class="btn small" data-vpk="back">◀ Back to the list</button><span class="vpkpic big">${m.img ? `<img src="${m.img}" alt="">` : "🚘"}</span><div><b>${esc(m.name)}</b><small>${esc(m.cl)} · ${m.stock ? "Standard + " : ""}${plural(m.vers.length, m.stock ? "other version" : "version")}</small></div></div>${C.kind === "swap" && C.O.own[m.id] ? '<p class="vpkwarn">This save already has a car of this model, and a swap won&#39;t make a second one: pick another model.</p>' : ""}
+<div class="vpkcards" role="radiogroup" aria-label="Version of ${esc(m.name)}">${card(null)}${groups.map(([k, L]) => `${many ? `<h4 class="vpkgh">${esc(vpkKindName(k))} <span class="dim">${L.length}</span></h4>` : ""}${L.map(card).join("")}`).join("")}</div>
+<div class="vpkfoot"><button type="button" class="btn" data-vpk="back">Back</button><button type="button" class="btn primary" data-vpk="use">Use this version</button></div>`;
+  $("#vpkstep1").hidden = true; $("#vpkstep2").hidden = false;
+  let r = $("#vpkstep2").querySelector('input[name="vpkver"]:checked'); if (!r) { r = $("#vpkstep2").querySelector('input[name="vpkver"]:not(:disabled)'); if (r) r.checked = true; }
+  if (r) { r.focus(); r.closest(".vpkcard").scrollIntoView({ block: "nearest" }); }
+}
+function vpkBack() { const C = VPK.cur; $("#vpkstep2").hidden = true; $("#vpkstep1").hidden = false; C.model = null; $("#vpkq").focus(); vpkActive(C.act); }
+function vpkUse() { const C = VPK.cur, r = $("#vpkstep2").querySelector('input[name="vpkver"]:checked'); if (!C || !C.model || !r) return;
+  vpkSet(C.model, r.value ? C.model.vers.find((v) => v.id === r.value) : null); }
+function vpkSet(m, v) {
+  const C = VPK.cur, inp = C.inp, btn = C.btn, img = (v && v.img) || m.img;
+  inp.value = v ? `${m.id}|${v.id}` : m.id; inp.dataset.label = v ? `${v.name} (${m.name})` : m.name;
+  btn.querySelector(".vpkbimg").innerHTML = img ? `<img src="${img}" alt="">` : "🚘";
+  btn.querySelector(".vpkbtxt").innerHTML = `<b>${esc(m.name)}</b><small>${v ? `${esc(vpkKindName(v.kind))}: ${esc(vpkVName(v))}` : m.vers.length ? `Standard · ${plural(m.vers.length, "other version")}` : esc(m.cl)}</small>`;
+  btn.setAttribute("aria-label", `${btn.dataset.label}: ${inp.dataset.label}. Change`); btn.classList.add("set");
+  $("#vpkdlg").close(); inp.dispatchEvent(new Event("change", { bubbles: true }));
+}
+function vpkEsc() { if (!VPK.cur) return; if (!$("#vpkstep2").hidden) vpkBack(); else $("#vpkdlg").close(); }
+function vpkClick(e) {
+  const C = VPK.cur; if (!C) return; const t = e.target;
+  if (t === $("#vpkdlg")) { const b = t.getBoundingClientRect(); if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) t.close(); return; } // backdrop click
+  const row = t.closest(".vpkrow"); if (row) { vpkActive(C.vis.indexOf(Number(row.dataset.k)), false); vpkPick(Number(row.dataset.k)); return; }
+  const b = t.closest("button"); if (!b) return;
+  if (b.dataset.vtab !== undefined) { C.tab = b.dataset.vtab; C.sub = ""; vpkFilter(); vpkActive(0, true); }
+  else if (b.dataset.vsub !== undefined) { C.sub = b.dataset.vsub; vpkFilter(); vpkActive(0, true); }
+  else if (b.dataset.vpk === "close") $("#vpkdlg").close();
+  else if (b.dataset.vpk === "back") vpkBack();
+  else if (b.dataset.vpk === "use") vpkUse();
+  else if (b.dataset.vpk === "reset") { C.tab = ""; C.sub = ""; C.q = ""; $("#vpkq").value = ""; vpkFilter(); $("#vpkq").focus(); }
+}
+function vpkKey(e) {
+  const C = VPK.cur; if (!C) return;
+  if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); vpkEsc(); return; }
+  if (!$("#vpkstep2").hidden) { if (e.key === "Enter" && e.target.name === "vpkver") { e.preventDefault(); vpkUse(); } else if (e.key === "Backspace" && e.target.name === "vpkver") { e.preventDefault(); vpkBack(); } return; }
+  const chip = e.target.closest && e.target.closest(".vpkchip");
+  if (chip && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { const L = [...chip.parentNode.children], n = L[(L.indexOf(chip) + (e.key === "ArrowRight" ? 1 : L.length - 1)) % L.length]; e.preventDefault(); n.focus(); return; }
+  const step = { ArrowDown: 1, ArrowUp: -1, PageDown: 8, PageUp: -8 }[e.key];
+  if (step && (e.target.id === "vpkq" || chip || e.target.id === "vpklist")) { e.preventDefault(); if (e.target.id !== "vpkq") $("#vpkq").focus(); vpkActive(C.act + step); return; }
+  if (e.key === "Enter" && e.target.id === "vpkq") { e.preventDefault(); if (C.vis.length) vpkPick(C.vis[C.act]); }
+}
+/* An Add / Park / Swap button whose field is empty opens the picker instead of doing nothing. */
+function vpkNeed(inp) { if (inp && inp.value) return false; const b = inp && inp.closest(".vpk") && inp.closest(".vpk").querySelector(".vpkbtn"); if (b) { vpkOpen(b); note("Pick a vehicle first."); } return true; }
 function dupBanner(js) {
   let D = []; try { D = G6.duplicateGuids(js); } catch (e) { return ""; } if (!D.length) return "";
   return `<div class="warnbox" style="margin-bottom:14px"><b>${D.length} item${D.length === 1 ? "" : "s"} share an ID with another record's item.</b> The game keeps only one of each pair, so the other vanishes in game (that's why tools, Adrenaline and throwable ammo added by the editor before 2 December didn't show up). Fix gives each one an ID of its own; then load the save again.<div class="row" style="margin-top:8px"><button class="btn small primary" type="button" data-act="fixguids">Fix ${D.length} duplicate ID${D.length === 1 ? "" : "s"}</button></div></div>`;
@@ -1633,7 +1807,7 @@ function pVehicles(js) {
 <div class="vname">${carIcon(v)}<b>${carName(v.car, v.modelHash)}</b> ${look(v).chip}${tsize.get(v.n) ? ` <span class="chip" title="Trunk space in stash bags">trunk ${tsize.get(v.n)}</span>` : ""}${v.owned ? "" : ' <span class="chip">not registered: won\'t stay</span>'}${v.damage ? ' <span class="chip">damaged</span>' : ""}${plates[v.plate] > 1 ? ' <span class="chip t">duplicate</span>' : ""}<br><span class="dim">${esc(v.car ? v.car.cls : "")}${who(v) ? ` · ${who(v)}` : ""}</span></div>${vstatBox(v)}
 <label class="vplate"><span class="dim">Plate</span><span class="mono">${esc(v.plate.replace(/\s+/g, " ").trim() || "—")}</span><button type="button" class="btn small" data-tab="plates" style="margin-top:2px">Edit in Plates</button></label>
 <details class="vact"><summary>Actions</summary>
-${v.owned ? `<div class="row">${vcat("swap", `sw-${v.n}`)}<select id="sw-${v.n}" class="lazy" data-opts="swap" aria-label="Swap this car for"><option>Loading…</option></select><button class="btn small" type="button" data-act="swapcar" data-n="${v.n}">Swap in</button></div><p class="hint">Turns this car into another model or a standout, keeping its plate, spot and registration.</p>` : ""}
+${v.owned ? `<div class="row">${vpkField("swap", `sw-${v.n}`, "Swap this car for", `Swap ${v.car ? v.car.name : "this car"} for…`)}<button class="btn small" type="button" data-act="swapcar" data-n="${v.n}">Swap in</button></div><p class="hint">Turns this car into another model or a standout, keeping its plate, spot and registration.</p>` : ""}
 ${!v.owned && DANGER() && G6.canRegister(v) ? `<div class="row"><button class="btn small primary" type="button" data-act="register" data-n="${v.n}">Register to Jason</button></div><div class="hint desc"><p>Adds it to Jason's owned cars, the way Garlic does for a car parked outside.</p><p class="foot">Unconfirmed: in one test the registered car was gone in game. To keep a car for sure, use ☆ to copy it into the story car's place.</p></div>` : ""}
 ${!v.owned && !G6.canRegister(v) ? '<p class="hint">This model can\'t be registered yet.</p>' : ""}
 ${!isP(v) && P && P.n >= 0 ? '<p class="hint">☆ copies this exact car (look, parts, plate) into the story car\'s place. The story car becomes this one; this car stays where it is too.</p>' : ""}
@@ -1642,17 +1816,17 @@ ${look(v).n ? `<div class="row"><button class="btn small" type="button" data-act
   const pv = P && P.n >= 0 ? V[P.n] : null;
   const primCard = `<section class="card primcard"><h3><span class="star on" aria-hidden="true">★</span> Primary story car</h3>
 ${pv ? `<p>${carIcon(pv)}<b style="font-size:20px">${carName(pv.car, pv.modelHash)}</b> ${look(pv).chip} <span class="mono dim">${esc(pv.plate.trim())}</span>${look(pv).n ? ` <button class="btn small" type="button" data-act="vreset" data-n="${pv.n}">Reset to stock</button>` : ""}</p>
-<div class="row">${vcat("swap", "primto")}<select id="primto" aria-label="Swap in a vehicle as the primary story car">${swapOpts()}</select><button class="btn primary" type="button" data-act="swapcar" data-n="${pv.n}" data-sel="primto">Swap in</button></div>
-<div class="hint desc"><p>The car the story treats as yours: the one waiting by the safehouse before garages and second cars unlock.</p><ul><li><b>Swap in</b> replaces it in place, so the story keeps it: pick a kind, then a <b>stock</b> or <b>custom</b> standout model (★ = its real look is known)</li><li>The old car's mod-shop parts come off in the swap</li><li>To make a car below the story car, tap its ☆: its exact record is copied here</li></ul><p class="foot">The game ties the story to this slot, not to a car; moving the story to another slot doesn't hold (tested 2 December). Experimental: keep your original zip.</p></div>`
+<div class="row">${vpkField("swap", "primto", "Vehicle to swap in as the primary story car", "Swap in a new primary story car")}<button class="btn primary" type="button" data-act="swapcar" data-n="${pv.n}" data-sel="primto">Swap in</button></div>
+<div class="hint desc"><p>The car the story treats as yours: the one waiting by the safehouse before garages and second cars unlock.</p><ul><li><b>Swap in</b> replaces it in place, so the story keeps it: pick a vehicle, then its version (Standard, or a standout; ★ real look = its paint and parts are known)</li><li>The old car's mod-shop parts come off in the swap</li><li>To make a car below the story car, tap its ☆: its exact record is copied here</li></ul><p class="foot">The game ties the story to this slot, not to a car; moving the story to another slot doesn't hold (tested 2 December). Experimental: keep your original zip.</p></div>`
     : P ? '<p class="hint">The game names a primary car, but it has no saved record here.</p>' : '<p class="hint">This save has no primary-car record yet.</p>'}</section>`;
   const garageCard = (g) => { if (!g.owned) return `<section class="card garage locked"><h3>🔒 ${esc(g.name)}</h3><p class="dim">Locked: not owned in this save yet. The story or a purchase unlocks it.</p></section>`;
     const cars = V.filter((v) => v.garage && v.garage.hash === g.hash), lost = O.filter((o) => o.spot === g.hash), full = cars.length + lost.length > 0;
     return `<section class="card garage"><h3>${esc(g.name)} <span class="dim" style="font-size:14px">${cars.length + lost.length} car${cars.length + lost.length === 1 ? "" : "s"}</span></h3>${cars.map(row).join("")}${lost.map((o) => `<div class="vcar"><span class="star" aria-hidden="true">☆</span><div class="vname">${o.car ? carName(o.car) : "Unknown model"} <span class="chip">no saved record</span></div></div>`).join("")}
-${full ? "" : `<p class="dim">Empty</p><details class="vact"><summary>Park a car here</summary><div class="row">${vcat("add", `park-${g.hash}`)}<select id="park-${g.hash}" class="lazy" data-opts="add" aria-label="Vehicle to park in ${esc(g.name)}"><option>Loading…</option></select><button class="btn small primary" type="button" data-act="parkcar" data-place="${g.hash}">Park it here</button></div></details>`}</section>`; };
+${full ? "" : `<p class="dim">Empty</p><details class="vact"><summary>Park a car here</summary><div class="row">${vpkField("add", `park-${g.hash}`, `Vehicle to park in ${g.name}`, `Park a vehicle in ${g.name}`)}<button class="btn small primary" type="button" data-act="parkcar" data-place="${g.hash}">Park it here</button></div></details>`}</section>`; };
   return `${dupBanner(js)}${primCard}${trunkCard}
 <h2 class="vsec">Outside <span class="dim">${outside.length}</span></h2>
 <div class="vlist">${outside.length ? outside.map(row).join("") : '<p class="dim">No cars outside.</p>'}</div>
-<details class="vact" style="margin-top:10px"><summary>Add a car outside</summary><div class="row">${vcat("add", "park-outside")}<select id="park-outside" class="lazy" data-opts="add" aria-label="Vehicle to add outside"><option>Loading…</option></select><button class="btn small primary" type="button" data-act="parkcar" data-place="outside">Add it outside</button></div><p class="hint">Police, special and other versions: More vehicle options, below.</p></details>
+<details class="vact" style="margin-top:10px"><summary>Add a car outside</summary><div class="row">${vpkField("add", "park-outside", "Vehicle to add outside", "Add a vehicle outside")}<button class="btn small primary" type="button" data-act="parkcar" data-place="outside">Add it outside</button></div><p class="hint">Aircraft and untested builds: More vehicle options, below.</p></details>
 <h2 class="vsec">Garages <span class="dim">${G.length} owned</span></h2>
 <div class="ggrid">${G.map(garageCard).join("")}</div>${propsCard(js)}
 ${guess ? '<p class="hint">* Name from the SaveRift catalog; the others match Garlic Saves\' car list.</p>' : ""}${dup ? '<p class="hint">Two records share a plate, model and garage: that vehicle was duplicated in this save.</p>' : ""}
@@ -2016,7 +2190,7 @@ document.addEventListener("click", (ev) => {
   const t = ev.target.closest("button,[data-rec]");
   if (!t) return;
   if (!$("#busy").hidden) { ev.preventDefault(); return; } // keyboard "clicks" while an edit is running
-  if (t.closest(".vpick") && /^(vpick|vtab|vtile|vveh)$/.test(t.dataset.act || "")) { vpickAct(t); return; }
+  if (t.dataset.act === "vpk" && t.closest(".vpk")) { vpkOpen(t); return; }
   if (t.dataset.tab && t.tagName === "BUTTON") go(t.dataset.tab);
   else if (t.dataset.mset !== undefined) { moneySet(Number(t.dataset.rec), t.dataset.acct, Number(t.dataset.mset)); }
   else if (t.dataset.autopick) { S.file = t.dataset.autopick; S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; setTab(S.view === "all" ? S.tab : "overview"); render();
@@ -2049,8 +2223,8 @@ document.addEventListener("click", (ev) => {
     render(); note(`Copied ${ok} change${ok === 1 ? "" : "s"} to ${others.length} save${others.length === 1 ? "" : "s"}${bad ? `; ${bad} didn't fit and were skipped` : ""}`, bad ? "bad" : "good");
   }
   else if (t.dataset.act === "wpart") { const { who, spec, w, slot } = t.dataset, part = Number($(`#wp-${who}-${w}-${slot}`).value); edit(S.file, (js) => { const r = G6.setWeaponPart(js, who, spec, Number(slot), part); return `${who === "lucia" ? "Lucia" : "Jason"}'s ${r.weapon}: ${r.slot} ${r.from ? `${r.from} → ` : ""}${r.to}`; }); }
-  else if (t.dataset.act === "swapcar") { const n = Number(t.dataset.n), sel = $(`#${t.dataset.sel || "sw-" + n}`), [m, lk] = sel.value.split("|"); if (!m || m === "Loading…") return;
-    { const v0 = G6.vehicles(cur())[n], to = (sel.selectedOptions[0] || {}).textContent || m; if (!confirm(`Swap ${v0 ? carName(v0.car, v0.modelHash).replace(/<[^>]+>/g, "") : "this car"} for ${to.trim()}?\n\nIts plate, spot and owner stay. Its mod-shop parts (paint, rims, kits) are taken off. You can undo this from Changes.`)) return; } const ref = carRef(cur(), n); edit(S.file, (js) => { const r = G6.replaceVehicle(js, carAt(js, ref), m, lk || ""); return `Swapped ${r.from} (${r.plate.trim()}) for ${r.to}${r.built ? ", built" : ""}; ${r.cleared ? `${r.cleared} old mod-shop parts taken off; ` : ""}${r.tracking} tracking entr${r.tracking === 1 ? "y" : "ies"} moved`; }); }
+  else if (t.dataset.act === "swapcar") { const n = Number(t.dataset.n), sel = $(`#${t.dataset.sel || "sw-" + n}`); if (vpkNeed(sel)) return; const [m, lk] = sel.value.split("|");
+    { const v0 = G6.vehicles(cur())[n], to = sel.dataset.label || m; if (!confirm(`Swap ${v0 && v0.car ? v0.car.name : "this car"} for ${to.trim()}?\n\nIts plate, spot and owner stay. Its mod-shop parts (paint, rims, kits) are taken off. You can undo this from Changes.`)) return; } const ref = carRef(cur(), n); edit(S.file, (js) => { const r = G6.replaceVehicle(js, carAt(js, ref), m, lk || ""); return `Swapped ${r.from} (${r.plate.trim()}) for ${r.to}${r.built ? ", built" : ""}; ${r.cleared ? `${r.cleared} old mod-shop parts taken off; ` : ""}${r.tracking} tracking entr${r.tracking === 1 ? "y" : "ies"} moved`; }); }
   else if (t.dataset.act === "trunks10") { if (!confirm("Give every registered car a 10-bag trunk?\n\nNot tested on a PS5 yet: keep your original zip. You can undo this from Changes.")) return; edit(S.file, (js) => { const r = G6.setTrunks(js, 10); return `Trunk space: ${r.changed} car${r.changed === 1 ? "" : "s"} now hold 10 bags`; }, { cat: "Vehicles" }); }
   else if (t.dataset.act === "vreset") { if (!confirm("Take off this car's mod-shop parts (paint, rims, kits) and put it back to its own stock look? You can undo this from Changes.")) return; const ref = carRef(cur(), Number(t.dataset.n)); edit(S.file, (js) => { const r = G6.resetVehicleParts(js, carAt(js, ref)); return `${r.name}: ${r.removed} mod-shop part${r.removed === 1 ? "" : "s"} taken off, back to its own look`; }); }
   else if (t.dataset.act === "fixguids") { edit(S.file, (js) => { const r = G6.fixDuplicateGuids(js); return `Gave ${r.fixed} row${r.fixed === 1 ? "" : "s"} a new ID: ${r.names.slice(0, 8).join(", ")}${r.names.length > 8 ? "…" : ""}`; }); }
@@ -2058,7 +2232,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "giveprop") { const id = t.dataset.id, x = !!t.dataset.x, p = (G6.properties(cur()).list || []).find((q) => q.id === id); if (!p) return;
     if (x && !confirm(`Give ${p.label}?\n\n${p.story ? "The story normally gives this one" : "The game doesn't sell this one"}, and giving it hasn't been tried in game (Save Garage marks it experimental). Keep your original zip. You can undo this from Changes.`)) return;
     edit(S.file, (js) => { const r = G6.giveProperty(js, id, { experimental: x }); return `Property given: ${r.label}${r.ledger && r.ledger.entry ? ", with a $0 Real Estate entry" : ""}${x ? (p.story ? " (story only, untested)" : " (not sold in game, untested)") : " (experimental)"}`; }, { cat: "Vehicles" }); }
-  else if (t.dataset.act === "parkcar") { const to = t.dataset.place, sel = $(`#park-${to}`), [m, lk] = sel.value.split("|"); if (!m || m === "Loading…") return; edit(S.file, (js) => { const x = G6.addVehicle(js, m, to === "outside" ? "outside" : Number(to), Date.now(), lk || ""); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built from stock${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
+  else if (t.dataset.act === "parkcar") { const to = t.dataset.place, sel = $(`#park-${to}`); if (vpkNeed(sel)) return; const [m, lk] = sel.value.split("|"); edit(S.file, (js) => { const x = G6.addVehicle(js, m, to === "outside" ? "outside" : Number(to), Date.now(), lk || ""); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built ${lk ? "as that version" : "from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
   else if (t.dataset.act === "vaccess") { const l = Number(t.dataset.level); edit(S.file, (js) => `Vehicle access stage set to ${G6.setVehicleAccess(js, l).level}`); }
   else if (t.dataset.act === "modset") { const { rec, row, main } = t.dataset, part = Number($(`#mod-${rec}-${row}-${main}`).value); edit(S.file, (js) => { const r = G6.setVehicleMod(js, Number(rec), Number(row), Number(main), part); return `Mod shop: ${r.from} → ${r.to}${r.record ? " (the car's own paint parts swapped too)" : ""}`; }); }
   else if (t.dataset.act === "modadd") { const { rec, row, slot } = t.dataset, part = Number($(`#modadd-${rec}-${row}-${slot}`).value); edit(S.file, (js) => { const r = G6.addVehicleMod(js, Number(rec), Number(row), Number(slot), part); return `Mod shop: added ${r.name}`; }); }
@@ -2092,7 +2266,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "cheatsall") { const story = !!($("#cheatstory") && $("#cheatstory").checked); edit(S.file, (js) => `Unlocked ${G6.unlockCheats(js, "all", story)} cheats${story ? ", usable before the story ends" : ""}`); }
   else if (t.dataset.act === "cheat") { const id = t.dataset.id, story = $("#cheatstory").checked; edit(S.file, (js) => { G6.unlockCheats(js, [id], story); return `Unlocked cheat: ${G6.cheats(js).list.find((x) => x.id === id).name}`; }); }
   else if (t.dataset.act === "addammo") { const r = Number(t.dataset.rec), sel = $(`#addammo${r}`), q = Number(($(`#addammoq${r}`).value || "").replace(/[,\s]/g, "")); edit(S.file, (js) => { const x = G6.addAmmo(js, r, Number(sel.value), q); return `${recName(r)}: added ${x.label} ammo × ${x.qty}`; }); }
-    else if (t.dataset.act === "addcar") { const m = $("#addcar").value, to = $("#addcarto").value; edit(S.file, (js) => { const [mm, lk] = m.split("|"), x = G6.addVehicle(js, mm, to === "outside" ? "outside" : Number(to), Date.now(), lk || $("#addver").value); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built${$("#addver").value ? " as that version" : " from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
+    else if (t.dataset.act === "addcar") { if (vpkNeed($("#addcar"))) return; const m = $("#addcar").value, to = $("#addcarto").value; edit(S.file, (js) => { const [mm, lk] = m.split("|"), x = G6.addVehicle(js, mm, to === "outside" ? "outside" : Number(to), Date.now(), lk || ""); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built${lk ? " as that version" : " from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
   else if (t.dataset.act === "register") { const ref = carRef(cur(), Number(t.dataset.n)); edit(S.file, (js) => { const x = G6.registerVehicle(js, carAt(js, ref)); return `Registered ${x.model} to ${x.who} (experimental)`; }); }
   else if (t.dataset.act === "ammoall") { edit(S.file, (js) => { const out = []; for (const r of recOrder(G6.playerRecords(js))) { try { const d = G6.fillAmmo(js, r); if (d.length) out.push(`${plural(d.length, "type")} filled on ${recName(r)}`); } catch (e) {} }
       for (const who of ["jason", "lucia"]) { try { const a = G6.addMissingAmmo(js, who); if (a.length) out.push(`${who === "lucia" ? "Lucia" : "Jason"}: added ${a.join(", ")}`); } catch (e) {} }
@@ -2129,11 +2303,9 @@ document.addEventListener("click", (ev) => {
 });
 document.addEventListener("change", (ev) => {
   const t = ev.target, a = t.dataset.act;
-  if (t.tagName === "SELECT" && t.id) { const box = document.querySelector(`.vpick[data-for="${t.id}"]`); if (box) vchosen(box, t); }
   if (t.id === "file") { if (t.files.length) load(t.files); t.value = ""; }
   else if (t.id === "target") { if (!t.value) return; S.file = t.value; S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; S.findQ = ""; note(`Editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.`, "good"); render(); }
   else if (/^addammo\d$/.test(t.id)) { const q = $(`#addammoq${t.id.slice(-1)}`); if (q) q.value = t.selectedOptions[0].dataset.q; }
-  else if (t.id === "addcar") { const c = G6.addableCars().find((x) => x.id === t.value.split("|")[0]); $("#addver").innerHTML = t.value.includes("|") ? '<option value="">(standout picked)</option>' : verOpts(c); }
   else if (a === "pocketset") { const { who, item } = t.dataset, q = Math.floor(Number(t.value)); if (!(q >= 1)) { note("An amount is at least 1."); return; } edit(S.file, (js) => { const r = G6.addPocketItem(js, who, Number(item), q); return `${who === "lucia" ? "Lucia" : "Jason"}: ${r.name} ${r.qty}${r.qty < q ? " (the game's limit)" : ""}`; }); }
   else if (a === "itemqty") { const { who, row } = t.dataset; edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: amount set to ${G6.setItemQty(js, who, row, t.value)}`); }
   else if (t.id === "statnamed") { S.statNamed = t.checked; fillStats(); }
