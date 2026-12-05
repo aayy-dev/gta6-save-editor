@@ -2,8 +2,10 @@
 
 Created by **StarOcean101**.
 
-> ## ⬇️ [Download the editor: GTA6-Save-Editor.html](https://github.com/Starocean101/Grand-theft-auto-6-game-save-editor-/releases/latest/download/GTA6-Save-Editor.html)
-> [![Downloads](https://img.shields.io/github/downloads/Starocean101/Grand-theft-auto-6-game-save-editor-/total?label=downloads&color=ff5fa8)](https://github.com/Starocean101/Grand-theft-auto-6-game-save-editor-/releases)
+> ## 🌐 [Use it online: aayy-dev.github.io/gta6-save-editor](https://aayy-dev.github.io/gta6-save-editor/)
+>
+> ## ⬇️ [Download the editor: GTA6-Save-Editor.html](https://github.com/aayy-dev/gta6-save-editor/releases/latest/download/GTA6-Save-Editor.html)
+> [![Downloads](https://img.shields.io/github/downloads/aayy-dev/gta6-save-editor/total?label=downloads&color=ff5fa8)](https://github.com/aayy-dev/gta6-save-editor/releases)
 >
 > That one file *is* the whole GTA 6 save editor. Tap the link above to download the newest version, then open it in any browser on your phone, tablet or computer. Nothing to install, and it works offline. (The same file is also at [GTA6-Save-Editor.html](GTA6-Save-Editor.html) in this repository, but downloads from there aren't counted.)
 > Everything else in this repository (`src`, `data`, `tools`, `research`) is only the source it's built from. You don't need any of it to use the editor.
