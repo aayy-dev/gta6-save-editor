@@ -1065,7 +1065,11 @@ const G6 = (() => {
      or what a full refill leaves in a real save (Save Garage 1.36's table). */
   const AMMO_FULL = { ammo_pistol: 100, ammo_shotgun: 100, ammo_marksman: 120, ammo_rifle: 300, ammo_sniper: 80, ammo_revolver: 100, ammo_smg: 300, ammo_mg: 200, ammo_minigun: 300, ammo_sporting: 200, ammo_special_stun: 12 }; // stun charges: Vice Editor's stack limit
   const AMMO_FULL_H = new Map(Object.entries(AMMO_FULL).map(([k, v]) => [joaat(k) >>> 0, v]));
-  function ammoFull(hash) { return AMMO_FULL_H.get(hash >>> 0); }
+  /* Throwables and launchers have no "full load" figure; their full amount is the item's stack limit (Vice Editor's
+     table: grenades, molotovs, flash grenades and sticky bombs 5, RPG 5, grenade launcher 12...). */
+  function ammoFull(hash) { const h = hash >>> 0; if (AMMO_FULL_H.has(h)) return AMMO_FULL_H.get(h);
+    const n = name(h) || ""; if (!/^ammo_(thrown|molotov|launched|special)/.test(n)) return undefined;
+    const x = (ITEMDATA.ammo || []).find((a) => parseInt(a[0], 16) >>> 0 === h); return x ? x[2] : undefined; }
   function fillAmmo(js, rec) { const out = []; ammo(js, rec).forEach((a) => { const h = a.hash !== undefined ? a.hash : a.item, f = ammoFull(h); if (f && Number(a.qty) < f) { setAmmo(js, rec, a.i, f); out.push(`${a.label} ${f}`); } }); return out; }
   function ammoTypes() { return AMMO_TYPES; }
   function missingAmmo(js, rec) {
@@ -1572,10 +1576,14 @@ const G6 = (() => {
     const specs = arr(ped.$0xc500ddf4.$0xbe8e255c).map((x) => name(Number(x) >>> 0) || "").filter(Boolean);
     const v = invRaw(js, nth), have = new Set(); for (let r = 0; r < v.n(); r++) if (v.slot(r) === 0xb0117842) have.add(v.item(r));
     const out = new Map();
+    /* The four throwables are armed by their ammo row alone (no weapon row), so a character missing a row has none of
+       that throwable: on a PS5 Jason had no grenade row and showed grenades 0/5, Lucia had no molotov row. */
+    for (const a of THROWN_AMMO) specs.push(`weaponspec_${a}`);
     for (const sp of specs) for (const [k, a] of WEAPON_AMMO) if (sp.includes(k)) { const h = joaat(a) >>> 0; if (!have.has(h) && !out.has(h)) {
       const cap = (ITEMDATA.ammo.find((x) => parseInt(x[0], 16) >>> 0 === h) || [0, pretty(a), 5]); out.set(h, { item: h, name: cap[1], qty: cap[2], weapon: pretty(sp.replace(/^weaponspec_|_default$/g, "")) }); } }
     return [...out.values()];
   }
+  const THROWN_AMMO = ["thrown_grenade", "thrown_molotov", "thrown_flashbang", "thrown_bomb"];
   function addMissingAmmo(js, who) {
     const list = missingAmmo(js, who); if (!list.length) return [];
     const nth = WHO_INV[who], v = invRaw(js, nth), root = charRoot(js, nth); if (!root) throw new Error("character root not found");
@@ -3911,8 +3919,8 @@ ${ADV() ? `<label class="check">Criminal profile (−100 to 0.25) <input class="
 <section class="card" style="margin-top:18px"><h3>Together & world</h3>
 ${pl ? `${ADV() ? `<label class="check">Relationship (${pl.relMin} to ${pl.relMax}${pl.relLocked ? ", locked by the story" : ""}) <input class="q" data-act="relationship" value="${pl.relationship}" inputmode="numeric"${pl.relLocked ? " disabled" : ""}></label>` : `<span>Relationship: ${pl.relationship}${pl.relLocked ? " (locked by the story)" : ""}</span>`}${pl.relLocked || pl.relationship >= 100 ? "" : ` <button class="btn small" type="button" data-act="relmax" title="Sets the relationship to 100, past the story's cap of ${pl.relMax}, the way Garlic Saves' 4/4 edit does">Max (100, 4/4)</button>`}` : ""}
 ${ADV() ? `<label class="check">Time of day <input class="q" data-act="time" value="${String(w.hour).padStart(2, "0")}:${String(w.minute).padStart(2, "0")}" aria-label="Time of day, hh:mm"></label> <span class="dim">(applies when you leave the box)</span>` : ""}
-${(() => { const L = G6.location(js); if (!L || !ADV()) return ""; const P = [["Safehouse (your manual saves)", "-2353.04,-5530.98,7.00"], ["Second spot in your saves", "-1849.80,-2906.55,4.87"], ["Inland spot from another save", "-5279.73,3576.46,64.97"], ["Chapter 4 save's spot", "1643.57,1745.54,2.94"]];
-  return `<div style="margin:12px 0 4px"><p><b>Location</b> <span class="dim">· playing as ${esc(L.character === "lucia" ? "Lucia" : L.character === "jason" ? "Jason" : L.character)}</span></p><div class="hint desc"><p>Setting a location moves both copies the save keeps, as ViceHex does:</p><ul><li>where the player stands</li><li>the spawn point${L.spawn ? ` (now ${L.spawn.x.toFixed(1)}, ${L.spawn.y.toFixed(1)}, ${L.spawn.z.toFixed(1)})` : ""}</li></ul><p class="foot">Not a live teleport. Autosaves keep wherever you were; manual saves load at the safehouse. Loading somewhere else is untested: pick ground you know, and test on a copy.</p></div>
+${(() => { const L = G6.location(js); if (!L || !ADV()) return ""; const P = [["Key Lento, near Jason's Chapter 1 house (gone after Chapter 1)", "-2353.04,-5530.98,7.00"], ["Near Hamlet (red warehouse)", "-1849.80,-2906.55,4.87"], ["Inland spot from another save", "-5279.73,3576.46,64.97"], ["Chapter 4 save's spot", "1643.57,1745.54,2.94"]];
+  return `<div style="margin:12px 0 4px"><p><b>Location</b> <span class="dim">· playing as ${esc(L.character === "lucia" ? "Lucia" : L.character === "jason" ? "Jason" : L.character)}</span></p><div class="hint desc"><p>Setting a location moves both copies the save keeps, as ViceHex does:</p><ul><li>where the player stands</li><li>the spawn point${L.spawn ? ` (now ${L.spawn.x.toFixed(1)}, ${L.spawn.y.toFixed(1)}, ${L.spawn.z.toFixed(1)})` : ""}</li></ul><p class="foot">Not a live teleport. The Key Lento spot is PS5-tested on a Chapter 5 save: it loads, but 0.15–0.2 mi from Jason's old house, which the story takes away after Chapter 1, so it's no safehouse later on. The editor doesn't know the later safehouses' positions yet. Other spots are untested: pick ground you know, and test on a copy.</p></div>
 ${L.editable ? `<div class="row"><label class="check">x <input class="q" id="locx" value="${L.spawn.x}" inputmode="decimal"></label><label class="check">y <input class="q" id="locy" value="${L.spawn.y}" inputmode="decimal"></label><label class="check">z <input class="q" id="locz" value="${L.spawn.z}" inputmode="decimal"></label><button class="btn small" type="button" data-act="loc">Set location</button></div>
 <div class="row">${P.map(([n, v]) => `<button class="btn small" type="button" data-act="locpreset" data-xyz="${v}">${esc(n)}</button>`).join("")}</div>` : `<p class="dim">Can't be moved in this file: ${esc(L.why)}.</p>`}</div>`; })()}
 ${(() => { const g = G6.gyms(js), left = g.filter((x) => !x.owned); return `<p style="margin:12px 0 4px">Gym memberships: ${g.length - left.length} of ${g.length}${left.length ? ` <button class="btn small" type="button" data-act="gyms">Add ${left.length}</button>` : ""}</p><p class="hint">Ajax and Dynamix memberships have been seen in real saves; the other six are named from the game's text.</p>`; })()}
@@ -4584,7 +4592,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "addammo") { const r = Number(t.dataset.rec), sel = $(`#addammo${r}`), q = Number(($(`#addammoq${r}`).value || "").replace(/[,\s]/g, "")); edit(S.file, (js) => { const x = G6.addAmmo(js, r, Number(sel.value), q); return `${recName(r)}: added ${x.label} ammo × ${x.qty}`; }); }
     else if (t.dataset.act === "addcar") { const m = $("#addcar").value, to = $("#addcarto").value; edit(S.file, (js) => { const [mm, lk] = m.split("|"), x = G6.addVehicle(js, mm, to === "outside" ? "outside" : Number(to), Date.now(), lk || $("#addver").value); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built${$("#addver").value ? " as that version" : " from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
   else if (t.dataset.act === "register") { const ref = carRef(cur(), Number(t.dataset.n)); edit(S.file, (js) => { const x = G6.registerVehicle(js, carAt(js, ref)); return `Registered ${x.model} to ${x.who} (experimental)`; }); }
-  else if (t.dataset.act === "ammoall") { edit(S.file, (js) => { const out = []; for (const r of recOrder(G6.playerRecords(js))) { try { const d = G6.fillAmmo(js, r); if (d.length) out.push(`${d.length} types filled on ${recName(r)}`); } catch (e) {} }
+  else if (t.dataset.act === "ammoall") { edit(S.file, (js) => { const out = []; for (const r of recOrder(G6.playerRecords(js))) { try { const d = G6.fillAmmo(js, r); if (d.length) out.push(`${plural(d.length, "type")} filled on ${recName(r)}`); } catch (e) {} }
       for (const who of ["jason", "lucia"]) { try { const a = G6.addMissingAmmo(js, who); if (a.length) out.push(`${who === "lucia" ? "Lucia" : "Jason"}: added ${a.join(", ")}`); } catch (e) {} }
       return out.length ? `Ammo: ${out.join("; ")}` : "Ammo: already full"; }); }
   else if (t.dataset.act === "moneyrows") { const r = Number(t.dataset.rec); edit(S.file, (js) => { const x = G6.removeExtraMoneyRows(js, r); return x.removed ? `${recName(r)}: removed ${x.removed} extra money rows (${Object.keys(x.after).filter((k) => x.after[k] !== x.before[k]).map((k) => `${k === "checking" ? "BuckMe" : "Family Savings"} ${usd(x.before[k])} → ${usd(x.after[k])}`).join(", ")})` : `${recName(r)}: no extra money rows`; }); }

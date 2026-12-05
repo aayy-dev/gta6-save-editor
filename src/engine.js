@@ -596,7 +596,11 @@ const G6 = (() => {
      or what a full refill leaves in a real save (Save Garage 1.36's table). */
   const AMMO_FULL = { ammo_pistol: 100, ammo_shotgun: 100, ammo_marksman: 120, ammo_rifle: 300, ammo_sniper: 80, ammo_revolver: 100, ammo_smg: 300, ammo_mg: 200, ammo_minigun: 300, ammo_sporting: 200, ammo_special_stun: 12 }; // stun charges: Vice Editor's stack limit
   const AMMO_FULL_H = new Map(Object.entries(AMMO_FULL).map(([k, v]) => [joaat(k) >>> 0, v]));
-  function ammoFull(hash) { return AMMO_FULL_H.get(hash >>> 0); }
+  /* Throwables and launchers have no "full load" figure; their full amount is the item's stack limit (Vice Editor's
+     table: grenades, molotovs, flash grenades and sticky bombs 5, RPG 5, grenade launcher 12...). */
+  function ammoFull(hash) { const h = hash >>> 0; if (AMMO_FULL_H.has(h)) return AMMO_FULL_H.get(h);
+    const n = name(h) || ""; if (!/^ammo_(thrown|molotov|launched|special)/.test(n)) return undefined;
+    const x = (ITEMDATA.ammo || []).find((a) => parseInt(a[0], 16) >>> 0 === h); return x ? x[2] : undefined; }
   function fillAmmo(js, rec) { const out = []; ammo(js, rec).forEach((a) => { const h = a.hash !== undefined ? a.hash : a.item, f = ammoFull(h); if (f && Number(a.qty) < f) { setAmmo(js, rec, a.i, f); out.push(`${a.label} ${f}`); } }); return out; }
   function ammoTypes() { return AMMO_TYPES; }
   function missingAmmo(js, rec) {
@@ -1103,10 +1107,14 @@ const G6 = (() => {
     const specs = arr(ped.$0xc500ddf4.$0xbe8e255c).map((x) => name(Number(x) >>> 0) || "").filter(Boolean);
     const v = invRaw(js, nth), have = new Set(); for (let r = 0; r < v.n(); r++) if (v.slot(r) === 0xb0117842) have.add(v.item(r));
     const out = new Map();
+    /* The four throwables are armed by their ammo row alone (no weapon row), so a character missing a row has none of
+       that throwable: on a PS5 Jason had no grenade row and showed grenades 0/5, Lucia had no molotov row. */
+    for (const a of THROWN_AMMO) specs.push(`weaponspec_${a}`);
     for (const sp of specs) for (const [k, a] of WEAPON_AMMO) if (sp.includes(k)) { const h = joaat(a) >>> 0; if (!have.has(h) && !out.has(h)) {
       const cap = (ITEMDATA.ammo.find((x) => parseInt(x[0], 16) >>> 0 === h) || [0, pretty(a), 5]); out.set(h, { item: h, name: cap[1], qty: cap[2], weapon: pretty(sp.replace(/^weaponspec_|_default$/g, "")) }); } }
     return [...out.values()];
   }
+  const THROWN_AMMO = ["thrown_grenade", "thrown_molotov", "thrown_flashbang", "thrown_bomb"];
   function addMissingAmmo(js, who) {
     const list = missingAmmo(js, who); if (!list.length) return [];
     const nth = WHO_INV[who], v = invRaw(js, nth), root = charRoot(js, nth); if (!root) throw new Error("character root not found");
