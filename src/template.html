@@ -661,10 +661,14 @@ function finishCard(js) {
 }
 function gunsCard(js) {
   let g; try { g = G6.guns(js); } catch (e) { return ""; }
-  return `<section class="card" style="margin-top:18px"><h3>Add guns</h3><p class="hint">Adds a weapon the character doesn't have, written the way the game writes a gun it gives you: the gun, its standard kit and parts, the owned-weapons history and the compendium. Plain chips are kits seen in real saves (Save Garage 1.36.2 and the stock-kit table). Chips marked * are built from part names only and haven't been confirmed in game. Guns come without ammo; the grenade and sticky bomb come with 5 and 4. Experimental: keep your original zip.</p>
-<div class="cols">${g.map((c) => { const can = c.offered.filter((x) => !x.owned), safe = can.filter((x) => x.tested); return `<div><h3 style="font-size:15px">${c.who === "lucia" ? "Lucia" : "Jason"}: ${c.offered.length - can.length} of ${c.offered.length}</h3>
-<p>${c.offered.map((x) => x.owned ? `<span class="chip">${esc(x.label)}${x.tested ? "" : "*"}</span>` : `<span class="chip t" title="Not owned yet">${esc(x.label)}${x.tested ? "" : "*"}</span>`).join(" ")}</p><p class="hint">Pink: not owned yet. * not yet seen in a real save.</p>
-<div class="row">${safe.length ? `<button class="btn primary" type="button" data-act="addguns" data-who="${c.who}" data-which="seen">Add all ${safe.length} tested guns</button>` : ""}${can.length > safe.length ? `<button class="btn" type="button" data-act="addguns" data-who="${c.who}" data-which="all">Add all ${can.length} missing</button>` : ""}${can.length ? "" : '<span class="dim">Has them all.</span>'}</div></div>`; }).join("")}</div></section>`;
+  const nm = (w) => (w === "lucia" ? "Lucia" : "Jason"), miss = new Map();
+  for (const c of g) for (const x of c.offered) if (!x.owned) { const m = miss.get(x.spec) || { label: x.label, tested: x.tested, who: [] }; m.who.push(c.who); miss.set(x.spec, m); }
+  const list = [...miss.values()].sort((a, b) => a.label.localeCompare(b.label)), untested = list.filter((x) => !x.tested).length;
+  const chips = list.map((x) => `<span class="chip t">${esc(x.label)}${x.tested ? "" : "*"}${x.who.length < g.length ? ` <span class="dim">· ${nm(x.who[0])} only</span>` : ""}</span>`).join(" ");
+  const per = ADV() ? g.filter((c) => c.offered.some((x) => !x.owned)).map((c) => `<button class="btn" type="button" data-act="addguns" data-who="${c.who}" data-which="all">${nm(c.who)} only (${c.offered.filter((x) => !x.owned).length})</button>`).join("") : "";
+  return `<section class="card" style="margin-top:18px"><h3>Add guns</h3>
+${list.length ? `<p class="hint">Guns Jason or Lucia don't have yet. Each is written the way the game writes a gun it gives you: the gun, its standard kit and parts, the owned-weapons history and the compendium. Guns come without ammo (Max all ammo fills them); the grenade and sticky bomb come with 5 and 4.${untested ? ` * ${untested} of them are built from part names and haven't been seen in a real save yet.` : ""}</p>
+<p>${chips}</p><div class="row"><button class="btn primary" type="button" data-act="addguns" data-who="both" data-which="all">Add all ${list.length} to both characters</button>${per}</div>` : '<p class="dim">Jason and Lucia have every gun the editor knows.</p>'}</section>`;
 }
 function pMap(js) {
   const m = G6.mapState(js), left = m.places.filter((p) => !p.done);
@@ -1245,7 +1249,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "outfit") { const who = t.dataset.who, key = Number($(`#ofslot-${who}`).value), p = Number($(`#ofpreset-${who}`).value), w = $(`#ofwear-${who}`).checked;
     edit(S.file, (js) => { const r = G6.setOutfit(js, who, key, p, w); return `${who === "lucia" ? "Lucia" : "Jason"}: outfit slot set to ${r.name} (${r.kits} pieces)${w ? ", worn" : ""}`; }); }
   else if (t.dataset.act === "addgun1") { const { who, spec } = t.dataset; edit(S.file, (js) => { const a = G6.addGuns(js, who, [spec]); let am = []; try { am = G6.addMissingAmmo(js, who); } catch (e) {} return `${who === "lucia" ? "Lucia" : "Jason"}: added ${a.join(", ")}${am.length ? `, with ammo (${am.join(", ")})` : ""}`; }); }
-  else if (t.dataset.act === "addguns") { const who = t.dataset.who; edit(S.file, (js) => { const a = G6.addGuns(js, who, t.dataset.which === "seen" ? G6.guns(js).find((c) => c.who === who).offered.filter((x) => x.tested).map((x) => x.spec) : "all"); return `${who === "lucia" ? "Lucia" : "Jason"}: added ${a.length} gun${a.length === 1 ? "" : "s"} (${a.join(", ")})`; }); }
+  else if (t.dataset.act === "addguns") { const whos = t.dataset.who === "both" ? ["lucia", "jason"] : [t.dataset.who]; edit(S.file, (js) => whos.map((who) => { const have = G6.guns(js).find((c) => c.who === who); if (!have || !have.offered.some((x) => !x.owned)) return `${who === "lucia" ? "Lucia" : "Jason"}: has them all`; const a = G6.addGuns(js, who, "all"); return `${who === "lucia" ? "Lucia" : "Jason"}: added ${a.length} gun${a.length === 1 ? "" : "s"}`; }).join("; ")); }
   else if (t.dataset.act === "revealmap") edit(S.file, (js) => `Map: revealed ${G6.revealMap(js)} areas`);
   else if (t.dataset.act === "discover") edit(S.file, (js) => `Places: discovered ${G6.discoverPlaces(js)} kinds`);
   else if (t.dataset.act === "cap") { const { who, key } = t.dataset; edit(S.file, (js) => { G6.setCapacity(js, who, key, 100); return `${who}: ${key} capacity → 100`; }); }
