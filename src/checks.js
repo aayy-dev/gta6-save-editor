@@ -64,6 +64,12 @@
       const dup = [...count].filter(([, c]) => c > 1).length;
       if (dup) add("error", "GUID_DUP_IN_RECORD", `record ${rec}: ${dup} row IDs repeat within one character (NotHGM treats this as a damaged inventory)`);
       let rows = 0; try { rows = G6.invRaw(js, rec).n(); } catch (e) { add("error", "INVENTORY_COLUMNS", `record ${rec}: ${e.message}`); }
+      try { const v = G6.invRaw(js, rec), seen = new Map(); let bad = 0;
+        for (const h of v.handles()) { if ((h & 15) !== 1) continue; const r = h >> 4; if (!(r >= 0 && r < v.n())) bad++; else seen.set(r, (seen.get(r) || 0) + 1); }
+        const twice = [...seen.values()].filter((c) => c > 1).length, missing = v.n() - seen.size;
+        if (bad) add("error", "ITEMS_INDEX", `record ${rec}: ${bad} item-index entr${bad === 1 ? "y points" : "ies point"} past the end of the inventory`);
+        if (twice || missing) add("warn", "ITEMS_INDEX_GAPS", `record ${rec}: ${missing} inventory row${missing === 1 ? " is" : "s are"} missing from the item index and ${twice} listed twice (every game-written save lists each row once)`);
+      } catch (e) { /* reported above */ }
       const total = L.reduce((a, l) => a + l.ids.length, 0);
       if (total > ITEMS_MAX) add("error", "ITEMS_OVER", `record ${rec}: ${total} rows across five lists, above the largest PS5-tested ${ITEMS_MAX}`);
       else if (total > ITEMS_WARN) add("warn", "ITEMS_HIGH", `record ${rec}: ${total} rows across five lists (PS5-tested up to ${ITEMS_MAX})`);

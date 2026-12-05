@@ -315,9 +315,20 @@ const G6 = (() => {
       if (ped[MONEY.PARENTS] && ped[MONEY.PARENTS].$data) add(P(MONEY.PARENTS, "$data"));
       for (const s of MONEY.SUBLISTS) if (ped[s] && ped[s][K.ID] && ped[s][K.ID].$data) add(P(s, K.ID, "$data")); });
     let max = -(2n ** 63n); for (const g of set) { const b = BigInt(g); if (b > max) max = b; }
-    p = { set, next: max + 1n, take() { let g = this.next; while (this.set.has(g.toString())) g++; this.next = g + 1n; this.set.add(g.toString()); return g.toString(); } };
+    p = { set, next: max + 1n, taken: [], queue: [],
+      take() {
+        while (this.queue.length) { const q = this.queue.shift(); if (!this.set.has(q)) { this.set.add(q); this.taken.push(q); const b = BigInt(q); if (b >= this.next) this.next = b + 1n; return q; } }
+        let g = this.next; while (this.set.has(g.toString())) g++; this.next = g + 1n; this.set.add(g.toString()); this.taken.push(g.toString()); return g.toString(); } };
     GUID_POOL.set(js, p); return p;
   }
+  /* The ID counter is part of a save's edit state: undo restores it with the bytes, so a replayed "add" gets the same
+     ID it got the first time and later edits addressed by that ID still find their row. */
+  function guidState(js) { if (!js || !js.tokens) return null; try { const p = guidPool(js); return { next: p.next, set: new Set(p.set) }; } catch (e) { return null; } }
+  function setGuidState(js, st) { if (!st) { GUID_POOL.delete(js); return; } const p = guidPool(js); p.next = st.next; p.set = new Set(st.set); p.taken = []; p.queue = []; }
+  /* Records the IDs an edit takes, and lets a replay of that edit take the same ones again (when they're still free), so
+     later edits that name a row by its ID keep working after an earlier change is undone. */
+  function guidTrack(js, reuse) { try { const p = guidPool(js); p.taken = []; p.queue = reuse ? reuse.slice() : []; } catch (e) {} }
+  function guidTaken(js) { try { const p = guidPool(js), t = p.taken.slice(); p.taken = []; p.queue = []; return t; } catch (e) { return []; } }
   // Every ID used by more than one row (or list entry) of different records, apart from ones the game itself shares
   // (the same item in each record, like the player root).
   function duplicateGuids(js){ return js.memo ? js.memo("duplicateGuids", () => duplicateGuidsRaw(js)).slice() : duplicateGuidsRaw(js); }
@@ -365,6 +376,7 @@ const G6 = (() => {
       kids: (r) => { const pi = parents.indexOf(c[K.ID][r]); if (pi < 0) return []; const out = [];
         for (let i = 0; i < c[K.ID].length; i++) if (i !== r && Number(c[K.CAT][i]) === pi) out.push(i); return out; },
       registered: (r) => items.includes(String(r * 16 + 1)),
+      handles: () => items.map(Number),
       setQty: (r, q) => { c[K.QTY][r] = String(q); dirty.main = true; },
       parentIndex: (g) => { let i = parents.indexOf(g); if (i < 0) { parents.push(g); i = parents.length - 1; dirty.parents = true; } return i; },
       freshGuid: () => pool.take(),
@@ -377,7 +389,8 @@ const G6 = (() => {
         const map = new Map(); let j = 0; for (let i = 0; i < c[K.ID].length; i++) if (!del.has(i)) map.set(i, j++);
         for (const key of [...keys, K.FLAGS]) c[key] = c[key].filter((_, i) => !del.has(i));
         for (let i = items.length - 1; i >= 0; i--) { const h = Number(items[i]); if ((h & 15) !== 1) continue; const r = h >> 4;
-          if (del.has(r)) items.splice(i, 1); else items[i] = String(map.get(r) * 16 + 1); }
+          if (del.has(r)) items.splice(i, 1); else if (map.has(r)) items[i] = String(map.get(r) * 16 + 1);
+          else throw new Error(`this character's item index points at row ${r}, which doesn't exist; the save was damaged before this edit`); }
         rowOf.clear(); c[K.ID].forEach((g, i) => rowOf.set(g, i)); dirty.main = dirty.items = true; return del.size;
       },
       kidsOfGuid: (g) => { const pi = parents.indexOf(g); if (pi < 0) return []; const out = []; for (let i = 0; i < c[K.ID].length; i++) if (Number(c[K.CAT][i]) === pi) out.push(i); return out; },
@@ -1006,7 +1019,8 @@ const G6 = (() => {
      rows before it are added or removed. */
   function rowOf(v, ref) {
     if (typeof ref === "string" && /^-?\d{6,}$/.test(ref)) { for (let r = 0; r < v.n(); r++) if (v.guid(r) === ref) return r; throw new Error("that item is no longer in the inventory"); }
-    const r = Number(ref); if (!(r >= 0 && r < v.n())) throw new Error("that row is out of range"); return r;
+    const r = typeof ref === "number" ? ref : typeof ref === "string" && /^\d+$/.test(ref) ? Number(ref) : NaN;
+    if (!(Number.isInteger(r) && r >= 0 && r < v.n())) throw new Error("that row is out of range"); return r;
   }
   function setItemQty(js, who, ref, q) {
     const nth = WHO_INV[who], v = invRaw(js, nth), row = rowOf(v, ref); q = Math.floor(Number(q));
@@ -1027,10 +1041,12 @@ const G6 = (() => {
   }
   /* The money rows after the first under each bank box. The game spends only from the first row of a box (Save Garage
      money.py notes), so the extra rows only inflate the balance shown, take inventory slots, and with enough of them
-     broke phone deliveries on a PS5 (slot T8, 4 Dec 2026). Removing them was PS5-tested on 4 Dec 2026 (slots A, D, E). */
+     broke phone deliveries on a PS5 (slot T8, 4 Dec 2026). Removing them was PS5-tested on 4 Dec 2026 (slots A, D, E).
+     Not touched: the BuckMe stack box (Garlic's $999M layout), where every row counts toward the balance, and boxes
+     with no known limit. Removing those would cut the balance itself. */
   function extraMoneyRows(js, rec) {
     const m = money(js, rec), out = [];
-    for (const [kind, a] of Object.entries(m.accounts)) if (a) for (const b of a.boxes) b.rows.slice(1).forEach((r) => out.push({ kind, row: r }));
+    for (const [kind, a] of Object.entries(m.accounts)) if (a) for (const b of a.boxes) if (!b.stack && b.cap !== null) b.rows.slice(1).forEach((r) => out.push({ kind, row: r }));
     return out;
   }
   function removeExtraMoneyRows(js, rec) {
@@ -2607,7 +2623,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
