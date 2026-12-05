@@ -173,6 +173,10 @@ td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .ggrid>.card{display:inline-block;width:100%;break-inside:avoid;margin:0 0 12px}
 @media(min-width:1500px){.ggrid{column-width:360px}}
 .garage.locked{opacity:.6}
+.props{margin-top:6px}.props .pgroup{font:600 15px var(--font);margin:16px 0 2px}.props .pgroup+.hint{margin:0 0 6px}
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));gap:0 10px}
+.prow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);margin-bottom:6px}
+.prow>div{min-width:0}.prow .btn{flex:none;margin:0}
 .caricon{vertical-align:middle;border-radius:6px;margin-right:6px}
 .vstat{display:block;font-size:12px;color:var(--good);margin-top:2px}
 img.vchosen{width:48px;height:48px;border-radius:6px;flex:0 0 auto}
@@ -1296,8 +1300,8 @@ ${full ? "" : `<p class="dim">Empty</p><details class="vact"><summary>Park a car
 <h2 class="vsec">Outside <span class="dim">${outside.length}</span></h2>
 <div class="vlist">${outside.length ? outside.map(row).join("") : '<p class="dim">No cars outside.</p>'}</div>
 <details class="vact" style="margin-top:10px"><summary>Add a car outside</summary><div class="row">${vcat("add", "park-outside")}<select id="park-outside" class="lazy" data-opts="add" aria-label="Vehicle to add outside"><option>Loading…</option></select><button class="btn small primary" type="button" data-act="parkcar" data-place="outside">Add it outside</button></div><p class="hint">Police, special and other versions: More vehicle options, below.</p></details>
-<h2 class="vsec">Garages <span class="dim">${G.length} of ${GL.length} unlocked</span></h2>
-<div class="ggrid">${GL.map(garageCard).join("")}</div>
+<h2 class="vsec">Garages <span class="dim">${G.length} owned</span></h2>
+<div class="ggrid">${G.map(garageCard).join("")}</div>${propsCard(js)}
 ${guess ? '<p class="hint">* Name from the SaveRift catalog; the others match Garlic Saves\' car list.</p>' : ""}${dup ? '<p class="hint">Two records share a plate, model and garage: that vehicle was duplicated in this save.</p>' : ""}
 <details style="margin-top:18px" data-key="mods"><summary>Mod shop: paint, rims, parts, repair bills</summary><div data-lazy="mods"><p class="dim">Loading…</p></div></details>
 <details style="margin-top:10px"><summary>More vehicle options: versions, police cars, aircraft</summary>${addCarCard(js, G, V, O)}</details>
@@ -1307,6 +1311,24 @@ ${O.length ? `<p><b>Owned, without a saved record:</b> ${O.map((o) => `${o.car ?
 <h3 style="margin-top:22px">Vehicle brands in the stats</h3><p class="hint">The game keeps ${slots.length} slots for this: ${new Set(slots.map((s) => s.field)).size} brands × ${slots.length / Math.max(1, new Set(slots.map((s) => s.field)).size)} scopes, in one stat category whose name is still hashed. Only brands this player used are non-zero.</p>${Object.keys(act).length ? `<div class="row">${Object.entries(act).sort((a, b) => b[1] - a[1]).map(([b, n]) => `<span class="chip t">${esc(b.replace(/^./, (x) => x.toUpperCase()))} × ${n}</span>`).join("")}</div>` : '<p class="hint">No brand activity yet.</p>'}</section></details>`;
 }
 
+/* Properties the save doesn't own yet, each with a Give button (Save Garage's properties.give, ported in the engine).
+   The kinds Save Garage calls experimental (not sold in the game: two unused garages, safehouses, impound lots, a story
+   property) show only in Advanced mode and ask before writing. */
+const PROP_GROUPS = [["sold", "Sold in game", "Vice City Real Estate sells these."], ["story", "Story", "The story normally gives these."],
+  ["edition", "Edition", "Edition content (GTA+, Ultimate Edition, Vintage Vice City Pack)."], ["unsold", "Not sold in game", "No game-written save owns these: untested."]];
+function propGroup(p) { return p.edition ? "edition" : p.purchasable ? "sold" : p.unavailable || p.impound ? "unsold" : "story"; }
+function propsCard(js) {
+  let P = null; try { P = G6.properties(js); } catch (e) {}
+  if (!P || P.problem) return P && P.problem ? `<section class="card props"><h3>Properties</h3><p class="hint">${esc(P.problem)}</p></section>` : "";
+  const todo = P.list.filter((p) => !p.owned), shown = todo.filter((p) => !p.experimental || ADV()), hidden = todo.length - shown.length;
+  const spots = (p) => (p.spots ? plural(p.spots, "spot") : p.storySpots ? `${plural(p.storySpots, "story spot")}` : p.impound ? "impound lot" : "no parking");
+  const rowOf = (p) => `<div class="prow${p.experimental ? " x" : ""}"><div><b>${esc(p.label)}</b> <span class="chip">${spots(p)}</span>${p.experimental ? (p.story ? ' <span class="chip warn" title="Save Garage marks this experimental: the story gives it, so giving it early has not been tried in game">story only, untested</span>' : ' <span class="chip warn" title="Save Garage marks this experimental: the game doesn\'t sell it, so giving it has not been tried in game">not sold in game, untested</span>') : ""}${p.layout === "mega" ? ' <span class="chip" title="Its rows are known from one third-party save only">layout from one save</span>' : ""}${ADV() ? ` <span class="mono dim">${p.id}</span>` : ""}</div>
+<button class="btn small${p.experimental ? "" : " primary"}" type="button" data-act="giveprop" data-id="${p.id}"${p.experimental ? ' data-x="1"' : ""} aria-label="Give ${esc(p.label)}">Give</button></div>`;
+  const groups = PROP_GROUPS.map(([k, t, d]) => { const L = shown.filter((p) => propGroup(p) === k); return L.length ? `<h4 class="pgroup">${t} <span class="dim">${L.length}</span></h4><p class="hint">${d}</p><div class="plist">${L.map(rowOf).join("")}</div>` : ""; }).join("");
+  return `<section class="card props"><h3>Properties you don't own yet <span class="dim" style="font-size:14px">${todo.length}</span></h3>
+<div class="hint desc"><p>Give a garage or property this save doesn't own. It's written the way the game writes a purchase, at no cost.</p><ul><li>Its garage shows up above, ready to park in</li><li>Sold in game: BuckMe's history gets a $0 Vice City Real Estate entry</li><li>Properties owned (Progress) goes up by one, as in game</li></ul><p class="foot">Ported from Save Garage. Not tested on a PS5 yet: keep your original zip.${hidden ? ` ${plural(hidden, "more", "more")} (story only or not sold in game) in Advanced mode.` : ""}</p></div>
+${groups || '<p class="dim">This save owns every property.</p>'}</section>`;
+}
 function plateNotes(v) {
   return v.special ? "Game rewrites it" : v.owned ? "Untested in game" : G6.plateReverts(v.plate) ? "Shows registered plate" : "";
 }
@@ -1680,6 +1702,9 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "vreset") { if (!confirm("Take off this car's mod-shop parts (paint, rims, kits) and put it back to its own stock look? You can undo this from Changes.")) return; const ref = carRef(cur(), Number(t.dataset.n)); edit(S.file, (js) => { const r = G6.resetVehicleParts(js, carAt(js, ref)); return `${r.name}: ${r.removed} mod-shop part${r.removed === 1 ? "" : "s"} taken off, back to its own look`; }); }
   else if (t.dataset.act === "fixguids") { edit(S.file, (js) => { const r = G6.fixDuplicateGuids(js); return `Gave ${r.fixed} row${r.fixed === 1 ? "" : "s"} a new ID: ${r.names.slice(0, 8).join(", ")}${r.names.length > 8 ? "…" : ""}`; }); }
   else if (t.dataset.act === "primary") { const ref = carRef(cur(), Number(t.dataset.n)); edit(S.file, (js) => { const P = G6.primary(js); if (!P || P.n < 0) throw new Error("no story car in this save"); const r = G6.replaceVehicle(js, P.n, "", `record:${carAt(js, ref)}`); return `★ The story car is now ${r.to} (copied from the car you picked)${r.cleared ? `; ${r.cleared} old mod-shop parts taken off` : ""}`; }); }
+  else if (t.dataset.act === "giveprop") { const id = t.dataset.id, x = !!t.dataset.x, p = (G6.properties(cur()).list || []).find((q) => q.id === id); if (!p) return;
+    if (x && !confirm(`Give ${p.label}?\n\n${p.story ? "The story normally gives this one" : "The game doesn't sell this one"}, and giving it hasn't been tried in game (Save Garage marks it experimental). Keep your original zip. You can undo this from Changes.`)) return;
+    edit(S.file, (js) => { const r = G6.giveProperty(js, id, { experimental: x }); return `Property given: ${r.label}${r.ledger && r.ledger.entry ? ", with a $0 Real Estate entry" : ""}${x ? (p.story ? " (story only, untested)" : " (not sold in game, untested)") : " (experimental)"}`; }, { cat: "Vehicles" }); }
   else if (t.dataset.act === "parkcar") { const to = t.dataset.place, sel = $(`#park-${to}`), [m, lk] = sel.value.split("|"); if (!m || m === "Loading…") return; edit(S.file, (js) => { const x = G6.addVehicle(js, m, to === "outside" ? "outside" : Number(to), Date.now(), lk || ""); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built from stock${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
   else if (t.dataset.act === "vaccess") { const l = Number(t.dataset.level); edit(S.file, (js) => `Vehicle access stage set to ${G6.setVehicleAccess(js, l).level}`); }
   else if (t.dataset.act === "modset") { const { rec, row, main } = t.dataset, part = Number($(`#mod-${rec}-${row}-${main}`).value); edit(S.file, (js) => { const r = G6.setVehicleMod(js, Number(rec), Number(row), Number(main), part); return `Mod shop: ${r.from} → ${r.to}${r.record ? " (the car's own paint parts swapped too)" : ""}`; }); }

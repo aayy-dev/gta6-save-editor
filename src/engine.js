@@ -325,7 +325,16 @@ const G6 = (() => {
     p = { set, next: max + 1n, taken: [], queue: [],
       take() {
         while (this.queue.length) { const q = this.queue.shift(); if (!this.set.has(q)) { this.set.add(q); this.taken.push(q); const b = BigInt(q); if (b >= this.next) this.next = b + 1n; return q; } }
-        let g = this.next; while (this.set.has(g.toString())) g++; this.next = g + 1n; this.set.add(g.toString()); this.taken.push(g.toString()); return g.toString(); } };
+        let g = this.next; while (this.set.has(g.toString())) g++; this.next = g + 1n; this.set.add(g.toString()); this.taken.push(g.toString()); return g.toString(); },
+      /* n consecutive free IDs (a property's rows sit at fixed offsets from the property row's ID, as the game writes
+         them). A replay reuses its queued block when all of it is still free. */
+      block(n) {
+        const use = (g) => { const out = []; for (let i = 0; i < n; i++) { const s = (g + BigInt(i)).toString(); this.set.add(s); this.taken.push(s); out.push(s); } if (g + BigInt(n) > this.next) this.next = g + BigInt(n); return out; };
+        if (this.queue.length >= n) { const q = this.queue.slice(0, n).map((x) => BigInt(x));
+          if (q.every((x, i) => x === q[0] + BigInt(i) && !this.set.has(x.toString()))) { this.queue.splice(0, n); return use(q[0]); } }
+        let g = this.next;
+        for (let i = 0; i < n; i++) if (this.set.has((g + BigInt(i)).toString())) { g += BigInt(i) + 1n; i = -1; }
+        return use(g); } };
     GUID_POOL.set(js, p); return p;
   }
   /* The ID counter is part of a save's edit state: undo restores it with the bytes, so a replayed "add" gets the same
@@ -403,9 +412,9 @@ const G6 = (() => {
       },
       kidsOfGuid: (g) => { const pi = parents.indexOf(g); if (pi < 0) return []; const out = []; for (let i = 0; i < c[K.ID].length; i++) if (Number(c[K.CAT][i]) === pi) out.push(i); return out; },
       isParent: (r) => parents.includes(c[K.ID][r]),
-      addRow: (pidx, item, slot, q, equipped = false) => {
+      addRow: (pidx, item, slot, q, equipped = false, guid = null) => {
         if (items.length >= itemCap()) throw new Error(DANGER ? `this character's inventory is at the danger-mode ceiling (${itemCap().toLocaleString("en-US")} items)` : `this character's inventory is full (${ITEM_CAP.toLocaleString("en-US")} items, the most loaded on a PS5 so far; danger mode allows more, untested)`);
-        const row = c[K.ID].length, gs = pool.take();
+        const row = c[K.ID].length, gs = guid || pool.take();
         rowOf.set(gs, row);
         c[K.ID].push(gs); c[K.CAT].push(String(pidx)); c[K.ITEM].push(String(item >>> 0)); c[K.OWNER].push(String(slot >>> 0));
         c[K.QTY].push(String(q)); c[K.FLAGS].push(equipped ? "true" : "false"); items.push(String(row * 16 + 1));
@@ -793,7 +802,8 @@ const G6 = (() => {
       }
     });
     out.sort((a, b) => a.hash - b.hash);
-    return out.map((g, i) => ({ ...g, slot: i + 1, name: GARAGE_NAMES[g.hash] || `Garage slot ${i + 1}` }));
+    // names: Save Garage's catalogue (several read in the game by ricothebold), else the property_* names
+    return out.map((g, i) => ({ ...g, slot: i + 1, name: (PROP.get(g.hash) || {}).label || GARAGE_NAMES[g.hash] || (PROP.has(g.hash) ? propLabel(PROP.get(g.hash)) : `Garage slot ${i + 1}`) }));
   }
   /* Every garage the game has (the properties with a garage container), owned or not. A garage not in the property
      list is still locked: the story or a purchase unlocks it. */
@@ -801,6 +811,163 @@ const G6 = (() => {
     const own = garages(js), have = new Map(own.map((g) => [g.hash, g]));
     return GARAGE_LIST.map(([h, n]) => (have.has(h >>> 0) ? { ...have.get(h >>> 0), owned: true } : { hash: h >>> 0, name: n, owned: false }))
       .concat(own.filter((g) => !GARAGE_NAMES[g.hash]).map((g) => ({ ...g, owned: true })));
+  }
+  /* ---------------- properties: giving garages and properties ----------------
+     A port of Save Garage 1.48's properties.give (engine/garage.py, data engine/garagedata.py; NotHGM, GPL-3.0). Lucia's
+     inventory (InventoryId c0000002) holds every property of both characters:
+     * the property row at slotid_property under property_storage (impound lots: property_storage_impound), each of its
+       garage containers under it and each container's garage_0N at slotid_garage, quantity 1, not equipped, with
+       consecutive IDs at the offsets every save that has the property shows (property g, container g+1, garage g+2, a
+       second container g+3 and its garage g+4, ...); Items (row << 4) | 1; ParentGuids gain the property and each container;
+     * the unlock lists: the property's state set to the one the game gives it while owned (15; the stockyard 14, the
+       GTA+ garage 6), when the property is listed exactly once; safehouses and the Vintage Vice City garage aren't listed;
+     * stat propertiesowned + 1 for a garage, an edition garage or an unavailable garage (the game leaves impound lots,
+       safehouses and 398a64a7 out of that count in every game-written save);
+     * for a garage Vice City Real Estate sells: the checking-ledger entry the game writes for a purchase (label bde010d8,
+       owner Lucia, the next EntryId, the running balance) with the amount 0, since nothing is paid; the oldest entry goes
+       when the list holds 100. None for garages the story gives or edition garages.
+     Kinds safehouse, story, impound and unavailable are experimental in Save Garage: no game-written save owns the two
+     unavailable garages (their layout is from the mega save only), and safehouses, impound lots and 398a64a7 come with
+     story progress, so giving one out of order is untested. */
+  // [id, kind, name, label, storage item, [[container, container slot, offset, garage item or 0, offset]], layout ("game":
+  //  seen in a game-written save, "mega": only in the mega save), unlock-list section, owned state, counted, sold, story-given]
+  const PROPS = [
+    [0x72254fb4, "garage", "", "", 0xbad2e902, [[0x6dbb8edf, 0x8d67a626, 1, 0x87d55cde, 2]], "game", 0x6df5d2cf, 15, true, false, true],
+    [0x82398b06, "garage", "", "Shore Court Garage", 0xbad2e902, [[0x25f58e12, 0x8d67a626, 1, 0xb614395b, 2], [0x25f58e12, 0xbbaa729f, 3, 0xb614395b, 4]], "game", 0x7f587594, 15, true, false, true],
+    [0xbb1c2bf6, "garage", "property_stockyard_garage", "Stockyard garage", 0xbad2e902, [[0x30824fc9, 0x8d67a626, 1, 0x87d55cde, 2]], "game", 0x6df5d2cf, 14, true, false, true],
+    [0x3ce76600, "garage", "property_starlet_garage", "Mitchel Auto Center", 0xbad2e902, [[0xeaaf1456, 0x8d67a626, 1, 0xb614395b, 2]], "game", 0x6df5d2cf, 15, true, true, false],
+    [0xd11302f8, "garage", "property_salton_garage", "7th Ave Garage", 0xbad2e902, [[0x7b8b2cca, 0x8d67a626, 1, 0xb614395b, 2]], "game", 0x6df5d2cf, 15, true, true, false],
+    [0x4035403b, "garage", "", "Vela Rota Drive Garage", 0xbad2e902, [[0x2e05a8a7, 0x8d67a626, 1, 0xb614395b, 2]], "game", 0x6df5d2cf, 15, true, true, false],
+    [0x846ae545, "garage", "", "Persistence Road Garage", 0xbad2e902, [[0xfe9710ed, 0x8d67a626, 1, 0xb614395b, 2]], "game", 0x7f587594, 15, true, true, false],
+    [0x7223969a, "garage", "", "Wyatt Motors", 0xbad2e902, [[0x8c8d5df7, 0x8d67a626, 1, 0xb614395b, 2]], "game", 0x7f587594, 15, true, true, false],
+    [0x1d2920c4, "garage", "property_washington_beach_garage", "Bonita Court Garage", 0xbad2e902, [[0x3e3e4b9b, 0x8d67a626, 1, 0xb614395b, 2]], "game", 0x6df5d2cf, 15, true, true, false],
+    [0x25797657, "garage", "", "Atlantic Court Garage", 0xbad2e902, [[0x204cfc5a, 0x8d67a626, 1, 0xb614395b, 2]], "game", 0x6df5d2cf, 15, true, true, false],
+    [0x4b6dc92f, "garage", "", "", 0xbad2e902, [[0xfe11e285, 0x8d67a626, 1, 0xb614395b, 2]], "game", 0x7f587594, 15, true, true, false],
+    [0xba1ca319, "garage", "", "", 0xbad2e902, [[0xf28b5966, 0x8d67a626, 1, 0xb614395b, 2]], "game", 0x7f587594, 15, true, true, false],
+    [0x03a8c82a, "garage", "", "Del Rio Boulevard Garage", 0xbad2e902, [[0x1fae1f1c, 0x8d67a626, 1, 0xb614395b, 2]], "game", 0x7f587594, 15, true, true, false],
+    [0x1d285cdb, "garage", "property_ocean_beach_garage", "Ocean Beach garage", 0xbad2e902, [[0x1323e58b, 0x8d67a626, 1, 0x87d55cde, 2]], "mega", 0x6df5d2cf, 15, true, true, false],
+    [0x3bb3ec12, "garage", "", "", 0xbad2e902, [[0xac1c7a46, 0x8d67a626, 1, 0xb614395b, 2]], "mega", 0x7f587594, 15, true, true, false],
+    [0x6a1e2fa5, "garage", "", "Southside Storage", 0xbad2e902, [[0x7af61c90, 0x8d67a626, 1, 0xb614395b, 2]], "game", 0x6df5d2cf, 15, true, true, false],
+    [0x242f09fb, "garage", "", "", 0xbad2e902, [[0xf8639559, 0x8d67a626, 1, 0xb614395b, 2]], "mega", 0x6df5d2cf, 15, true, true, false],
+    [0xa5e222d4, "edition", "", "Crosstown Garage (GTA+: \"Caledonia Boulevard Garage\")", 0xbad2e902, [[0x66070d76, 0x8d67a626, 1, 0xb614395b, 2]], "game", 0x6df5d2cf, 6, true, false, false],
+    [0x3a65e599, "edition", "", "Paradise Garage (Ultimate Edition, likely)", 0xbad2e902, [[0xbd18c60d, 0x8d67a626, 1, 0xb614395b, 2], [0xbd18c60d, 0xbbaa729f, 3, 0xb614395b, 4]], "game", 0x7f587594, 15, true, false, false],
+    [0x6b73f22b, "edition", "", "Port Gellhorn Station Garage", 0xbad2e902, [[0xfb720888, 0x8d67a626, 1, 0xb614395b, 2]], "game", 0, null, true, false, false],
+    [0x54b80379, "unavailable", "", "", 0xbad2e902, [[0x1c1b96ff, 0x8d67a626, 1, 0xb614395b, 2]], "mega", 0x6df5d2cf, 0, true, false, false],
+    [0x5f5294a6, "unavailable", "", "", 0xbad2e902, [[0x2b19af29, 0x8d67a626, 1, 0xb614395b, 2]], "mega", 0x7f587594, 0, true, false, false],
+    [0x85e736e9, "safehouse", "property_jason_safehouse", "Jason's safehouse", 0xbad2e902, [[0x29a5f3a0, 0xbbaa729f, 1, 0xb614395b, 2]], "game", 0, null, false, false, false],
+    [0x2bfc1c7d, "safehouse", "property_motel_portgellhorn", "Port Gellhorn motel", 0xbad2e902, [[0x29a5f3a0, 0xbbaa729f, 1, 0x87d55cde, 2]], "game", 0, null, false, false, false],
+    [0x3bbf01dd, "safehouse", "property_apartment_bayside", "Bayside Apartment", 0xbad2e902, [[0x29a5f3a0, 0xbbaa729f, 1, 0x87d55cde, 2]], "game", 0, null, false, false, false],
+    [0x5c9c70e7, "safehouse", "", "", 0xbad2e902, [[0x29a5f3a0, 0xbbaa729f, 1, 0x87d55cde, 2]], "game", 0, null, false, false, false],
+    [0x01c675fb, "safehouse", "property_bil_penthouse", "Billionaire penthouse", 0xbad2e902, [[0x29a5f3a0, 0xbbaa729f, 1, 0xfb904456, 2], [0x39a4ca32, 0x8d67a626, 3, 0xfb904456, 4]], "game", 0, null, false, false, false],
+    [0x398a64a7, "story", "", "", 0xbad2e902, [], "game", 0x6df5d2cf, 15, false, false, false],
+    ...[[0xd6b5e984, "property_impound_ambrosia", "", 0x7f587594, 0x5919b7d0], [0xa59cc17f, "property_impound_capri", "", 0x7f587594, 0x5919b7d0],
+      [0xe1c83441, "property_impound_gellhorn", "", 0x6df5d2cf, 0x5919b7d0], [0x5cb1c6eb, "property_impound_hamlet", "", 0x7f587594, 0x5919b7d0],
+      [0x5c495342, "property_impound_key_lento", "", 0x6df5d2cf, 0x5919b7d0], [0xbaaae931, "property_impound_leonard", "Leonard County Sheriff Impound", 0x7f587594, 0x46e1135f],
+      [0x0190d798, "property_impound_vice_beach", "", 0x7f587594, 0x5919b7d0], [0xeb56e815, "", "", 0x7f587594, 0x5919b7d0],
+      [0x93e591d7, "property_impound_vice_city", "", 0x7f587594, 0x5919b7d0], [0x007845b8, "property_impound_vice_dale", "Vice-Dale Police Impound", 0x6df5d2cf, 0x5919b7d0],
+      [0xdf585731, "property_impound_lumox", "", 0x6df5d2cf, 0x5919b7d0]].map(([id, nm, lb, sec, g2]) =>
+      [id, "impound", nm, lb, 0xf773fc77, [[0x7bcb4aba, 0x8d67a626, 1, 0x46e1135f, 2], [0x3d306c43, 0xbbaa729f, 3, g2, 4], [0x5d9de759, 0xefae1e3a, 5, 0, 0]], "game", sec, 0, false, false, false]),
+  ].map(([id, kind, nm, lb, storage, containers, layout, section, state, counted, sold, storyGiven]) => ({ id: id >>> 0, kind, name: nm, label: lb, storage: storage >>> 0,
+    containers: containers.map(([c, cs, co, g, go]) => ({ item: c >>> 0, slot: cs >>> 0, off: co, garage: g >>> 0, goff: go })), layout, section: section >>> 0, state, counted, sold, storyGiven }));
+  const PROP = new Map(PROPS.map((p) => [p.id, p]));
+  const PROP_EXPERIMENTAL = new Set(["safehouse", "story", "impound", "unavailable"]);
+  const PROP_STORAGE = 0xbad2e902, IMPOUND_STORAGE = 0xf773fc77, EXCLUSIVE_STORAGE = joaat("vehicle_storage_exclusive"), AMBIENT_SLOT = joaat("slotid_garage_container_ambient") >>> 0, GARAGE_SLOT = joaat("slotid_garage") >>> 0;
+  const GARAGE_SPOTS = { [joaat("garage_01")]: 1, [joaat("garage_02")]: 2, [joaat("garage_03")]: 3 };
+  const UNLOCK_IDS = "$0xc17a88eb", UNLOCK_STATES = "$0xd681b464"; // UnlockItemHashArray / UnlockItemPackedDataArray (case-sensitive hash)
+  const REAL_ESTATE = 0xbde010d8, REAL_ESTATE_X706 = "6980245290434382473", LEDGER_CAP = 100, LUCIA_INV = 0xc0000002, LEDGER_OWNER_KEY = "$0x6d0bd92f";
+  const capWords = (s) => s.split("_").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  const propLabel = (p) => p.label || (p.name.startsWith("property_impound_") ? `${capWords(p.name.slice(17))} impound` : "")
+    || (p.kind === "garage" || p.kind === "unavailable" ? "Garage " : p.kind === "impound" ? "Impound lot " : "Property ") + hex8(p.id).slice(2);
+  /* Lucia's inventory, its storage rows and the properties it owns, with Save Garage's layout check (each property's
+     containers, sorted by ID, and their garages match the catalogue). */
+  function propView(js) {
+    const peds = (js.block(K.PED_BLOCK) || {})[K.PEDS] || [], rec = peds.findIndex((p) => p && (Number(p.$0x3e226822) >>> 0) === LUCIA_INV);
+    if (rec < 0) throw new Error("this save has no inventory for Lucia, which holds the properties");
+    const v = invRaw(js, rec), one = (item) => { const x = []; for (let r = 0; r < v.n(); r++) if (v.item(r) === item >>> 0) x.push(r);
+      if (x.length !== 1) throw new Error("this save's property list isn't laid out the way the game writes it"); return x[0]; };
+    const storage = one(PROP_STORAGE), impound = one(IMPOUND_STORAGE); one(EXCLUSIVE_STORAGE);
+    const kidsOf = new Map(); for (let r = 0; r < v.n(); r++) { const p = v.parentRow(r); if (p >= 0) { if (!kidsOf.has(p)) kidsOf.set(p, []); kidsOf.get(p).push(r); } }
+    const owned = new Map();
+    for (let r = 0; r < v.n(); r++) {
+      if (v.slot(r) !== PROPERTY_SLOT || (v.parentRow(r) !== storage && v.parentRow(r) !== impound)) continue;
+      const conts = (kidsOf.get(r) || []).slice().sort((a, b) => (BigInt(v.guid(a)) < BigInt(v.guid(b)) ? -1 : 1)).map((c) => { const g = kidsOf.get(c) || []; return { row: c, garage: g.length === 1 ? g[0] : -1, n: g.length }; });
+      const p = PROP.get(v.item(r));
+      const ok = !!p && conts.length === p.containers.length && conts.every((c, i) => { const k = p.containers[i];
+        return v.item(c.row) === k.item && v.slot(c.row) === k.slot && c.n === (k.garage ? 1 : 0) && (!k.garage || v.item(c.garage) === k.garage); });
+      owned.set(v.item(r), { row: r, ok });
+    }
+    return { rec, v, storage, impound, owned };
+  }
+  /* Every unlock-list entry naming a property: [{path, i, state, section}] per property id. */
+  function propUnlocks(js) {
+    const out = new Map();
+    for (let k = 0; k < js.ncode; k++) {
+      const h = js.entries[k][0], b = (js.doc().CodeSaveBlocks[k][K.WRAP] || {})[`$${hex8(h)}`];
+      if (!b || !b[UNLOCK_IDS] || !b[UNLOCK_STATES] || !Array.isArray(b[UNLOCK_IDS].$data) || !Array.isArray(b[UNLOCK_STATES].$data)) continue;
+      const P = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(h)}`], ids = js.tokens(P.concat(UNLOCK_IDS, "$data")), st = js.tokens(P.concat(UNLOCK_STATES, "$data"));
+      if (ids.length !== st.length) continue;
+      ids.forEach((t, i) => { const id = Number(t) >>> 0; if (!PROP.has(id)) return; if (!out.has(id)) out.set(id, []); out.get(id).push({ path: P.concat(UNLOCK_STATES, "$data"), i, state: Number(st[i]), section: h }); });
+    }
+    return out;
+  }
+  /* Every property in the catalogue: owned or not, how the game offers it (sold by Vice City Real Estate, given by the
+     story, edition content, not sold at all) and its parking spots. */
+  function properties(js) { return js.memo ? js.memo("properties", () => propertiesRaw(js)) : propertiesRaw(js); }
+  function propertiesRaw(js) {
+    let V = null, problem = null; try { V = propView(js); } catch (e) { problem = e.message; }
+    let U = new Map(); try { U = propUnlocks(js); } catch (e) {}
+    let po = null; try { po = new StatEdit(js).get("propertiesowned", 0, ST_OWNER, null); } catch (e) {}
+    const list = PROPS.map((p) => { const o = V ? V.owned.get(p.id) : null, u = (U.get(p.id) || [])[0];
+      const gar = p.containers.filter((c) => GARAGE_SPOTS[c.garage]).map((c) => ({ garage: `garage_0${GARAGE_SPOTS[c.garage]}`, spots: GARAGE_SPOTS[c.garage], ambient: c.slot === AMBIENT_SLOT }));
+      return { id: hex8(p.id).slice(2), hash: p.id, kind: p.kind, label: propLabel(p), name: p.name, owned: !!o, layoutOk: o ? o.ok : null,
+        purchasable: p.sold, story: p.storyGiven || p.kind === "safehouse" || p.kind === "story", edition: p.kind === "edition", unavailable: p.kind === "unavailable", impound: p.kind === "impound",
+        experimental: PROP_EXPERIMENTAL.has(p.kind), layout: p.layout, counted: p.counted, catalog: u ? u.state : null, ownedState: p.state,
+        garages: gar, spots: gar.filter((g) => !g.ambient).reduce((s, g) => s + g.spots, 0), storySpots: gar.filter((g) => g.ambient).reduce((s, g) => s + g.spots, 0) }; });
+    const rule = V ? [...V.owned.keys()].filter((id) => PROP.has(id) && PROP.get(id).counted).length : null;
+    return { problem, list, propertiesOwned: { value: po, rule, consistent: po === rule } };
+  }
+  /* Gives one property, written the way the game writes it (above). opts.experimental: needed for the kinds Save Garage
+     calls experimental; opts.ledger (default true): the $0 Vice City Real Estate entry for one it sells. */
+  function giveProperty(js, id, opts = {}) {
+    const pid = (typeof id === "string" ? parseInt(id.replace(/^0x/i, ""), 16) : id) >>> 0, p = PROP.get(pid);
+    if (!p) throw new Error("unknown property");
+    if (PROP_EXPERIMENTAL.has(p.kind) && !opts.experimental) throw new Error(`${propLabel(p)} isn't sold in the game: giving it needs the experimental option`);
+    const V = propView(js), v = V.v;
+    if (V.owned.has(pid)) throw new Error(`${propLabel(p)} is already owned`);
+    const size = 1 + Math.max(0, ...p.containers.map((c) => c.off), ...p.containers.filter((c) => c.garage).map((c) => c.goff));
+    const nrows = 1 + p.containers.length + p.containers.filter((c) => c.garage).length;
+    if (v.itemCount() + nrows > itemCap()) throw new Error(`this inventory is full (${itemCap().toLocaleString("en-US")} items)`);
+    const ids = guidPool(js).block(size), parent = p.storage === PROP_STORAGE ? V.storage : V.impound;
+    v.addRow(v.parentIndex(v.guid(parent)), pid, PROPERTY_SLOT, 1, false, ids[0]);
+    for (const c of p.containers) {
+      v.addRow(v.parentIndex(ids[0]), c.item, c.slot, 1, false, ids[c.off]);
+      if (c.garage) v.addRow(v.parentIndex(ids[c.off]), c.garage, GARAGE_SLOT, 1, false, ids[c.goff]);
+    }
+    v.save();
+    const log = { label: propLabel(p), kind: p.kind, rows: nrows, catalog: null, stat: null, ledger: null };
+    // the unlock lists: the owned state, when the property is listed exactly once
+    const hits = propUnlocks(js).get(pid) || [];
+    if (p.state !== null && hits.length === 1 && hits[0].state !== p.state) {
+      const h = hits[0], t = js.tokens(h.path); t[h.i] = String(p.state); js.setTokens(h.path, t);
+      log.catalog = { section: hex8(h.section), from: h.state, to: p.state };
+    }
+    if (p.counted) { const se = new StatEdit(js); if (se.has("propertiesowned")) { const old = se.get("propertiesowned"); se.put("propertiesowned", 0, ST_OWNER, old + 1); se.commit(); log.stat = { from: old, to: old + 1 }; } }
+    if (p.sold && opts.ledger !== false) log.ledger = realEstateEntry(js);
+    return log;
+  }
+  /* The purchase entry the game writes in the checking ledger, with the amount 0 (Save Garage's _ledger_entry). */
+  function realEstateEntry(js) {
+    const ki = js.entries.findIndex((e) => e[0] === LEDGER_BLOCK); if (ki < js.ncode) return "skipped: no bank ledger";
+    const si = ki - js.ncode, base = ["ScriptSaveBlocks", si, "$0x24d043f2", `$${hex8(LEDGER_BLOCK)}`, LEDGER_BOOK], book = js.doc().ScriptSaveBlocks[si].$0x24d043f2[`$${hex8(LEDGER_BLOCK)}`][LEDGER_BOOK];
+    const checking = book[PL.checking]; if (!Array.isArray(checking)) return "skipped: no checking ledger";
+    const real = checking.filter((e) => [LUCIA_INV, LUCIA_INV + 1].includes(Number(e[LEDGER_OWNER_KEY])));
+    if (!real.length) return "skipped: the ledger has no entry yet";
+    const last = real.reduce((a, b) => (Number(b[PE.id]) > Number(a[PE.id]) ? b : a)), bal = js.text([...base, PL.checking, checking.indexOf(last), PE.bal]);
+    const id = Math.max(...[PL.pending, PL.checking, PL.savings].flatMap((L) => (Array.isArray(book[L]) ? book[L] : []).filter((e) => e && typeof e === "object").map((e) => Number(e[PE.id])))) + 1;
+    const entry = `{"$0x9d8e7980":${id},"$0x6d0bd92f":${LUCIA_INV},"$0xf0e40798":{"$data":"0x00000000"},"$0x37f7ebed":{"$data":"0x00000000"},"$0xd876c338":{"$data":"${hex8(REAL_ESTATE)}"},"$0xcfcdc72c":0,"$0x706a1287":${REAL_ESTATE_X706},"$0xa662d8be":0,"$0x818f6f6d":${bal}}`;
+    const els = splitTop(js.text([...base, PL.checking])), drop = Math.max(0, els.length + 1 - LEDGER_CAP), kept = els.slice(drop).concat(entry);
+    const [k, s, e] = js.span([...base, PL.checking]); js.replaceSpan(k, s, e, enc.encode(`[${kept.join(",")}]`));
+    return { entry: id, amount: 0, balance: Number(bal), dropped: drop ? pnum(els[0], PE.id) : null };
   }
   /* The story's primary car: ScriptVehicleTracking's personal-vehicle list ($0x0e889caa) names it by serial, the
      serial an owned-list row keeps in $0x851442d9. Parked position ($0xe2508dec) and last driven ($0x7babc747) use the
@@ -2858,6 +3025,6 @@ const G6 = (() => {
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
-      if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
+      if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, properties, giveProperty, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
 if (typeof module !== "undefined") module.exports = G6;
