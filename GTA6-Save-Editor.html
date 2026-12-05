@@ -285,6 +285,9 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 .maxall .btn{margin:0}
 .savetable,.savenote{grid-column:1/-1}
 .savenote{margin:0 0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.savetable tr.autosep td{padding:18px 0 6px;border-bottom:0;width:auto;white-space:normal}
+.savetable tr.autosep .savenote{margin:0}
+.savetable tr.autosep b{display:inline}
 .savetable table{width:100%}
 .savetable td,.savetable th{vertical-align:middle;padding:10px 12px;width:1%;white-space:nowrap}
 .savetable .sp{width:33%;padding:0}
@@ -4196,9 +4199,9 @@ function saveTable(saves) {
 <td class="num">${d ? d.toLocaleTimeString([], { timeStyle: "short" }) : "—"}</td>
 <td class="slotcell"><small class="mono dim">${esc(short(e.name))}</small>${can ? `<button type="button" class="btn small${on ? "" : " primary"}" data-file="${esc(e.name)}"${on ? " disabled" : ""}>${on ? "Editing" : "Edit this save"}</button>` : ""}</td></tr>`; };
   const notes = [];
-  if (saves.some((e) => isAuto(e.name) && e.kind === "jsav") && !DANGER()) notes.push("<b>The autosave is read-only.</b> Edited autosaves have crashed PS5s, so it can't be edited unless danger mode is on (under Advanced).");
   if (saves.some((e) => e.kind === "locked")) notes.push("<b>Some saves are still locked.</b> They still have GTA 6's second layer on: run them through Garlic's Decrypt again first.");
-  return `${notes.map((n) => `<div class="warnbox savenote">${n}</div>`).join("")}<div class="scroll savetable"><table><thead><tr><th class="c1">Completion</th><th class="cm">Last mission</th><th class="sp"></th><th class="num">BuckMe</th><th class="num">Family Savings</th><th class="num">Vehicles</th><th class="sp"></th><th class="num">Date</th><th class="num">Time</th><th class="slotcell">Slot</th></tr></thead><tbody>${saves.slice().sort(byNewest).map(row).join("")}</tbody></table></div>`;
+  return `${notes.map((n) => `<div class="warnbox savenote">${n}</div>`).join("")}<div class="scroll savetable"><table><thead><tr><th class="c1">Completion</th><th class="cm">Last mission</th><th class="sp"></th><th class="num">BuckMe</th><th class="num">Family Savings</th><th class="num">Vehicles</th><th class="sp"></th><th class="num">Date</th><th class="num">Time</th><th class="slotcell">Slot</th></tr></thead><tbody>${(() => { const all = saves.slice().sort(byNewest), main = all.filter((e) => !isAuto(e.name)), auto = all.filter((e) => isAuto(e.name));
+  return main.map(row).join("") + (auto.length ? `<tr class="autosep"><td colspan="11"><div class="warnbox savenote">${DANGER() ? "<b>Autosave.</b> Danger mode is on, so it can be edited. Edited autosaves have crashed PS5s: keep your original zip." : "<b>The autosave is read-only.</b> Edited autosaves have crashed PS5s, so it can't be edited unless danger mode is on (under Advanced)."}</div></td></tr>` + auto.map(row).join("") : ""); })()}</tbody></table></div>`;
 }
 const pickList = () => saveTable(S.entries.filter((e) => e.kind === "jsav" || e.kind === "locked"));
 function pFiles() {
