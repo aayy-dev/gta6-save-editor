@@ -4002,8 +4002,9 @@ const byNewest = (a, b) => isAuto(a.name) - isAuto(b.name) || (savedAt(b) || 0) 
 function saveCard(e) {
   const f = folder(e.name), i = S.info[f] || {}, on = e.name === S.file, ok = e.kind === "jsav", auto = isAuto(e.name);
   let facts = "", pct = null;
-  if (ok) { try { const js = work(e.name).obj, m = [0, 1].map((r) => { try { return G6.money(js, r).total; } catch (x) { return 0; } }), cars = G6.vehicles(js);
-    facts = `${usd(m[0] + m[1])} · ${cars.length} vehicle${cars.length === 1 ? "" : "s"}`; try { pct = G6.completion(js).computed; } catch (x) {} } catch (x) { facts = ""; } } else facts = "Second layer still on";
+  if (ok) { try { const js = work(e.name).obj, M = [0, 1].map((r) => { try { return G6.money(js, r); } catch (x) { return null; } }), cars = G6.vehicles(js);
+    const acct = (k) => { const x = M.find((m) => m && m.accounts[k]); return x ? x.accounts[k].total : null; }, ck = acct("checking"), sv = acct("savings");
+    facts = [ck != null ? `BuckMe ${usd(ck)}` : "", sv != null ? `Family Savings ${usd(sv)}` : "", `${cars.length} vehicle${cars.length === 1 ? "" : "s"}`].filter(Boolean).join(" · "); try { pct = G6.completion(js).computed; } catch (x) {} } catch (x) { facts = ""; } } else facts = "Second layer still on";
   const can = ok && (!auto || DANGER());
   return `<div class="save${on ? " on" : ""}"><div class="pctbadge"${pct == null ? ' aria-hidden="true"' : ""}><b>${pct == null ? "—" : pct >= 99.995 ? "100%" : pct.toFixed(1) + "%"}</b><small>completion</small></div><div class="meta"><b>${esc(auto ? "Autosave" : i.SUBTITLE || short(e.name))}</b><span class="mono dim">${esc(short(e.name))}${i.ACCOUNT_ID ? " · " + esc(i.ACCOUNT_ID) : ""}</span><span>${esc(facts)}</span>${(() => { const t = savedAt(e); return t ? `<span class="dim">Saved ${new Date(t * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span>` : ""; })()}${auto && !DANGER() ? '<span class="dim">Read-only: edited autosaves have crashed PS5s (danger mode allows it)</span>' : ""}</div>${can ? `<button type="button" class="btn${on ? "" : " primary"}" data-file="${esc(e.name)}"${on ? " disabled" : ""}>${on ? "Editing" : "Edit this save"}</button>` : ""}</div>`;
 }
