@@ -409,6 +409,358 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 .lgroup{margin-bottom:14px}
 .lghead{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:2px solid var(--line)}
 .lghead .btn{margin-left:auto;margin-top:0}
+/* ===== Vice City night theme (final; merged from the three design mockups, 5 Dec 2026) ===== */
+/* ==========================================================================================================
+   Vice City night, final theme. Overrides only: same selectors and structure as the editor, plus the classes
+   enhance.js draws. Dark indigo night with hot pink and teal used sparingly; light mode is a neutral warm ivory.
+   Sections: 1 tokens · 2 page and header · 3 controls · 4 sidebar · 5 cards, headings, tables · 6 progress
+   primitives · 7 Overview · 8 Money · 9 Jason & Lucia · 10 other tabs · 11 welcome, bars, dialogs · 12 small screens
+   ========================================================================================================== */
+
+/* ---------- 1. tokens ---------- */
+:root{
+--bg:light-dark(#f5f2ee,#0a0716);--surface:light-dark(#fffefc,#130f28);--surface2:light-dark(#f3eef0,#1a1534);
+--ink:light-dark(#2a1c3b,#ece9f8);--dim:light-dark(#62536f,#a9a3c8);--line:light-dark(#e1d8de,#2e2753);--line2:light-dark(#d2c4cd,#3a3168);
+--accent:light-dark(#b0165f,#ff6bb5);--accentbg:light-dark(#f6e6ef,#2a1240);--onaccent:#fff;
+--accent2:light-dark(#066a76,#3fdde6);--accent2bg:light-dark(#dff1f2,#0f2a3c);
+--good:light-dark(#0a6b45,#4be3a2);--bad:light-dark(#b8213b,#ff7d94);--warn:light-dark(#8c5208,#ffc15e);--warnbg:light-dark(#fdf1de,#2a1f12);
+--track:light-dark(#ebe2e8,#241d47);
+--shadow:light-dark(0 1px 2px rgba(90,40,70,.08),0 1px 0 rgba(255,255,255,.03) inset);
+--grad:linear-gradient(110deg,#d6247f 0%,#9a35d8 55%,#5a4bd9 100%);
+--pgrad:linear-gradient(90deg,#d6247f,#9a35d8 65%,#5a6be0);
+--done:linear-gradient(90deg,light-dark(#0b7048,#22c98a),light-dark(#11958d,#3fdde6));
+--glow:light-dark(rgba(176,22,95,.26),rgba(255,107,181,.38));--glow2:light-dark(rgba(6,106,118,.26),rgba(63,221,230,.35));
+--gglow:light-dark(rgba(10,107,69,.3),rgba(75,227,162,.5));
+--tgrad:linear-gradient(90deg,light-dark(#b0165f,#ff7fc0),light-dark(#066a76,#55e6ee));
+--radius:12px;--gap:18px}
+
+/* ---------- 2. page and header ---------- */
+body{background:
+ radial-gradient(900px 520px at 4% -8%,light-dark(rgba(255,120,170,.07),rgba(255,64,160,.15)),transparent 70%),
+ radial-gradient(900px 560px at 100% 0%,light-dark(rgba(60,190,200,.08),rgba(40,200,230,.1)),transparent 70%),
+ var(--bg);background-attachment:fixed}
+::selection{background:light-dark(#f7b6d6,#7a2a77);color:inherit}
+html{scrollbar-color:light-dark(#d9bfd0,#3a3066) transparent}
+.top{position:relative;overflow:hidden;border-bottom:0;
+ background:linear-gradient(105deg,light-dark(#fffdfb,#1d0f3d) 0%,light-dark(#f8f1f5,#2a1257) 50%,light-dark(#ecf4f4,#10304a) 100%);
+ box-shadow:0 1px 0 light-dark(rgba(176,22,95,.3),rgba(255,107,181,.42)),0 10px 34px -16px var(--glow)}
+.top::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,#ff3d9a,#9a35d8 45%,#2fc8d4)}
+.top>*{position:relative}
+h1{font-weight:700;letter-spacing:.01em;background:var(--tgrad);-webkit-background-clip:text;background-clip:text;color:transparent;width:fit-content;white-space:nowrap}
+h1 small{-webkit-text-fill-color:var(--dim);color:var(--dim);font-weight:500}
+/* header stays on one line: the title block shrinks (status cut with an ellipsis), the controls never wrap */
+.head{flex-wrap:nowrap}
+.head>:first-child{flex:1 1 0;min-width:0}
+.status{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.open{flex:0 0 auto;flex-wrap:nowrap}
+.open select{max-width:min(260px,22vw)}
+
+/* ---------- 3. controls ---------- */
+select,.q,.tools input:not([type=checkbox]),.mamt{border-radius:8px;background:light-dark(#fff,#0e0a20);border-color:light-dark(#9a8597,#6b60a8);transition:border-color .15s,box-shadow .15s}
+select:hover,.q:hover,.tools input:not([type=checkbox]):hover,.mamt:hover{border-color:var(--accent2)}
+input:focus,select:focus{border-color:var(--accent2)}
+.btn{border-radius:8px;background:light-dark(#fff,#1a1534);border-color:var(--line2);transition:border-color .15s,box-shadow .15s,background .15s,filter .15s}
+.btn:hover:not(:disabled){border-color:var(--accent);box-shadow:0 0 0 3px light-dark(rgba(176,22,95,.1),rgba(255,107,181,.12))}
+.btn.primary{background:var(--grad);border-color:transparent;color:#fff;font-weight:600;box-shadow:0 6px 18px -8px var(--glow)}
+.btn.primary:hover:not(:disabled){filter:brightness(1.1);border-color:transparent;box-shadow:0 8px 24px -8px var(--glow),0 0 0 3px light-dark(rgba(176,22,95,.14),rgba(255,107,181,.16))}
+.btn.primary:disabled{box-shadow:none;filter:saturate(.6)}
+.btn:disabled{opacity:.45}
+.btn.undo{border-color:var(--accent2);color:var(--accent2)}
+.btn.undo:disabled{border-color:var(--line);color:var(--dim)}
+.btn.undo:hover:not(:disabled){box-shadow:0 0 0 3px var(--glow2);border-color:var(--accent2)}
+.btn.done,.btn.done:disabled{box-shadow:none;background:none;color:var(--good);opacity:1}
+.btn:focus-visible,input:focus-visible,select:focus-visible,.tab:focus-visible,.rec:focus-visible,.seg:focus-visible,summary:focus-visible,.vtile:focus-visible,.vveh:focus-visible,.vpickbtn:focus-visible,.dropzone:focus-visible,.todo:focus-visible,.rtile:focus-visible{outline:2px solid var(--accent2);outline-offset:2px;box-shadow:0 0 0 5px var(--glow2)}
+.check input,input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
+details.vact>summary,a,.seclink{color:var(--accent2)}
+/* Simple / Advanced: one segmented control */
+#modesw{gap:0;padding:3px;border:1px solid var(--line2);border-radius:10px;background:light-dark(#f3edf1,#0e0a20)}
+#modesw .seg{min-height:30px;padding:0 14px;border:0;border-radius:7px;background:none;color:var(--dim);font-weight:600;box-shadow:none}
+#modesw .seg:hover:not(.on){color:var(--ink)}
+#modesw .seg.on{background:var(--grad);color:#fff;box-shadow:0 4px 14px -6px var(--glow)}
+.rec,.seg,.vpt,.presets button,.vtile,.vveh,.vpickbtn,.vpl{border-color:var(--line2);background:light-dark(#fff,#1a1534);transition:border-color .15s,box-shadow .15s}
+.rec.on,.seg.on,.vpt.on,.vtile.on,.segs .seg.on{background:var(--accentbg);border-color:var(--accent);color:var(--accent);box-shadow:0 0 0 3px light-dark(rgba(176,22,95,.08),rgba(255,107,181,.1))}
+.rec:hover,.seg:hover:not(:disabled),.presets button:hover,.vpl:hover{border-color:var(--accent)}
+.vpanel{background:light-dark(#f7f2f4,#0f0b22)}
+.vtile:hover,.vveh:hover{border-color:var(--accent2);box-shadow:0 0 0 3px var(--glow2)}
+.star.on{color:#ffb020}
+
+/* ---------- 4. sidebar ---------- */
+@media(min-width:901px){.tabs{flex-basis:228px;max-width:236px}}
+.navwrap{gap:2px!important}
+.navsave{display:flex;align-items:center;gap:11px;padding:10px 12px;margin:0 0 10px;border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(135deg,var(--accentbg),var(--accent2bg));min-width:0}
+.navsave>div{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.navsave b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.navsave small{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.navsave.idle{background:var(--surface)}
+.navdot{width:10px;height:10px;margin:0 8px;border-radius:50%;background:var(--line2);flex:none}
+.tab{position:relative;border-radius:9px;transition:background .15s,color .15s}
+.tab>span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab svg{color:var(--dim);transition:color .15s}
+.tab:hover{background:light-dark(rgba(176,22,95,.07),rgba(255,107,181,.08))}
+.tab:hover svg{color:var(--accent2)}
+.tab.on{background:linear-gradient(90deg,light-dark(rgba(176,22,95,.11),rgba(255,107,181,.2)),light-dark(rgba(176,22,95,.03),rgba(255,107,181,.03)));color:light-dark(#8e0f50,#ffd2ea);font-weight:600;box-shadow:inset 3px 0 0 var(--accent),0 0 22px -10px var(--glow)}
+.tab.on svg{color:var(--accent)}
+.tab.here{color:var(--accent);box-shadow:inset 3px 0 0 var(--accent2);border-radius:9px}
+.tab.here svg{color:var(--accent2)}
+.nb{flex:none;margin-left:auto;font:600 11.5px/1 var(--font);font-style:normal;font-variant-numeric:tabular-nums;color:var(--dim);padding:3px 7px;border-radius:99px;background:var(--surface2);border:1px solid var(--line)}
+.nb.ok{padding:0;border:0;background:none}
+.nb.ok .vchk{margin:0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ngroup{display:flex;flex-direction:column;gap:2px;margin-top:12px}
+.nlabel{font:700 11px var(--font);text-transform:uppercase;letter-spacing:.12em;color:var(--dim);padding:0 12px 4px}
+.navlow{border-top-color:var(--line)}
+
+/* ---------- 5. cards, headings, tables ---------- */
+.sechead h2{font-weight:700;letter-spacing:.005em}
+.sechead h2 svg{width:32px;height:32px;padding:7px;border-radius:9px;color:var(--accent2);background:linear-gradient(135deg,var(--accentbg),var(--accent2bg));border:1px solid var(--line);flex:none}
+.card,.cash,.mrow,.vcar,.save,.steps li{background:linear-gradient(180deg,light-dark(rgba(255,255,255,.7),rgba(255,255,255,.028)),transparent 60%),var(--surface);border-color:var(--line)}
+.card,.cash,.steps li,.save,.vcar{box-shadow:var(--shadow)}
+.card{border-radius:var(--radius)}
+.vcar.prim,.primcard,.save.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset,0 8px 28px -16px var(--glow)}
+.card .card{background:var(--surface2)}
+th{text-transform:uppercase;letter-spacing:.07em;font-size:11px;font-weight:700;color:var(--dim)}
+tbody tr{transition:background .12s}
+tbody tr:hover td{background:light-dark(rgba(176,22,95,.035),rgba(255,107,181,.045))}
+.savetable tr.on td{background:var(--accentbg)}
+.chip.t{background:var(--accentbg);color:var(--accent)}
+.chip,.tag{border-color:var(--line)}
+.desc li::marker{color:var(--accent)}
+.warnbox,.advwarn{border-color:light-dark(#e0b46a,#7a5a22);border-left:3px solid var(--warn)}
+.meter{background:var(--track);border:0;border-radius:99px}
+.meter i{background:var(--pgrad);border-radius:99px}
+.meter.full i{background:var(--done)}
+.steps li::before{background:var(--tgrad);-webkit-background-clip:text;background-clip:text;color:transparent;width:fit-content}
+.pctbadge,.pcttag{background:linear-gradient(135deg,var(--accentbg),var(--accent2bg))}
+.pctbadge b,.pcttag{color:var(--accent)}
+.total{color:var(--accent2)}
+@supports(-webkit-background-clip:text){.total{background:linear-gradient(90deg,light-dark(#066a76,#4fe5ee),light-dark(#a0145f,#ff7fc0));-webkit-background-clip:text;background-clip:text;color:transparent;width:fit-content}}
+/* complete cards: a green edge and glow */
+.allfull{border-color:light-dark(rgba(10,107,69,.42),rgba(75,227,162,.36))!important;box-shadow:0 0 0 1px light-dark(rgba(10,107,69,.1),rgba(75,227,162,.09)) inset,0 10px 30px -18px var(--gglow)!important}
+
+/* ---------- 6. progress primitives ---------- */
+.vbar{display:block;height:8px;border-radius:99px;background:var(--track);overflow:hidden}
+.vbar>i{display:block;height:100%;border-radius:inherit;background:var(--pgrad);box-shadow:0 0 10px -2px var(--glow)}
+.vbar>i[style^="width:0.0"]{box-shadow:none}
+.vbar.full>i{background:var(--done);box-shadow:0 0 12px -1px var(--gglow)}
+.vbar.over>i{background:var(--warn);box-shadow:none}
+.vbar.plain>i{background:linear-gradient(90deg,light-dark(#6d5bd0,#7f6cf0),light-dark(#066a76,#3fdde6));box-shadow:none}
+.vbar.head{margin:-2px 0 12px}.vbar.inline{margin:6px 0 10px}.vbar.mini{flex:0 0 96px;height:6px}
+.vbar.cell{display:inline-block;width:92px;height:7px;vertical-align:middle;margin-right:10px}
+.vbar.sect{display:inline-block;width:140px;height:7px;vertical-align:middle;margin-left:14px}
+.vchk{display:inline-grid;place-items:center;width:17px;height:17px;margin-left:7px;border-radius:50%;background:var(--done);vertical-align:-3px;box-shadow:0 0 10px -1px var(--gglow);flex:none}
+.vchk svg{width:11px;height:11px;fill:none;stroke:light-dark(#fff,#04281a);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.pips{display:inline-flex;gap:5px;padding-left:4px;flex:none}
+.pips i{width:17px;height:10px;border-radius:2px;transform:skewX(-22deg);background:var(--track)}
+.pips i.on{background:linear-gradient(180deg,#ff5fb0,#c12a86);box-shadow:0 0 9px -1px var(--glow)}
+.pips.full i.on{background:linear-gradient(180deg,light-dark(#18a870,#5cf0b0),light-dark(#0b7048,#22c98a));box-shadow:0 0 9px -1px var(--gglow)}
+.ring{display:inline-grid;place-items:center;flex:none;position:relative;width:var(--s);height:var(--s);border-radius:50%;text-align:center;
+ background:conic-gradient(#ff3d9a 0,#9a35d8 calc(var(--p)*.6%),#2fc8d4 calc(var(--p)*1%),var(--track) calc(var(--p)*1%) 100%)}
+.ring::before{content:"";position:absolute;inset:calc(var(--s)*.095);border-radius:50%;background:var(--surface);box-shadow:inset 0 0 16px -6px var(--glow)}
+.ring .rin{position:relative;display:flex;flex-direction:column;align-items:center;line-height:1.1}
+.ring b{font:700 calc(var(--s)*.2)/1.05 var(--font);font-variant-numeric:tabular-nums;color:var(--ink);letter-spacing:-.01em}
+.ring small{font-size:12px;color:var(--dim);margin-top:2px}
+.ring.long b{font-size:calc(var(--s)*.155)}
+.ring.full{background:conic-gradient(light-dark(#13a06a,#22c98a),light-dark(#11958d,#3fdde6),light-dark(#13a06a,#22c98a));box-shadow:0 0 26px -6px var(--gglow)}
+.ring.full b{color:var(--good)}
+.rbadge{position:absolute;right:1%;bottom:1%;display:grid;place-items:center}
+.rbadge .vchk{margin:0;width:calc(var(--s)*.26);height:calc(var(--s)*.26);max-width:30px;max-height:30px;box-shadow:0 0 0 3px var(--surface),0 0 10px var(--gglow)}
+.rbadge .vchk svg{width:62%;height:62%}
+.navsave .ring b{font-size:13px}
+.navsave .ring::before{inset:5px}
+
+/* ---------- 7. Overview ---------- */
+.secbody>.ovhero,.secbody>.ovx{grid-column:1/-1}
+.ovhero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"ring id kpis" "ring todo todo";gap:16px 28px;align-items:center;padding:22px 26px}
+.hring{grid-area:ring;display:flex;flex-direction:column;align-items:center;gap:6px}
+.hring .ring small{font-size:13px}
+.hid{grid-area:id;min-width:0}
+.eyebrow{font:700 11.5px var(--font);letter-spacing:.12em;text-transform:uppercase;color:var(--accent2)}
+.hid h2{margin:4px 0 0;display:flex;align-items:center;gap:12px;flex-wrap:wrap;font:700 30px/1.15 var(--font);letter-spacing:-.01em}
+.hid h2 .btn{margin:0}
+.hmeta{margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px}
+.hmeta span{font-size:12.5px;color:var(--dim);padding:2px 9px;border:1px solid var(--line);border-radius:99px;background:var(--surface2);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kpis{grid-area:kpis;display:flex;gap:0;align-self:stretch;align-items:center}
+.kpi{display:flex;flex-direction:column;gap:5px;padding:4px 24px;border-left:1px solid var(--line)}
+.kpi small{font:700 11px var(--font);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);white-space:nowrap}
+.kpi b{font:700 26px/1 var(--font);font-variant-numeric:tabular-nums;letter-spacing:-.01em;white-space:nowrap}
+.kpi b small{font:500 14px var(--font);letter-spacing:0;text-transform:none;color:var(--dim)}
+.todos{grid-area:todo;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:14px;border-top:1px solid var(--line)}
+.tl{font:700 11px var(--font);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-right:4px}
+.todo{display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:0 5px 0 12px;border:1px solid var(--line2);border-radius:99px;background:light-dark(#fff,#1a1534);color:var(--ink);font:500 13px var(--font);cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.todo b{font:700 12px var(--font);font-variant-numeric:tabular-nums;padding:3px 8px;border-radius:99px;background:var(--accentbg);color:var(--accent)}
+.todo:hover{border-color:var(--accent);box-shadow:0 0 0 3px light-dark(rgba(176,22,95,.1),rgba(255,107,181,.12))}
+.alldone{display:inline-flex;align-items:center;gap:8px;color:var(--good);font-weight:600;font-size:14px}
+.alldone .vchk{margin:0}
+/* panels: a fixed area plan, so rows line up and nothing is left as an empty slot */
+.ovx{display:grid;gap:var(--gap);grid-template-columns:1fr;align-items:stretch}
+.panel{display:flex;flex-direction:column;gap:12px;margin:0!important}
+.ovh{display:flex;align-items:center;justify-content:space-between;min-height:32px}
+.ovh h3{margin:0;display:flex;align-items:center;font:700 12px var(--font);letter-spacing:.11em;text-transform:uppercase;color:var(--ink)}
+.ovh h3::before{content:"";width:7px;height:7px;margin-right:10px;transform:rotate(45deg);background:var(--accent);box-shadow:0 0 8px var(--glow);flex:none}
+.panel.allfull .ovh h3::before{background:var(--good);box-shadow:0 0 8px var(--gglow)}
+.ovh .btn{margin:0}
+.pbody{flex:1 1 auto;display:flex;flex-direction:column;justify-content:space-between;gap:12px}
+.orow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:baseline}
+.orow .vbar{grid-column:1/-1}
+.orow .pl{color:var(--dim);font-size:14px;display:flex;align-items:center}
+.orow .pv{font:600 14px var(--font);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.orow.done .pv{color:var(--good)}
+.orow.over .pv{color:var(--warn)}
+.orow .was{grid-column:1/-1;flex-basis:auto;margin-top:-2px}
+.ocap{grid-column:1/-1;justify-self:end;margin-top:-1px;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+.orow.done .ocap{color:var(--good)}.orow.over .ocap{color:var(--warn)}
+.orow.skill{grid-template-columns:minmax(0,1fr) auto 3.2em;align-items:center;gap:4px 12px}
+.pfoot{display:flex;justify-content:space-between;gap:12px;padding-top:12px;border-top:1px dashed var(--line2);font-size:13.5px}
+.pfoot span{color:var(--dim)}.pfoot b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.pchar{display:flex;flex-direction:column;gap:13px}
+.pchar+.pchar{padding-top:12px;border-top:1px solid var(--line)}
+.pname{font:700 12px var(--font);text-transform:uppercase;letter-spacing:.09em;color:var(--accent2)}
+.p-people .pbody{justify-content:space-between}
+.p-people .pchar{flex:1 1 auto;justify-content:space-between}
+.rgroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px 22px;height:100%;align-content:space-between}
+.rgroup{display:flex;flex-direction:column;gap:8px}
+.glabel{font:700 11px var(--font);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.rtiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rtile{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border:1px solid transparent;border-radius:10px;background:none;color:var(--ink);font:inherit;cursor:pointer;min-width:0;transition:border-color .15s,background .15s}
+.rtile:hover{border-color:var(--line2);background:var(--surface2)}
+.rtile .ring{margin-bottom:4px}
+.rtile .ring b{font-size:13.5px}
+.rtl{font:600 13px var(--font);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.rtile small{font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.rtile .was{text-align:center}
+.vcells{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px 26px;align-content:center;height:100%}
+.p-log p{margin:0}
+.p-log .row{margin-top:12px}
+/* area plans by the section's width */
+@container sec (min-width:700px){
+ .ovx{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"money people" "coll coll" "veh veh" "log log"}
+ .p-money{grid-area:money}.p-people{grid-area:people}.p-coll{grid-area:coll}.p-veh{grid-area:veh}.p-log{grid-area:log}
+ .p-log{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap}
+ .p-log .pbody{flex-direction:row;align-items:center;justify-content:flex-end;gap:16px;flex:1 1 380px}
+ .p-log .row{margin:0;flex:none}
+}
+@container sec (min-width:1150px){
+ .ovx{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"money people coll" "veh veh log"}
+ .p-log{flex-direction:column;align-items:stretch}
+ .p-log .pbody{flex-direction:column;align-items:flex-start;justify-content:space-between;gap:0;flex:1 1 auto}
+}
+@container sec (max-width:1150px){.ovhero{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"ring id" "ring kpis" "todo todo"}.kpis{align-self:start}.kpi:first-child{padding-left:0;border-left:0}}
+@container sec (max-width:620px){.ovhero{grid-template-columns:1fr;grid-template-areas:"ring" "id" "kpis" "todo";justify-items:start}.kpis{flex-wrap:wrap;gap:12px 0}.hid h2{font-size:24px}}
+
+/* ---------- 8. Money ---------- */
+.mtable{gap:var(--gap) 28px}
+.mgroup{border-bottom-color:var(--line)}
+.mcards{align-items:stretch}
+.mrow{gap:12px;padding:16px 18px;transition:border-color .15s,box-shadow .15s}
+.mrow:hover{border-color:var(--line2)}
+.mhead{flex-direction:column;align-items:flex-start;gap:8px}
+.mname{min-height:38px}
+.mname b{white-space:nowrap}
+.mnow{font:700 clamp(28px,2.2vw,36px)/1 var(--font);letter-spacing:-.02em;color:var(--ink)}
+.mrow.full .mnow{color:var(--good)}
+.mrow.over .mnow{color:var(--warn)}
+.mgauge{display:flex;align-items:center;gap:12px}
+.mgauge .vbar{flex:1}
+.mpct{font-size:12px;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+.mrow.full{border-color:light-dark(rgba(10,107,69,.4),rgba(75,227,162,.34))}
+.mrow.full .mpct{color:var(--good);font-weight:600}
+.mrow.over .mpct{color:var(--warn);font-weight:600}
+.mset{margin-top:auto}
+
+/* ---------- 9. Jason & Lucia ---------- */
+@container sec (min-width:700px){
+ .secbody[data-tab=people]{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+ .secbody[data-tab=people]>.pside{grid-column:1/-1}
+}
+@container sec (min-width:1300px){
+ .secbody[data-tab=people]{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .secbody[data-tab=people]>.pside{grid-column:auto}
+}
+@container sec (min-width:1300px){.secbody[data-tab=people].pside-below{grid-template-columns:repeat(2,minmax(0,1fr))}.secbody[data-tab=people].pside-below>.pside{grid-column:1/-1}}
+.secbody[data-tab=people].pmeasure{align-items:start}
+.secbody[data-tab=people].pmeasure .pside>.card:last-child{flex:none}
+.secbody[data-tab=people]>.maxall{grid-column:1/-1}
+/* text inputs inside the editor's .check labels (relationship, time, location, profile) keep their normal size */
+.check input:not([type=checkbox]):not([type=radio]){width:9.5em;height:auto;accent-color:auto}
+.pside{display:flex;flex-direction:column;gap:var(--gap);min-width:0}
+.pside>.card{margin:0!important}
+.pside>.card:last-child{flex:1 1 auto;display:flex;flex-direction:column;justify-content:space-between}
+.pside>.card:last-child>h3{margin-bottom:0}
+.pcard{display:flex;flex-direction:column}
+.phead{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.phead h3{margin:0;display:flex;align-items:center;font-size:18px}
+.csub{margin:2px 0 0;font-size:13px;color:var(--dim)}
+.pcard table{table-layout:fixed}
+.pcard th{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:40px}
+.pcard th:nth-child(2),.pcard td:nth-child(2){width:62px}
+.pcard th:nth-child(3),.pcard td:nth-child(3){width:112px}
+.pcard td[colspan]{width:auto}
+.pcard tbody tr{height:52px}
+.pcard td[colspan]{font-size:12.5px!important;line-height:1.4}
+.pcard td{padding-top:6px;padding-bottom:6px}
+.pcard .rl{display:flex;flex-direction:column;gap:7px;min-width:0}
+.pcard .rl>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard .rl .vbar{max-width:220px;height:6px}
+.pcard .rl .pips{padding-left:3px}
+.pcard .rl .pips i{width:15px;height:8px}
+.pcard td:nth-child(3) .btn,.pcard td:nth-child(3) select{margin:0}
+.pcard th .btn{margin:0}
+.pfoot2{margin-top:auto;padding-top:10px}
+.pfoot2>.hint{margin:4px 0 0}
+
+/* ---------- 10. other tabs ---------- */
+.hcount{margin-left:10px;font:500 13px var(--font);color:var(--dim)}
+h3 .vchk{margin-left:9px}
+.mname .vchk{width:15px;height:15px;vertical-align:-2px}
+.nw{white-space:nowrap}
+.ringrow{display:flex;align-items:center;gap:18px;margin:6px 0 14px}.ringrow p{margin:0;max-width:22ch}
+.cline.full .cl{color:var(--ink)}
+.cline .meter{height:8px}
+.places .ovl.pgrow{display:flex;align-items:center;flex-wrap:nowrap;gap:10px}
+.places .ovl.pgrow span:first-child{flex:1 1 auto;overflow-wrap:anywhere}
+.places .ovl.done b,.pgdone,td.capc.pgdone{color:var(--good)}
+td.capc{white-space:nowrap}
+.pcttag{--p:0;background:linear-gradient(90deg,light-dark(rgba(176,22,95,.12),rgba(255,107,181,.17)) calc(var(--p)*1%),var(--accentbg) 0)}
+.pcttag.full{background:var(--done);color:light-dark(#fff,#04281a)}
+/* 100%: the two checklist columns flow as columns, so neither leaves a hole */
+.csec:has(>.vstacks){display:block}
+.vstacks{display:grid;gap:var(--gap);align-items:start;grid-column:1/-1}
+.vstack{display:flex;flex-direction:column;gap:var(--gap);min-width:0}
+.vstack>*{margin:0!important}
+@container sec (min-width:760px){.vstacks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.secbody[data-tab=ammo]>.cardgrid:has(>.vstacks){display:block;grid-column:1/-1}
+.bill{fill:var(--good)}.bill.new,.bill.chg{fill:var(--accent)}
+
+/* ---------- 11. welcome, bottom bar, dialogs ---------- */
+.dropzone{border:2px dashed light-dark(#d3a9c1,#4a3a8a);background:linear-gradient(160deg,light-dark(#fff,#16112e),light-dark(#fdf0f4,#1d1240));transition:border-color .2s,box-shadow .2s,background .2s}
+.dropzone:hover,.dropzone:focus-visible,body.drop .dropzone{border-color:var(--accent);background:linear-gradient(160deg,var(--accentbg),var(--accent2bg));box-shadow:0 0 40px -12px var(--glow)}
+.dzbig{background:var(--tgrad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.drop{outline-color:var(--accent)}
+.pvbar{border-color:var(--accent);background:linear-gradient(90deg,var(--accentbg),var(--accent2bg))}
+.editing{background:var(--surface)}
+.bar{background:light-dark(rgba(255,251,247,.9),rgba(16,11,34,.88));-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid transparent;
+ box-shadow:0 -1px 0 light-dark(rgba(176,22,95,.28),rgba(255,107,181,.35)),0 -12px 30px -18px var(--glow)}
+.dangerbar{background:linear-gradient(90deg,#a4103f,#7c1670);color:#fff}
+.dangerbar .btn{background:#fff;color:#2a0a1c}
+.btn.danger.on{background:#b3123f;border-color:#b3123f;color:#fff}
+.btn.autobtn:hover:not(:disabled){background:#b3123f;border-color:#b3123f}
+.drawer{box-shadow:-12px 0 40px rgba(10,5,30,.4)}
+dialog.modal{border-color:var(--line2);box-shadow:0 24px 70px rgba(10,5,30,.5),0 0 0 1px var(--glow)}
+dialog.modal::backdrop{background:rgba(8,4,24,.62)}
+.busy{background:rgba(8,4,24,.55)}
+.busy>div{box-shadow:0 0 40px -10px var(--glow)}
+.plog{background:light-dark(#f7f2f4,#0e0a20)}
+
+/* ---------- 12. small screens and reduced motion ---------- */
+@media(max-width:1000px){.head{flex-wrap:wrap}.open{flex-wrap:wrap}.open select{max-width:100%}.head>:first-child{flex:1 1 100%}}
+@media(max-width:900px){
+ .navsave,.nlabel{display:none}
+ .ngroup,.navlow{flex:none;flex-direction:row;margin:0}
+ .tab>span{overflow:visible}
+ .tabs .wrap{padding:2px 2px 6px;scroll-padding-left:8px}
+ .nb{margin-left:6px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -1837,6 +2189,293 @@ document.addEventListener("keydown", (e) => {
 });
 window.addEventListener("beforeunload", (e) => { if (S.log.length) { e.preventDefault(); e.returnValue = ""; } });
 { let m = "simple"; try { m = localStorage.getItem(MODE_KEY) || "simple"; } catch (e) {} setMode(m); setDanger(false, true); }
+/* ===== Vice City night layout: sidebar groups and badges, Overview hero and panels, progress bars, pips and rings,
+   balanced columns. Runs on top of the render functions above; every control keeps the editor's own data-act handlers. ===== */
+/* ==========================================================================================================
+   Vice City night, final. One display layer on top of the editor's own render functions.
+   Injected by build.py inside the editor's script, just before `window.__g6 = {`, so it sees S, G6, summary(),
+   baseSummary(), recName(), usd(), esc() and the rest, and can replace pOverview / tabs / fillSec.
+   Nothing here edits a save: every button and form keeps the editor's own data-act / data-* attributes and handlers.
+   Sections (PORTING.md maps each to its place in src/template.html):
+     1  constants and drawing helpers (bar, pips, ring, check)
+     2  sidebar: save card, groups, status badges           -> replaces tabs()
+     3  header: full status text as a tooltip              -> wraps header()
+     4  Overview: hero, KPIs, left-to-do chips, panels      -> replaces pOverview()
+     5  per-tab decoration after a section is drawn          -> wraps fillSec()
+        5a Money cards   5b Jason & Lucia   5c generic "N of M" figures   5d 100%, Map, Files
+   ========================================================================================================== */
+(function () {
+  /* ---------- 1. constants and drawing helpers ---------- */
+  const GAME_BANK = 2000000;   // BuckMe's in-game limit (BANK_SAFE). Bars use it even in Advanced mode, where the editor allows more.
+  const SAVINGS_MAX = 2000000; // Family Savings: the top goal, after which it takes no more deposits.
+  const VEH_MAX = 40;          // vehicle records a save holds (the Overview's "N of 40").
+  const fmt = (n) => Number(n).toLocaleString("en-US");
+  const pctOf = (n, m) => (m > 0 ? Math.max(0, Math.min(100, (n / m) * 100)) : 0);
+  const nm = (w) => (String(w).toLowerCase() === "lucia" ? "Lucia" : "Jason");
+  const T = (f) => { try { return f(); } catch (e) { return null; } };
+  /* full means exactly at the top. Above it (BuckMe in Advanced mode) is "over", drawn in the warning color. */
+  const stateOf = (n, m) => (!(m > 0) ? "" : n > m ? "over" : n === m ? "full" : "");
+  const CHK = '<span class="vchk" aria-hidden="true"><svg viewBox="0 0 16 16"><path d="M3.6 8.4l2.9 2.9 5.9-6.6"/></svg></span>';
+
+  /* a thin progress bar */
+  const bar = (n, m, cls = "") => { const st = stateOf(n, m);
+    return `<span class="vbar${st ? " " + st : ""}${cls ? " " + cls : ""}" role="img" aria-label="${fmt(n)} of ${fmt(m)}"><i style="width:${pctOf(n, m).toFixed(1)}%"></i></span>`; };
+  /* slanted skill pips, like the game's skill bars */
+  const pips = (n, m) => `<span class="pips${n >= m ? " full" : ""}" role="img" aria-label="level ${n} of ${m}">${Array.from({ length: m }, (_, i) => `<i${i < n ? ' class="on"' : ""}></i>`).join("")}</span>`;
+  /* a radial gauge: pink to violet to teal while partial, green to teal with a check badge when complete */
+  const ring = (n, m, o = {}) => { const size = o.size || 96, full = m > 0 && n >= m;
+    const big = o.big != null ? String(o.big) : Math.floor(pctOf(n, m)) + "%", long = big.replace(/<[^>]*>/g, "").length >= 6;
+    return `<span class="ring${full ? " full" : ""}${long ? " long" : ""}${o.cls ? " " + o.cls : ""}" style="--p:${pctOf(n, m).toFixed(2)};--s:${size}px" ${o.decor ? 'aria-hidden="true"' : `role="img" aria-label="${esc(o.aria || `${fmt(n)} of ${fmt(m)}`)}"`}><span class="rin"><b>${big}</b>${o.small ? `<small>${o.small}</small>` : ""}</span>${full && size >= 56 ? `<span class="rbadge">${CHK}</span>` : ""}</span>`; };
+  /* the caption under a money bar: how the amount stands against its limit */
+  const limitText = (v, lim, bank) => { const st = stateOf(v, lim);
+    return st === "full" ? (bank ? "At the game's limit" : "Full") : st === "over" ? `Over the game's ${usd(lim)} limit` : `${Math.floor(pctOf(v, lim))}% of ${usd(lim)}${bank ? " limit" : ""}`; };
+  /* a check after an element's text, glued to its last word so it never wraps onto a line of its own */
+  const addCheck = (el) => { if (!el) return;
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let t = null; while (w.nextNode()) if (w.currentNode.nodeValue.trim()) t = w.currentNode;
+    if (!t) { el.insertAdjacentHTML("beforeend", CHK); return; }
+    const m = /(\S+)(\s*)$/.exec(t.nodeValue), span = document.createElement("span"); span.className = "nw";
+    t.nodeValue = t.nodeValue.slice(0, m.index); span.textContent = m[1]; span.insertAdjacentHTML("beforeend", CHK); t.after(span); if (m[2]) span.after(m[2]); };
+  const was = (a, b, f = (x) => x) => (b != null && a != null && JSON.stringify(a) !== JSON.stringify(b) ? `<span class="was">was ${esc(String(f(b)))}</span>` : "");
+
+  /* per-character maxed count: every readable bar at 100 and every readable level at its top */
+  const maxedOf = (c) => { const cp = c.caps.filter((x) => x.ok), lv = c.levels.filter((x) => x.ok);
+    return [cp.filter((x) => x.value >= 100).length + lv.filter((x) => x.value >= x.max).length, cp.length + lv.length]; };
+
+  /* ---------- 2. sidebar ---------- */
+  const NAVGROUPS = [["", ["overview"]], ["Characters", ["people", "look", "items", "ammo", "money"]], ["World", ["vehicles", "plates", "map"]], ["Progress", ["complete", "cheats"]], ["Save", ["files"]]];
+  const navMemo = { k: "", v: null };
+  function navInfo() {
+    const js = cur(); if (!js) return null;
+    const last = S.log[S.log.length - 1], k = `${S.file}|${S.log.length}|${last ? +last.time : 0}`;
+    if (navMemo.k === k) return navMemo.v;
+    const s = T(() => summary(js)) || {};
+    s.chars = T(() => G6.characters(js).map(maxedOf));
+    s.places = T(() => { const m = G6.mapState(js); return [m.places.filter((p) => p.done).length, m.places.length]; });
+    navMemo.k = k; navMemo.v = s; return s;
+  }
+  const TICK = `<em class="nb ok" title="Complete">${CHK}<span class="vh"> complete</span></em>`;
+  function navBadge(k, s) {
+    if (!s) return "";
+    const frac = (a) => (a && a[1] ? a[0] / a[1] : null), pc = (f, t) => `<em class="nb" title="${t}">${Math.floor(f * 100)}%</em>`;
+    const mk = (f, t) => (f == null ? "" : f >= 1 ? TICK : pc(f, t));
+    switch (k) {
+      case "people": { if (!s.chars) return ""; const d = s.chars.reduce((a, x) => a + x[0], 0), t = s.chars.reduce((a, x) => a + x[1], 0); return t ? (d >= t ? TICK : `<em class="nb" title="Bars and levels maxed">${d}/${t}</em>`) : ""; }
+      case "ammo": { const g = (s.guns || []).reduce((a, x) => [a[0] + x[1], a[1] + x[2]], [0, 0]), v = s.variants || [0, 0], t = g[1] + v[1]; return t ? mk((g[0] + v[0]) / t, "Guns and variants owned") : ""; }
+      case "map": { const a = s.map, p = s.places; if (!a) return ""; const t = a[1] + (p ? p[1] : 0); return mk((a[0] + (p ? p[0] : 0)) / t, "Map areas and places found"); }
+      case "cheats": return mk(frac(s.cheats), "Cheats unlocked");
+      case "complete": return s.pct == null ? "" : s.pct >= 99.995 ? TICK : `<em class="nb" title="100% checklist">${Math.floor(s.pct)}%</em>`;
+      case "vehicles": return s.cars == null ? "" : `<em class="nb" title="Vehicles of ${VEH_MAX}">${s.cars}</em>`;
+      default: return "";
+    }
+  }
+  tabs = function () {
+    const all = S.view === "all", s = navInfo(), shown = new Map(TABS.filter(([k]) => tabShown(k)));
+    const a = (k, l) => { const on = k === "all" ? all : !all && k === S.tab, here = all && k === S.tab;
+      return `<a class="tab${on ? " on" : ""}${here ? " here" : ""}" href="${all && k !== "all" ? "#all/" + k : "#" + k}" data-nav="${k}"${on ? ' aria-current="page"' : here ? ' aria-current="location"' : ""}>${icon(k)}<span>${l}</span>${navBadge(k, s)}</a>`; };
+    const i = S.info[folder(S.file)] || {}, chap = S.file ? chapterOf(S.file) : null;
+    const card = s ? `<div class="navsave">${ring(s.pct == null ? 0 : s.pct, 100, { size: 46, big: s.pct == null ? "—" : String(Math.floor(s.pct)), aria: s.pct == null ? "Completion unknown" : `${s.pct.toFixed(2)}% complete` })}<div><b>${esc(isAuto(S.file) ? "Autosave" : i.SUBTITLE || short(S.file))}</b><small>${esc(short(S.file))}${chap ? ` · Chapter ${chap}` : ""}</small></div></div>`
+      : `<div class="navsave idle"><span class="navdot" aria-hidden="true"></span><div><b>${S.entries.length ? "No save picked" : "No save open"}</b><small>${S.entries.length ? "Pick one on Overview" : "Open a zip to begin"}</small></div></div>`;
+    const used = new Set(NAVGROUPS.flatMap(([, ks]) => ks));
+    const groups = NAVGROUPS.map(([g, ks]) => { const L = ks.filter((k) => shown.has(k)); return L.length ? `<div class="ngroup">${g ? `<div class="nlabel">${g}</div>` : ""}${L.map((k) => a(k, shown.get(k))).join("")}</div>` : ""; }).join("");
+    const rest = [...shown].filter(([k]) => !used.has(k) && !LOWTABS.has(k)).map(([k, l]) => a(k, l)).join("");
+    $("#tabs").innerHTML = `<div class="wrap navwrap">${card}${a("all", "All sections")}${groups}${rest ? `<div class="ngroup"><div class="nlabel">More</div>${rest}</div>` : ""}<div class="navlow">${[...shown].filter(([k]) => LOWTABS.has(k)).map(([k, l]) => a(k, l)).join("")}</div></div>`;
+    /* narrow screens: the list is one scrolling row; scroll only if the current section is out of view, and stop on a whole tab */
+    if (innerWidth <= 900) { const w = $("#tabs .wrap"), on = $("#tabs .tab.on, #tabs .tab.here"); if (!w || !on) return;
+      const L = [...w.querySelectorAll(".tab")], k = L.indexOf(on), x0 = L[0].offsetLeft;
+      if (on.offsetLeft + on.offsetWidth - x0 > w.clientWidth) w.scrollLeft = (L[Math.max(0, k - 1)].offsetLeft - x0); else w.scrollLeft = 0; }
+  };
+
+  /* ---------- 3. header: the status line is cut to one line, so its full text is kept as a tooltip ---------- */
+  const _header = header;
+  header = function () { _header(); const st = $("#status"); if (st) st.title = st.textContent; };
+
+  /* ---------- 4. Overview ---------- */
+  pOverview = function (js) {
+    const now = summary(js), base = baseSummary(), i = S.info[folder(S.file)] || {};
+    const name = isAuto(S.file) ? "Autosave" : i.SUBTITLE || short(S.file), chap = chapterOf(S.file);
+    const multi = S.entries.filter((e) => e.kind === "jsav").length > 1, mine = S.log.filter((l) => l.file === S.file);
+    const pct = (x) => `${Number(x).toFixed(2)}%`, m = now.money || [], bm = base.money || [];
+    const acct = (k) => { const r = m.findIndex((x) => x && x.accounts && x.accounts[k]); return r < 0 ? null : { r, a: m[r].accounts[k], b: bm[r] && bm[r].accounts[k] ? bm[r].accounts[k].total : null }; };
+    const chk = acct("checking"), sav = acct("savings"), pend = T(() => G6.pendingInfo(js));
+    const chars = T(() => G6.characters(js)) || [], places = T(() => G6.mapState(js).places) || null;
+
+    /* hero: identity, key figures, what's left to do */
+    const kpi = (label, value) => `<div class="kpi"><small>${label}</small><b>${value}</b></div>`;
+    const todo = [], add = (label, a, b, tab, text) => { if (a != null && b && a < b) todo.push(`<button type="button" class="todo" data-tab="${tab}"><span>${label}</span><b>${text || `${fmt(a)}/${fmt(b)}`}</b></button>`); };
+    if (now.map) add("Map areas", now.map[0], now.map[1], "map");
+    if (places) add("Places", places.filter((p) => p.done).length, places.length, "map");
+    if (now.cheats) add("Cheats", now.cheats[0], now.cheats[1], "cheats");
+    jl(now.guns || [], (x) => x[0]).forEach(([who, n, t]) => add(`${nm(who)}'s guns`, n, t, "ammo"));
+    if (now.variants) add("Weapon variants", now.variants[0], now.variants[1], "ammo");
+    const plan = T(() => maxCharsPlan(js).length); if (plan) todo.push(`<button type="button" class="todo" data-tab="people"><span>Jason &amp; Lucia</span><b>${plan} to max</b></button>`);
+    if (now.pct != null && now.pct < 99.995) todo.push(`<button type="button" class="todo" data-tab="complete"><span>100% checklist</span><b>${Number(now.pct).toFixed(1)}%</b></button>`);
+    const hero = `<section class="card ovhero${now.pct != null && now.pct >= 99.995 ? " allfull" : ""}">
+<div class="hring">${ring(now.pct == null ? 0 : now.pct, 100, { size: 132, big: now.pct == null ? "—" : pct(now.pct), small: "complete", aria: now.pct == null ? "Completion unknown" : `100% completion: ${pct(now.pct)}` })}${was(now.pct, base.pct, pct)}</div>
+<div class="hid"><div class="eyebrow">Open save${chap ? ` · Chapter ${chap}` : ""}</div><h2>${esc(name)}${multi ? '<button type="button" class="btn small" data-tab="files">Change save</button>' : ""}</h2>
+<p class="hmeta"><span>${esc(short(S.file))}</span>${i.ACCOUNT_ID ? `<span>account ${esc(i.ACCOUNT_ID)}</span>` : ""}<span>${esc(S.zip || "")}</span></p></div>
+<div class="kpis">${chk ? kpi("BuckMe", usd(chk.a.total)) : ""}${sav ? kpi("Family Savings", usd(sav.a.total)) : ""}${kpi("Vehicles", now.cars == null ? "—" : `${now.cars}<small> of ${VEH_MAX}</small>`)}${kpi("Changes", mine.length)}</div>
+<div class="todos"><span class="tl">Left to do</span>${todo.length ? todo.join("") : `<span class="alldone">${CHK}Everything the editor tracks is complete</span>`}</div></section>`;
+
+    /* one progress row: label, exact figure, bar */
+    /* one progress row: label, exact figure, bar, then an optional caption and "was" line.
+       o.plain: a capacity rather than a goal (vehicles, items), so a full one gets no green check */
+    const orow = (label, n, mx, text, o = {}) => { const st = n == null || o.plain ? "" : stateOf(n, mx);
+      return `<div class="orow${st === "full" ? " done" : st === "over" ? " over" : ""}"><span class="pl">${label}${st === "full" ? CHK : ""}</span><span class="pv">${text}</span>${n == null ? "" : bar(n, mx, o.plain ? "plain" : "")}${o.cap ? `<span class="ocap">${o.cap}</span>` : ""}${o.was || ""}</div>`; };
+    const panel = (area, tab, title, body, full) => `<section class="card panel p-${area}${full ? " allfull" : ""}"><div class="ovh"><h3>${title}${full ? CHK : ""}</h3>${tab ? `<button type="button" class="btn small" data-tab="${tab}">Open</button>` : ""}</div><div class="pbody">${body}</div></section>`;
+
+    /* Money: cash against each character's cap, BuckMe against the game's $2,000,000 limit */
+    const mlines = []; /* [label, amount, limit, amount when the save was opened] */
+    recOrder(m.length).forEach((r) => { const x = m[r]; if (x && x.wallet) mlines.push([`${recName(r)}'s cash`, x.wallet.amount, x.wallet.cap, bm[r] && bm[r].wallet ? bm[r].wallet.amount : null]); });
+    if (chk) mlines.push(["BuckMe", chk.a.total, GAME_BANK, chk.b]);
+    if (sav) mlines.push(["Family Savings", sav.a.total, SAVINGS_MAX, sav.b]);
+    const moneyFull = mlines.length > 0 && mlines.every(([, v, lim]) => stateOf(v, lim) === "full");
+    const money = !now.money ? '<p class="dim">Can\'t be read.</p>' : mlines.map(([l, v, lim, b]) => orow(l, v, lim, usd(v), { cap: limitText(v, lim, l === "BuckMe"), was: was(v, b, usd) })).join("")
+      + (pend && pend.count ? `<div class="pfoot"><span>Pending payments</span><b>${fmt(pend.count)} · ${usd(pend.total)}</b></div>` : "");
+
+    /* Jason & Lucia: skill pips */
+    const people = jl(now.levels || [], (x) => x[0]).map(([who, L]) => { const B = ((base.levels || []).find((y) => y[0] === who) || [])[1] || [];
+      return `<div class="pchar"><div class="pname">${nm(who)}</div>${L.map(([l, v, mx], k) => { const c = v == null ? 0 : v + 1, t = mx + 1, bt = B[k] && B[k][1] != null ? `${B[k][1] + 1}/${B[k][2] + 1}` : null;
+        return `<div class="orow skill${c >= t ? " done" : ""}"><span class="pl">${l}</span>${pips(c, t)}<span class="pv">${v == null ? "—" : `${c}/${t}`}</span>${was(v == null ? "—" : `${c}/${t}`, bt)}</div>`; }).join("")}</div>`; }).join("");
+    const peopleFull = chars.length > 0 && chars.every((c) => { const [d, t] = maxedOf(c); return d >= t; });
+
+    /* Collection: ring clusters, each tile opens its tab */
+    const tile = (tab, label, n, t, b) => `<button type="button" class="rtile" data-tab="${tab}" title="Open ${esc(tabLabel(tab))}">${ring(n, t, { size: 58, decor: true })}<span class="rtl">${label}</span><small>${fmt(n)} of ${fmt(t)}</small>${b != null && b !== n ? `<span class="was">was ${fmt(b)}</span>` : ""}</button>`;
+    const gun = (who) => { const g = (now.guns || []).find((x) => x[0] === who), b = (base.guns || []).find((x) => x[0] === who); return g ? tile("ammo", `${nm(who)}'s guns`, g[1], g[2], b ? b[1] : null) : ""; };
+    const arsenal = gun("jason") + gun("lucia") + (now.variants ? tile("ammo", "Variants", now.variants[0], now.variants[1], base.variants ? base.variants[0] : null) : "");
+    const world = (now.map ? tile("map", "Map areas", now.map[0], now.map[1], base.map ? base.map[0] : null) : "") + (places ? tile("map", "Places", places.filter((p) => p.done).length, places.length) : "") + (now.cheats ? tile("cheats", "Cheats", now.cheats[0], now.cheats[1], base.cheats ? base.cheats[0] : null) : "");
+    const collection = `<div class="rgroups">${arsenal ? `<div class="rgroup"><div class="glabel">Arsenal</div><div class="rtiles">${arsenal}</div></div>` : ""}${world ? `<div class="rgroup"><div class="glabel">World</div><div class="rtiles">${world}</div></div>` : ""}</div>`;
+
+    /* Vehicles and inventory: three meters side by side */
+    const cap = G6.ITEM_CAP;
+    const veh = (now.cars == null ? "" : `<div class="vcell">${orow("Vehicles", now.cars, VEH_MAX, `${now.cars} of ${VEH_MAX}`, { plain: true, was: was(now.cars, base.cars, (x) => `${x} of ${VEH_MAX}`) })}</div>`)
+      + jl(now.inv || [], (z) => recName(z.rec)).map((z) => { if (z.error) return ""; const b = (base.inv || []).find((y) => y.rec === z.rec);
+        return `<div class="vcell">${orow(`${recName(z.rec)}'s items`, z.items, cap, `${fmt(z.items)} of ${fmt(cap)}`, { plain: true, was: was(z.items, b && !b.error ? b.items : null, (x) => `${fmt(x)} of ${fmt(cap)}`) })}</div>`; }).join("");
+
+    const cats = [...new Set(mine.map((l) => l.cat || "Other"))];
+    const changes = mine.length ? `<p><b>${mine.length}</b> change${mine.length === 1 ? "" : "s"} to this save: ${cats.map((c) => `${esc(c)} (${mine.filter((l) => (l.cat || "Other") === c).length})`).join(", ")}.</p><div class="row"><button type="button" class="btn small" data-openlog="1">See or undo changes</button></div>` : '<p class="dim">No changes yet. Figures that change show what they were when you opened the save.</p>';
+
+    return `${hero}<div class="ovx">
+${panel("money", "money", "Money", money, moneyFull)}
+${panel("people", "people", "Jason &amp; Lucia", people || '<p class="dim">Can\'t be read.</p>', peopleFull)}
+${panel("coll", "", "Collection", collection, false)}
+${panel("veh", "vehicles", "Vehicles &amp; inventory", `<div class="vcells">${veh}</div>`, false)}
+${panel("log", "", "Your changes", changes, false)}
+</div>`;
+  };
+
+  /* ---------- 5. per-tab decoration, run after the editor draws a section ---------- */
+  const OF = /(\d[\d,]*)\s+of\s+(\d[\d,]*)/, num = (s) => Number(String(s).replace(/[^\d.\-]/g, ""));
+  const once = (el, key) => { if (el.dataset[key]) return false; el.dataset[key] = "1"; return true; };
+
+  /* 5a. Money cards: name above a big amount, then the amount against its limit (BuckMe: the game's $2,000,000) */
+  function decoMoney(body) {
+    body.querySelectorAll("form.mrow[data-acct]").forEach((f) => { if (!once(f, "pg")) return;
+      const r = Number(f.dataset.rec), k = f.dataset.acct, mm = S.money && S.money[r];
+      let v = null, lim = null;
+      if (k === "cash" && mm && mm.wallet) { v = mm.wallet.amount; lim = mm.wallet.cap; }
+      else if ((k === "checking" || k === "savings") && mm && mm.accounts && mm.accounts[k]) { v = mm.accounts[k].total; lim = k === "checking" ? GAME_BANK : SAVINGS_MAX; }
+      else if (k === "stash") { v = num((f.querySelector(".mnow") || {}).textContent || ""); lim = 20000; }
+      if (v == null || isNaN(v) || !(lim > 0)) return;
+      const st = stateOf(v, lim);
+      const label = limitText(v, lim, k === "checking");
+      f.classList.toggle("full", st === "full"); f.classList.toggle("over", st === "over");
+      f.querySelector(".mhead").insertAdjacentHTML("afterend", `<div class="mgauge">${bar(v, lim)}<span class="mpct">${label}</span></div>`);
+      if (st === "full") addCheck(f.querySelector(".mname b")); });
+  }
+
+  /* 5b. Jason & Lucia: a maxed ring per character, bars and pips under each row label, rows that line up across both cards */
+  function decoPeople(body, js) {
+    const ch = T(() => G6.characters(js)); if (!ch) return;
+    const cards = [...body.querySelectorAll(".cols > section.card")];
+    cards.forEach((card, ci) => { const c = ch[ci]; if (!c || !once(card, "pg")) return;
+      card.classList.add("pcard", c.key);
+      const h = card.querySelector(":scope > h3"), [d, t] = maxedOf(c);
+      if (h) h.outerHTML = `<div class="phead">${ring(d, t, { size: 60, big: `${d}/${t}`, aria: `${c.label}: ${d} of ${t} bars and levels maxed` })}<div><h3>${esc(c.label)}${d >= t ? CHK : ""}</h3><p class="csub">bars and levels maxed</p></div></div>`;
+      const [capT, lvT] = card.querySelectorAll(":scope > table");
+      if (capT) [...capT.tBodies[0].rows].forEach((tr, k) => { const x = c.caps[k], td = tr.cells[0]; if (!x || tr.cells.length < 3) return;
+        td.innerHTML = `<div class="rl"><span>${td.innerHTML}</span>${x.ok && x.value != null ? bar(x.value, 100) : ""}</div>`; });
+      if (lvT) { lvT.classList.add("lvt"); [...lvT.tBodies[0].rows].forEach((tr, k) => { const x = c.levels[k], td = tr.cells[0]; if (!x) return;
+        td.innerHTML = `<div class="rl"><span>${td.innerHTML}</span>${x.value != null ? pips(x.value + 1, x.max + 1) : ""}</div>`; }); }
+      /* everything after the tables (Jason's levels note, meter and skills, vest, profile) becomes a footer pinned to the card's bottom */
+      const after = []; let n = lvT ? lvT.nextSibling : null; while (n) { after.push(n); n = n.nextSibling; }
+      if (after.some((x) => x.nodeType === 1 || (x.textContent || "").trim())) { const ft = document.createElement("div"); ft.className = "pfoot2"; after.forEach((x) => ft.appendChild(x)); card.appendChild(ft); } });
+    /* Together & world and Tools stack in one column beside the two characters */
+    const side = [...body.querySelectorAll(":scope > section.card:not(.maxall)")];
+    if (side.length && !body.querySelector(".pside")) { const col = document.createElement("div"); col.className = "pside"; side[0].before(col); side.forEach((x) => col.appendChild(x)); }
+    /* if that column ends up much taller than the characters (Advanced mode adds location and time), it moves below them
+       instead, so the character cards never stretch around a big empty gap */
+    const col = body.querySelector(".pside"); if (!col || !cards.length) return;
+    body.classList.add("pmeasure"); const hc = Math.max(...cards.map((c) => c.getBoundingClientRect().height)), hs = col.getBoundingClientRect().height; body.classList.remove("pmeasure");
+    body.classList.toggle("pside-below", hs > hc + 80);
+  }
+
+  /* 5c. figures written as "N of M": a bar under card headings and short lines, a check when complete */
+  function decoFigures(body) {
+    body.querySelectorAll(".meter i").forEach((i) => { if (parseFloat(i.style.width) >= 100) i.closest(".meter").classList.add("full"); });
+    body.querySelectorAll(".card > h3").forEach((h) => { const mm = OF.exec(h.textContent); if (!mm || !once(h, "pg")) return;
+      const n = num(mm[1]), t = num(mm[2]); if (!(t > 0)) return;
+      if (n >= t) { addCheck(h); h.closest(".card").classList.add("allfull"); }
+      h.insertAdjacentHTML("afterend", bar(n, t, "head")); });
+    body.querySelectorAll(".card p, .card div > b").forEach((el) => { if (el.dataset.pg || el.closest(".ovl,.cline,.citems,summary,.panel,.phead,.mrow")) return;
+      const isB = el.tagName === "B", t = isB ? el.textContent : el.querySelector("b") ? el.querySelector("b").textContent : el.textContent.length < 70 ? el.textContent : "";
+      const mm = OF.exec(t); if (!mm) return; if (el.nextElementSibling && el.nextElementSibling.classList.contains("vbar")) return;
+      el.dataset.pg = "1"; const n = num(mm[1]), tot = num(mm[2]); if (!(tot > 0)) return;
+      if (n >= tot && isB) el.classList.add("pgdone"); el.insertAdjacentHTML("afterend", bar(n, tot, "inline")); });
+    /* Garages and similar section titles: "18 of 20 unlocked" */
+    body.querySelectorAll("h2.vsec, h3.vsec").forEach((h) => { const mm = OF.exec(h.textContent); if (!mm || !once(h, "pg")) return; h.insertAdjacentHTML("beforeend", bar(num(mm[1]), num(mm[2]), "sect")); });
+    /* table cells "N / M" outside Jason & Lucia (Look's garment groups) */
+    body.querySelectorAll("td.num").forEach((td) => { const mm = /^\s*(\d[\d,]*)\s*\/\s*(\d[\d,]*)\s*$/.exec(td.textContent); if (!mm || td.closest(".pcard") || !once(td, "pg")) return;
+      const n = num(mm[1]), t = num(mm[2]); td.classList.add("capc"); if (n >= t) td.classList.add("pgdone"); td.insertAdjacentHTML("afterbegin", bar(n, t, "cell")); });
+  }
+
+  /* 5d. 100% checklist lines and cards, Map places, Files completion chips */
+  function decoLists(tab, body) {
+    body.querySelectorAll(".places .ovl").forEach((r) => { const b = r.querySelector("b"), mm = b && /(\d[\d,]*)\s*\/\s*(\d[\d,]*)/.exec(b.textContent); if (!mm || !once(r, "pg")) return;
+      const n = num(mm[1]), t = num(mm[2]); r.classList.add("pgrow"); if (n >= t) r.classList.add("done"); b.insertAdjacentHTML("beforebegin", bar(n, t, "mini")); });
+    body.querySelectorAll(".cline").forEach((c) => { const last = c.querySelector(".ctop > span:last-child");
+      const fin = (last && /^\s*done\s*$/i.test(last.textContent)) || c.querySelector(".meter.full");
+      if (fin && once(c, "pg")) { c.classList.add("full"); const cl = c.querySelector(".cl"); if (cl) addCheck(cl); } });
+    body.querySelectorAll(".csec > .card").forEach((card) => { const L = card.querySelectorAll(".cline"); if (!L.length || !once(card, "pg")) return;
+      const d = card.querySelectorAll(".cline.full").length, h = card.querySelector("h3");
+      if (h) h.insertAdjacentHTML("beforeend", `<span class="hcount">${d} of ${L.length}</span>${d === L.length ? CHK : ""}`);
+      if (d === L.length) card.classList.add("allfull"); });
+    if (tab === "complete") { const h = body.querySelector(".sidecol .card h3"), mm = h && /(\d+(?:\.\d+)?)%/.exec(h.textContent);
+      if (mm && once(h, "ring")) { const v = Number(mm[1]); h.insertAdjacentHTML("afterend", `<div class="ringrow">${ring(v, 100, { size: 104, big: v.toFixed(2) + "%", small: "complete", aria: `100% completion: ${v.toFixed(2)}%` })}<p class="dim">${v >= 100 ? "Every line of the game's checklist is done." : "Lines that are not done yet are listed beside this card."}</p></div>`); if (v >= 100) h.closest(".card").classList.add("allfull"); } }
+    body.querySelectorAll(".pcttag").forEach((t) => { if (!once(t, "pg")) return; const v = num(t.textContent); t.style.setProperty("--p", Math.max(0, Math.min(100, v))); if (v >= 100) t.classList.add("full"); });
+  }
+
+  /* 5e. two balanced columns for a set of uneven cards (Ammo & guns, the 100% checklist): largest first into the shorter
+     column, then each column keeps the page order. Avoids both ragged rows and the holes CSS columns leave. */
+  function stackCards(host, cards, cls) {
+    if (cards.length < 3 || cards.length > 12 || host.querySelector(":scope > .vstacks")) return;
+    const wrap = document.createElement("div"); wrap.className = "vstacks " + cls; cards[0].before(wrap);
+    const cols = [0, 1].map(() => { const c = document.createElement("div"); c.className = "vstack"; wrap.appendChild(c); return c; });
+    cards.forEach((c) => cols[0].appendChild(c)); /* measure at the column's real width */
+    const H = cards.map((c) => c.getBoundingClientRect().height), gap = parseFloat(getComputedStyle(cols[0]).rowGap) || 0;
+    if (getComputedStyle(wrap).gridTemplateColumns.split(" ").length < 2) return; /* one column: keep the page order */
+    let best = null; /* every split into two columns (cards keep their order inside a column); the most even one wins */
+    for (let m = 1; m < (1 << cards.length) - 1; m++) { const h = [0, 0], n = [0, 0];
+      H.forEach((x, i) => { const k = (m >> i) & 1; h[k] += x; n[k]++; }); const d = Math.abs(h[0] + gap * (n[0] - 1) - h[1] - gap * (n[1] - 1));
+      if (!best || d < best.d - 0.5) best = { d, m }; }
+    cards.forEach((c, i) => cols[(best.m >> i) & 1].appendChild(c));
+    if (best.m & 1) wrap.appendChild(cols[0]); /* the column holding the first card goes left */
+  }
+
+  const _fill = fillSec;
+  fillSec = function (el, js) {
+    _fill(el, js);
+    const tab = el.dataset.sec, body = el.querySelector(".secbody");
+    if (!body || !js || tab === "overview") return;
+    try {
+      if (tab === "money") decoMoney(body);
+      if (tab === "people") decoPeople(body, js);
+      decoFigures(body); decoLists(tab, body);
+      if (tab === "ammo") { const g = body.querySelector(":scope > .cardgrid"); if (g) stackCards(g, [...g.children].filter((c) => c.matches("section.card")), "ammo"); }
+      if (tab === "complete") { const c = body.querySelector(".csec"); if (c) stackCards(c, [...c.children].filter((x) => x.matches(".card")), "checklist"); }
+    } catch (e) { console.error("vice-final decoration", e); }
+  };
+})();
+
 window.__g6 = { load, S, editNow, undoChange, undoMany, work, render, carRef, carAt, go }; // test hook (tests/ and the browser checks use it)
 route(); render(); if (S.view === "all" && S.jump) jumpTo(S.jump);
 }
