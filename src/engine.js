@@ -2047,7 +2047,7 @@ const G6 = (() => {
   }
   // Capacities (growth.py): PlayerCharacter attributeSet slots 0-3 and 30-33, plus stats points/rank, all four alike.
   const CAPS = [["healthmax", "Health"], ["staminamax", "Stamina"], ["meleestaminamax", "Melee stamina"], ["specialabilitymax", "Focus"]];
-  const CHARS = [["lucia", "Lucia"], ["jason", "Jason"]];
+  const CHARS = [["jason", "Jason"], ["lucia", "Lucia"]]; // the game's order
   // Levels (levels.py): ScriptCharacterPhysique records and currentlevel stats.
   const LV = { muscle: ["$0x2c4379f2", "$0x6d5fdcac", 4, "Strength"], cardio: ["$0x381bd0ae", "$0xbbacaf36", 3, "Cardio"], focus: ["$0xd3de8c6b", "$0x168792d9", 3, "Focus"] };
   const LV_REC = { lucia: "$0x149f1b42", jason: "$0x6e3c5198" };
