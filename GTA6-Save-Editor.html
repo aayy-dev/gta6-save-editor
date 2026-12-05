@@ -303,6 +303,8 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 .slotcell{text-align:right;white-space:nowrap}
 .slotcell small{margin-bottom:4px}
 .slotcell .btn{margin:0}
+.btn.autobtn{border-color:var(--bad);color:var(--bad);background:transparent}
+.btn.autobtn:hover:not(:disabled){background:var(--bad);color:#fff}
 /* money */
 .cash{padding:14px 18px}
 .mtable{display:grid;grid-template-columns:minmax(170px,1.2fr) minmax(120px,auto) minmax(150px,1fr) auto auto auto;align-items:center;column-gap:10px;row-gap:10px}
@@ -3305,7 +3307,7 @@ function setDanger(on, quiet) {
   if (on && !quiet && !confirm("Turn on danger mode?\n\nIt allows edits past the tested limits (bigger inventories and bank stacks, item amounts above the game's stack size, untested and aircraft vehicles, raw value edits) and editing the autosave.\n\nNone of these are known to work on a PS5. Some have broken deliveries or crashed the game. Keep your original zip.")) return;
   S.danger = !!on; G6.setDanger(S.danger);
   $("#dangerbtn").textContent = `Danger mode: ${S.danger ? "on" : "off"}`; $("#dangerbtn").classList.toggle("on", S.danger); $("#dangerbar").hidden = !S.danger;
-  if (!S.danger && isAuto(S.file)) { S.file = ""; S.tab = "overview"; note("Danger mode is off, so the autosave can't be edited. Pick a save slot.", ""); return; }
+  if (!S.danger && isAuto(S.file)) { note("Danger mode is off: the autosave stays open, read-only.", ""); return; }
   if (!quiet) note(S.danger ? "Danger mode on: untested edits are allowed." : "Danger mode off.", S.danger ? "bad" : "good");
 }
 const tabShown = (k) => (k === "settings" || k === "advanced" ? ADV() : true);
@@ -3428,6 +3430,7 @@ function moneySet(r, k, v) {
   }, { cat: "Money" });
 }
 function editNow(name, fn, opts = {}) {
+  if (isAuto(name) && !DANGER()) { note("The autosave is open read-only. Turn on danger mode (under Advanced) to edit it.", "bad"); if (opts.render !== false) render(); return; }
   const w = work(name), o = w.obj;
   const snap = snapOf(o), isJ = w.type === "jsav";
   try {
@@ -3447,7 +3450,7 @@ function editNow(name, fn, opts = {}) {
 }
 
 function header() {
-  const js = S.entries.filter((e) => e.kind === "jsav" && (!isAuto(e.name) || DANGER())), sel = $("#target");
+  const js = S.entries.filter((e) => e.kind === "jsav"), sel = $("#target");
   sel.hidden = js.length < 2;
   sel.innerHTML = (S.file ? "" : '<option value="" selected>Pick a save…</option>') + js.map((e) => `<option value="${esc(e.name)}"${e.name === S.file ? " selected" : ""}>${esc(short(e.name))} · ${esc((S.info[folder(e.name)] || {}).SUBTITLE || "")}</option>`).join("");
   if (S.file) {
@@ -4081,6 +4084,7 @@ function refreshPlates(inp) {
   const cl = document.querySelector('[data-act="pclear"]'); if (cl) cl.disabled = !staged;
 }
 async function applyPlates() {
+  if (isAuto(S.file) && !DANGER()) { note("The autosave is open read-only. Turn on danger mode (under Advanced) to edit it.", "bad"); return; }
   const name = S.file, w = work(name), o = w.obj, todo = Object.entries(S.plates || {}).map(([n, t]) => [Number(n), t]);
   if (!todo.length) return;
   const snap = snapOf(o), lines = [], done = [];
@@ -4162,7 +4166,7 @@ const maxCatBtn = (js, who, cat) => { const n = maxCharsPlan(js).filter((x) => x
 const sectionChanges = () => S.log.filter((l) => l.file === S.file && (l.cat || "Other") === catOf());
 function editingBar() {
   const i = S.info[folder(S.file)] || {}, n = S.entries.filter((e) => e.kind === "jsav").length;
-  return `<div class="editing${isAuto(S.file) ? " auto" : ""}"><span>Editing <b>${esc(isAuto(S.file) ? "the autosave" : i.SUBTITLE || short(S.file))}</b> <span class="dim mono">${esc(short(S.file))}</span>${isAuto(S.file) ? ' <span class="chip">danger mode</span>' : ""}</span><span class="row" style="margin:0;gap:8px">${(() => { const L = sectionChanges(); return L.length ? `<button type="button" class="btn small" data-act="resetsec" title="Undo every ${esc(catOf())} change to this save; changes in other sections stay">Reset this section (${L.length})</button>` : ""; })()}${n > 1 ? '<button type="button" class="btn small" data-tab="files">Change save</button>' : ""}</span></div>`;
+  return `<div class="editing${isAuto(S.file) ? " auto" : ""}"><span>${isAuto(S.file) && !DANGER() ? "Viewing" : "Editing"} <b>${esc(isAuto(S.file) ? "the autosave" : i.SUBTITLE || short(S.file))}</b> <span class="dim mono">${esc(short(S.file))}</span>${isAuto(S.file) ? ` <span class="chip">${DANGER() ? "danger mode" : "read-only"}</span>` : ""}</span><span class="row" style="margin:0;gap:8px">${(() => { const L = sectionChanges(); return L.length ? `<button type="button" class="btn small" data-act="resetsec" title="Undo every ${esc(catOf())} change to this save; changes in other sections stay">Reset this section (${L.length})</button>` : ""; })()}${n > 1 ? '<button type="button" class="btn small" data-tab="files">Change save</button>' : ""}</span></div>`;
 }
 /* When a slot was saved: the time in its chives.dat header (what the load menu sorts by), else the save's own
    save time (ScriptInitialSpawn, a few seconds earlier in every game-written save). Seconds since 1970, or null. */
@@ -4197,11 +4201,11 @@ function saveTable(saves) {
 <td class="num">${cars ?? "—"}</td>
 <td class="sp"></td><td class="num">${d ? d.toLocaleDateString([], { dateStyle: "medium" }) : "—"}</td>
 <td class="num">${d ? d.toLocaleTimeString([], { timeStyle: "short" }) : "—"}</td>
-<td class="slotcell"><small class="mono dim">${esc(short(e.name))}</small>${can ? `<button type="button" class="btn small${on ? "" : " primary"}" data-file="${esc(e.name)}"${on ? " disabled" : ""}>${on ? "Editing" : "Edit this save"}</button>` : ""}</td></tr>`; };
+<td class="slotcell"><small class="mono dim">${esc(short(e.name))}</small>${auto && ok ? `<button type="button" class="btn small${DANGER() ? " autobtn" : ""}" data-autopick="${esc(e.name)}"${on ? " disabled" : ""}>${on ? (DANGER() ? "Editing" : "Viewing") : DANGER() ? "Edit the autosave" : "View (read-only)"}</button>` : can ? `<button type="button" class="btn small${on ? "" : " primary"}" data-file="${esc(e.name)}"${on ? " disabled" : ""}>${on ? "Editing" : "Edit this save"}</button>` : ""}</td></tr>`; };
   const notes = [];
   if (saves.some((e) => e.kind === "locked")) notes.push("<b>Some saves are still locked.</b> They still have GTA 6's second layer on: run them through Garlic's Decrypt again first.");
   return `${notes.map((n) => `<div class="warnbox savenote">${n}</div>`).join("")}<div class="scroll savetable"><table><thead><tr><th class="c1">Completion</th><th class="cm">Last mission</th><th class="sp"></th><th class="num">BuckMe</th><th class="num">Family Savings</th><th class="num">Vehicles</th><th class="sp"></th><th class="num">Date</th><th class="num">Time</th><th class="slotcell">Slot</th></tr></thead><tbody>${(() => { const all = saves.slice().sort(byNewest), main = all.filter((e) => !isAuto(e.name)), auto = all.filter((e) => isAuto(e.name));
-  return main.map(row).join("") + (auto.length ? `<tr class="autosep"><td colspan="11"><div class="warnbox savenote">${DANGER() ? "<b>Autosave.</b> Danger mode is on, so it can be edited. Edited autosaves have crashed PS5s: keep your original zip." : "<b>The autosave is read-only.</b> Edited autosaves have crashed PS5s, so it can't be edited unless danger mode is on (under Advanced)."}</div></td></tr>` + auto.map(row).join("") : ""); })()}</tbody></table></div>`;
+  return main.map(row).join("") + (auto.length ? `<tr class="autosep"><td colspan="11"><div class="warnbox savenote">${DANGER() ? "<b>Autosave.</b> Danger mode is on, so it can be edited. Edited autosaves have crashed PS5s: keep your original zip." : "<b>The autosave opens read-only.</b> You can view it in every tab; edits need danger mode (under Advanced), because edited autosaves have crashed PS5s."}</div></td></tr>` + auto.map(row).join("") : ""); })()}</tbody></table></div>`;
 }
 const pickList = () => saveTable(S.entries.filter((e) => e.kind === "jsav" || e.kind === "locked"));
 function pFiles() {
@@ -4343,7 +4347,9 @@ document.addEventListener("click", (ev) => {
   if (t.closest(".vpick") && /^(vpick|vtab|vtile|vveh)$/.test(t.dataset.act || "")) { vpickAct(t); return; }
   if (t.dataset.tab) { S.tab = t.dataset.tab; tabs(); panel(); }
   else if (t.dataset.mset !== undefined) { moneySet(Number(t.dataset.rec), t.dataset.acct, Number(t.dataset.mset)); }
-  else if (t.dataset.file) { if (isAuto(t.dataset.file) && !DANGER()) return; S.file = t.dataset.file; if (S.tab === "files") S.tab = "overview"; S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; S.findQ = ""; note(`Editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.`, "good"); render(); }
+  else if (t.dataset.autopick) { S.file = t.dataset.autopick; S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; S.tab = "overview"; render();
+    note(DANGER() ? "Editing the autosave (danger mode)." : "Viewing the autosave, read-only. Turn on danger mode (under Advanced) to edit it.", DANGER() ? "bad" : ""); }
+  else if (t.dataset.file) { S.file = t.dataset.file; if (S.tab === "files") S.tab = "overview"; S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; S.findQ = ""; note(`Editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.`, "good"); render(); }
 
   else if (t.dataset.act === "runcheck") { S.checkOut = runChecks([S.file]); panel(); }
   else if (t.dataset.act === "completeall" || t.dataset.act === "complete1") {
