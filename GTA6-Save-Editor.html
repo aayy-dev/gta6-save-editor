@@ -562,7 +562,9 @@ const G6 = (() => {
     }
     setTokens(path, toks) { const [k, s, e] = this.span(path); this.replaceSpan(k, s, e, enc.encode(`[${toks.join(",")}]`)); }
     toBytes() {
-      const pad = (16 - (this.buf.length % 16)) % 16, out = new Uint8Array(this.buf.length + pad);
+      /* The game ends the JSON with 2 to 17 zero bytes, up to a 16-byte boundary (every game-written save checked;
+         Save Garage traced an unreadable slot to writing none when the JSON ended on a boundary). */
+      const pad = 2 + ((16 - ((this.buf.length + 2) % 16)) % 16), out = new Uint8Array(this.buf.length + pad);
       out.set(this.buf);
       const dv = new DataView(out.buffer);
       this.entries.forEach((en, i) => en.forEach((v, j) => dv.setUint32(16 + 20 * i + 4 * j, v, true)));
