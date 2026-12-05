@@ -224,4 +224,5 @@ async function main() {
   fs.writeFileSync(`${OUT}-README.md`, report.join("\n"));
   console.log(`\nwrote ${OUT} and ${OUT}.zip`);
 }
-main().catch((e) => { console.error(e); process.exit(1); });
+if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
+module.exports = { sarcOf, relabelChives, setSfoString, fixSharedGuids, sharedGuids, copyBlock, pendingN, markSlot, listIds, readHeader };

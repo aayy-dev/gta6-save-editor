@@ -14,6 +14,9 @@ const G6 = (() => {
     "$0x456ae73c": "u8", "$0xa17a2c2b": "u16", "$0x40ee3695": "u32", "$0x97232209": "int64" };
   const RANGES = { int_array: [-(2n ** 31n), 2n ** 32n - 1n], int64_array: [-(2n ** 63n), 2n ** 64n - 1n],
     short_array: [-(2n ** 15n), 2n ** 16n - 1n], char_array: [-128n, 255n] };
+  // 5,328 Items entries: the largest inventory reported loading and playing on a PS5 (NotHGM money.py:96-105, PR #89).
+  // The old 4,095 - 300 was an editor convention, not a game limit.
+  const ITEM_CAP = 5328;
   let NAMES = {};
 
   function joaat(s) {
@@ -373,7 +376,7 @@ const G6 = (() => {
       kidsOfGuid: (g) => { const pi = parents.indexOf(g); if (pi < 0) return []; const out = []; for (let i = 0; i < c[K.ID].length; i++) if (Number(c[K.CAT][i]) === pi) out.push(i); return out; },
       isParent: (r) => parents.includes(c[K.ID][r]),
       addRow: (pidx, item, slot, q, equipped = false) => {
-        if (items.length >= 4095 - 300) throw new Error("this character's inventory is nearly full (the game allows 4,095 items)");
+        if (items.length >= ITEM_CAP) throw new Error(`this character's inventory is full (${ITEM_CAP.toLocaleString("en-US")} items, the most loaded on a PS5 so far)`);
         const row = c[K.ID].length, gs = pool.take();
         rowOf.set(gs, row);
         c[K.ID].push(gs); c[K.CAT].push(String(pidx)); c[K.ITEM].push(String(item >>> 0)); c[K.OWNER].push(String(slot >>> 0));
@@ -2231,7 +2234,7 @@ const G6 = (() => {
     if (wr < 0) throw new Error("wardrobe row not found");
     const pidx = v.parentIndex(v.guid(wr)), have = new Set(cols[2].map((x) => Number(x) >>> 0));
     const want = WARDROBE.garments.filter((g) => { const l = garmentLabel(g[0]); return l.who === who && !have.has(g[0] >>> 0) && (Array.isArray(group) ? group.includes(g[0] >>> 0) : group === "all" || l.group === group); });
-    if (v.itemCount() + want.length > 4095 - 300) throw new Error(`that's ${want.length} garments, more than this inventory has room for (the game allows 4,095 items); add one group at a time`);
+    if (v.itemCount() + want.length > ITEM_CAP) throw new Error(`that's ${want.length} garments, more than this inventory has room for (${ITEM_CAP.toLocaleString("en-US")} items, the most loaded on a PS5 so far); add one group at a time`);
     for (const g of want) {
       const row = cols[0].length;
       [v.freshGuid(), pidx, g[0] >>> 0, g[1] >>> 0, 1, 0, "false"].forEach((x, i) => cols[i].push(String(x)));
