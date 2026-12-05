@@ -31,11 +31,11 @@ const WHO = ["lucia", "jason"];
 /* runs one editor feature; a feature that doesn't apply is noted, not fatal */
 const step = (log, label, fn) => { try { const r = fn(); log.push(`${label}: ${typeof r === "object" ? JSON.stringify(r).slice(0, 160) : r}`); } catch (e) { log.push(`${label}: skipped (${e.message})`); } };
 const keepLast = (amounts) => (js) => T.setPending(js, (els) => els.slice(-amounts.length).map((e, i) => T.setNum(e, T.E_AMT, amounts[i])));
-const up = Array.from({ length: 10 }, (_, i) => 10001 + i);
+const up = Array.from({ length: 10 }, (_, i) => 101 + i); // $101..$110: below a delivery fee ($100-400), above the $89-100 of room the bank marker leaves
 
 const TESTS = [
-  { id: "P1", src: MAIN, what: "10 pending: oldest $10,001 ... newest $10,010", edit: (js) => keepLast(up)(js) },
-  { id: "P2", src: MAIN, what: "10 pending: oldest $10,010 ... newest $10,001 (reversed)", edit: (js) => keepLast(up.slice().reverse())(js) },
+  { id: "P1", src: MAIN, what: "10 pending: oldest $101 ... newest $110", edit: (js) => keepLast(up)(js) },
+  { id: "P2", src: MAIN, what: "10 pending: oldest $110 ... newest $101 (reversed)", edit: (js) => keepLast(up.slice().reverse())(js) },
   { id: "C100", src: MAIN, what: "our 100% completion (all 27 lines, map, places)", edit: (js) => { const l = [];
     step(l, "complete", () => { const keys = G6.completion(js).lines.filter((x) => x.can).map((x) => x.key); const r = G6.complete(js, keys, { character: "lucia" }); return `${keys.length} lines, ${r.rows} rows`; });
     step(l, "map areas revealed", () => G6.revealMap(js)); step(l, "place kinds discovered", () => G6.discoverPlaces(js));
