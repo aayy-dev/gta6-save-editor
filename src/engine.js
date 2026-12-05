@@ -1285,7 +1285,8 @@ const G6 = (() => {
   function buildVehicle(js, mid, place, seed, look) {
     const L = lookBuild(mid, look), B = { ...L.B, name: L.name };
     const b = js.block(K.VEH_BLOCK), list = b.$0x74b31be3, V = vehicles(js), owned = ownedLinks(js);
-    if (V.some((v) => v.modelHash === B.hash >>> 0)) throw new Error(`this save already has ${/^[aeiou]/i.test(B.name) ? "an" : "a"} ${B.name}`);
+    /* Two of one model are fine: game-written saves own two Burritos and two Vitellos (same owned item), and the
+       PS5-tested MAIN-edited-v5 save held two Tempestas. */
     const items = new Set(owned.map((o) => o.item >>> 0)), models = new Set(V.map((v) => v.modelHash));
     let item = L.item >>> 0, nick1 = 0, nick2 = 0;
     if (B.air) {
@@ -1485,10 +1486,9 @@ const G6 = (() => {
       else if (look.startsWith("special:")) { const sp = (BUILDS.specials || []).find((x) => x.model === mid && x.preset >>> 0 === Number(look.slice(8)) >>> 0); if (!sp) throw new Error("unknown special version"); B = { ...B, parts: sp.parts }; preset = sp.preset >>> 0; vname = sp.name || ""; }
       else throw new Error("that version can be added as a new vehicle, not swapped in");
       src = "build"; }
-    if (v.car && v.car.id === mid && !fromRec) throw new Error("it's already that car");
+    if (v.car && v.car.id === mid && !fromRec && !look) throw new Error("it's already that car"); // another version of the same model is fine
     if (fromRec) { preset = fromRec.preset; const pv = (BUILDS.presets || {})[hex8(preset).slice(2)]; vname = pv ? pv[1] : ""; }
     const item = src === "copy" ? ITEM_OF_MODEL[mid] >>> 0 : B.item >>> 0, cfg = src === "copy" ? CONFIG_OF_MODEL[mid] | 0 : B.config | 0;
-    if (!fromRec && ownedLinks(js).some((o) => o.id !== v.id && o.item >>> 0 === item)) throw new Error(`this save already has ${/^[aeiou]/i.test(B ? B.name : mid) ? "an" : "a"} ${B ? B.name : mid}`);
     if (B && B.air) throw new Error("aircraft can't replace a car");
     let cleared = 0, hadWear = false; try { const r0 = resetVehicleParts(js, n, true); cleared = r0.removed; hadWear = r0.hadWear; } catch (e) {}
     const list = js.block(K.VEH_BLOCK).$0x74b31be3, rec = list[n], old = Uint8Array.from(arr(rec.$0x08ccb621), (x) => x & 255);

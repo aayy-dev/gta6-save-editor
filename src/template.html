@@ -187,7 +187,7 @@ td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .vpkbimg{flex:none;width:38px;height:38px;display:grid;place-items:center;border-radius:6px;background:var(--surface2);font-size:20px;overflow:hidden}.vpkbimg img{width:100%;height:100%;object-fit:cover}
 .vpkbtxt{display:flex;flex-direction:column;min-width:0}.vpkbtxt b,.vpkbtxt small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vpkbtxt b{font-weight:600}.vpkbtxt small{color:var(--dim);font-size:12px}
 .vpkbtn i{margin-left:auto;font-style:normal;color:var(--accent);font-size:13px;flex:none}
-dialog.vpkdlg{width:min(940px,calc(100vw - 24px));height:min(820px,calc(100dvh - 24px));max-width:none;max-height:none;padding:0;background:var(--surface);color:var(--ink);border:1px solid var(--line2);border-radius:var(--radius);box-shadow:0 24px 80px -20px rgba(0,0,0,.6);overflow:hidden}
+dialog.vpkdlg{width:min(1080px,calc(100vw - 24px));height:min(820px,calc(100dvh - 24px));max-width:none;max-height:none;padding:0;background:var(--surface);color:var(--ink);border:1px solid var(--line2);border-radius:var(--radius);box-shadow:0 24px 80px -20px rgba(0,0,0,.6);overflow:hidden}
 dialog.vpkdlg[open]{display:flex;flex-direction:column}
 dialog.vpkdlg::backdrop{background:rgba(8,4,20,.72);backdrop-filter:blur(2px)}
 .vpkhead{display:flex;align-items:center;gap:10px;padding:12px 16px 10px;border-bottom:1px solid var(--line)}
@@ -201,6 +201,28 @@ dialog.vpkdlg::backdrop{background:rgba(8,4,20,.72);backdrop-filter:blur(2px)}
 .vpkchips{display:flex;flex-wrap:wrap;gap:6px}
 .vpkchips.sub{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
 .vpkchips[hidden]{display:none}
+.vpkbody{flex:1;min-height:0;display:grid;grid-template-columns:230px minmax(0,1fr);gap:12px}
+.vpkside{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 4px 4px 0;scrollbar-width:thin}
+.vpkside .vpkchips{flex-direction:column;flex-wrap:nowrap;gap:2px;overflow:visible;padding:0}
+.vpkside .vpkchip{width:100%;box-sizing:border-box;justify-content:space-between;text-align:left;white-space:normal;border-radius:8px;border-color:transparent;background:transparent;padding:7px 10px;font-size:14px}
+.vpkside .vpkchip:hover{background:var(--surface2);border-color:transparent}
+.vpkside .vpkchip.on{background:var(--accentbg);border-color:var(--accent)}
+.vpkside .vpkchip .n{margin-left:auto;padding-left:8px}
+.vpkside .vpkchips.sub{margin:3px 0 6px 12px;padding-left:8px;border-left:2px solid var(--line2)}
+.vpkside .vpkchips.sub .vpkchip{font-size:13px;padding:5px 9px}
+.vpkcol{display:flex;flex-direction:column;min-height:0;gap:8px}
+.vpkbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.vpkbar .vpkstat{flex:1;min-width:0}
+.vpkview{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden;flex:none}
+.vpkview button{border:0;background:transparent;color:var(--dim);font:500 13px var(--font);padding:4px 10px;cursor:pointer}
+.vpkview button[aria-pressed="true"]{background:var(--accentbg);color:var(--accent)}
+.vpkview button:focus-visible{outline:2px solid var(--accent2);outline-offset:-2px}
+.vpklist.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));align-content:start;gap:8px;padding:8px}
+.vpklist.grid .vpkrow{grid-template-columns:minmax(0,1fr);align-items:start;padding:8px;border:1px solid var(--line);border-radius:10px;background:light-dark(#fff,#1a1534)}
+.vpklist.grid .vpkrow:last-child{border-bottom:1px solid var(--line)}
+.vpklist.grid .vpkrow.act{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.vpklist.grid .vpkpic{width:100%;height:auto;aspect-ratio:16/10;font-size:34px}
+.vpklist.grid .vpkbadges{justify-content:flex-start;max-width:none}
+.vpklist.grid .vpkmain small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .vpkchip{flex:none;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--line2);background:light-dark(#fff,#1a1534);color:var(--ink);font:500 13px var(--font);cursor:pointer;white-space:nowrap}
 .vpkchip .n{font-size:11px;color:var(--dim);font-variant-numeric:tabular-nums}
 .vpkchip:hover{border-color:var(--accent2)}
@@ -249,7 +271,7 @@ dialog.vpkdlg::backdrop{background:rgba(8,4,20,.72);backdrop-filter:blur(2px)}
 .vpktags{display:flex;flex-wrap:wrap;gap:4px}
 .vpkwarn{margin:0;padding:6px 10px;border-radius:8px;background:var(--warnbg);color:var(--warn);font-size:13px}
 .vpkfoot{display:flex;justify-content:flex-end;gap:8px;padding-top:8px;border-top:1px solid var(--line)}.vpkfoot .btn{margin:0}
-@media(max-width:700px){.vpkrow{grid-template-columns:48px minmax(0,1fr)}.vpkpic{width:48px;height:48px}.vpkbadges{grid-column:2;justify-content:flex-start;max-width:none}.vpkkeys{display:none}}
+@media(max-width:700px){.vpkbody{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.vpkside{max-height:32dvh}.vpkrow{grid-template-columns:48px minmax(0,1fr)}.vpkpic{width:48px;height:48px}.vpkbadges{grid-column:2;justify-content:flex-start;max-width:none}.vpkkeys{display:none}}
 
 /* bottom bar */
 .bar{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:8px max(3vw,16px) calc(8px + env(safe-area-inset-bottom));z-index:10}
@@ -762,6 +784,7 @@ h3 .vchk{margin-left:9px}
 .places .ovl.pgrow span:first-child{flex:1 1 auto;overflow-wrap:anywhere}
 /* wide enough that a place name, its bar and "79 / 79" share one line */
 .places{columns:330px}
+#count.saved{color:var(--good)}
 .primcard .row+.hint.desc{margin-top:12px}
 .vhelp{margin:18px 0 4px}
 .garage .gsub{margin:-6px 0 10px;font-size:13px}
@@ -1009,6 +1032,8 @@ const trimUndo = () => S.log.slice(0, -UNDO_KEEP).forEach((l) => { l.before = nu
 const isBusy = () => !$("#busy").hidden || !!document.querySelector("dialog[open]");
 /* A car picked on screen, by its record key and model, so a replayed edit finds the same car even after cars before it
    were added or removed, and fails (instead of hitting another car) when that car is gone. */
+/* The change that added a vehicle in this session (its ID), so the car can be deleted by undoing just that change. */
+function addedBy(id) { return S.log.find((l) => l.file === S.file && l.meta && l.meta.ids && l.meta.ids.includes(id)); }
 function carRef(js, n) { const v = G6.vehicles(js)[n]; if (!v) throw new Error("that vehicle isn't in this save"); return { id: v.id, model: v.modelHash, label: (v.car && v.car.name) || `vehicle ${n + 1}` }; }
 function carAt(js, r) { const k = G6.vehicles(js).findIndex((v) => v.id === r.id && v.modelHash === r.model); if (k < 0) throw new Error(`${r.label} is no longer in this save`); return k; }
 /* Undoes a set of changes (one change, or a whole section). For each save involved, the save goes back to just
@@ -1064,6 +1089,7 @@ function moneySet(r, k, v) {
 function editNow(name, fn, opts = {}) {
   if (isAuto(name) && !DANGER()) { note("The autosave is open read-only. Turn on danger mode (under Advanced) to edit it.", "bad"); if (opts.render !== false) render(); return; }
   const w = work(name), o = w.obj;
+  if (opts.cars) { const f0 = fn, meta = opts.meta = {}; fn = (js) => { const b = new Set(G6.vehicles(js).map((v) => v.id)); const t = f0(js); meta.ids = G6.vehicles(js).filter((v) => !b.has(v.id)).map((v) => v.id); return t; }; }
   const snap = snapOf(o), isJ = w.type === "jsav";
   try {
     if (isJ) G6.guidTrack(o, null);
@@ -1071,7 +1097,7 @@ function editNow(name, fn, opts = {}) {
     if (o.buf === snap.buf) { note(text, ""); if (opts.render !== false) render(); return; } // nothing changed: say so, but it isn't an edit
     if (w.type === "jsav") G6.verify(o.toBytes());
     w.dirty = true;
-    S.log.push({ file: name, text: (opts.prefix || "") + text, prefix: opts.prefix || "", fn, guids, before: snap, cat: opts.cat || catOf(), time: new Date() });
+    S.log.push({ file: name, text: (opts.prefix || "") + text, prefix: opts.prefix || "", fn, guids, before: snap, cat: opts.cat || catOf(), meta: opts.meta, time: new Date() });
     trimUndo();
     note(text, "good");
   } catch (e) {
@@ -1636,7 +1662,7 @@ function vpkOwned() { const own = {}, sp = {};
   return { own, sp }; }
 const vpkB = (cls, t, tip) => `<span class="vb ${cls}"${tip ? ` title="${esc(tip)}"` : ""}>${esc(t)}</span>`;
 function vpkRowHtml(r, k, O, kind) {
-  const swapOwn = (id) => kind === "swap" && O.own[id] ? vpkB("warn", "already in save", "A swap can't make a second one of a model this save already has") : "";
+  const swapOwn = () => ""; // two of one model are fine (game-written saves have them)
   const pic = (src) => `<span class="vpkpic">${src ? `<img src="${src}" alt="" loading="lazy">` : '<span aria-hidden="true">🚘</span>'}</span>`;
   if (r.type === "s") { const { m, v } = r, cat = v.cat >= 0 ? STD_CATS[v.cat][0] : "Found in players' saves";
     return `<div class="vpkrow" role="option" aria-selected="false" id="vpko${k}" data-k="${k}">${pic(v.img || m.img)}<span class="vpkmain"><b>${esc(v.name)}</b><span class="vpkcl">${esc(cat)}</span><small>Standout version of ${esc(m.name)}${AKA_VERSION[v.name] ? ` · ${esc(AKA_VERSION[v.name])}` : ""}</small></span><span class="vpkbadges">${v.parts ? vpkB("std", "★ real look", "Its paint and parts are known") : ""}${v.unsure ? vpkB("warn", "look unconfirmed") : ""}${m.air ? vpkB("air", "aircraft") : ""}${swapOwn(m.id) || (O.sp[v.name] ? vpkB("own", "in save", "This save already has this standout") : "")}</span></div>`; }
@@ -1649,11 +1675,12 @@ function vpkDialog() {
   d = document.createElement("dialog"); d.id = "vpkdlg"; d.className = "vpkdlg"; d.setAttribute("aria-labelledby", "vpkttl");
   d.innerHTML = `<div class="vpkhead"><h3 id="vpkttl">Choose a vehicle</h3><button type="button" class="vpkx" data-vpk="close" aria-label="Close">✕</button></div>
 <div class="vpkstep" id="vpkstep1"><input type="text" id="vpkq" class="vpkq" role="combobox" aria-expanded="true" aria-controls="vpklist" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Search name, maker, class or version: coq, buffalo, police, heli…" aria-label="Search vehicles">
-<div class="vpkchips" id="vpktabs" role="group" aria-label="Game menu tab"></div><div class="vpkchips sub" id="vpksubs" role="group" aria-label="Class"></div>
-<div class="vpkstat" id="vpkstat" aria-live="polite"></div><div class="vpklist" id="vpklist" role="listbox" aria-label="Vehicles"></div>
+<div class="vpkbody"><nav class="vpkside" aria-label="Categories"><div class="vpkchips" id="vpktabs" role="group" aria-label="Game menu tab"></div><div class="vpkchips sub" id="vpksubs" role="group" aria-label="Class"></div></nav>
+<div class="vpkcol"><div class="vpkbar"><div class="vpkstat" id="vpkstat" aria-live="polite"></div><div class="vpkview" role="group" aria-label="Show vehicles as"><button type="button" data-vpk="view" data-v="rows" aria-pressed="true" title="Rows">☰ Rows</button><button type="button" data-vpk="view" data-v="grid" aria-pressed="false" title="Grid">▦ Grid</button></div></div><div class="vpklist" id="vpklist" role="listbox" aria-label="Vehicles"></div></div></div>
 <p class="vpkkeys"><kbd>↑</kbd><kbd>↓</kbd> move · <kbd>Enter</kbd> pick · <kbd>Esc</kbd> close</p></div>
 <div class="vpkstep" id="vpkstep2" hidden></div>`;
   document.body.append(d);
+  { let v = "rows"; try { v = localStorage.getItem("g6.vpkview") || "rows"; } catch (e) {} vpkView(v); }
   d.addEventListener("cancel", (e) => { e.preventDefault(); vpkEsc(); });
   d.addEventListener("close", () => { const C = VPK.cur; VPK.cur = null; if (C && C.btn.isConnected) C.btn.focus(); });
   d.addEventListener("click", vpkClick);
@@ -1690,6 +1717,7 @@ function vpkFilter() {
   const fc = document.activeElement && document.activeElement.closest && document.activeElement.closest(".vpkchip"), fcKey = fc ? (fc.dataset.vtab !== undefined ? `[data-vtab="${fc.dataset.vtab}"]` : `[data-vsub="${fc.dataset.vsub}"]`) : ""; // chips are redrawn: keep keyboard focus on the same one
   const tabs = ["", ...VPTABS, "Other"].filter((t) => t !== "Other" || all((r) => inTab(r, "Other")));
   const chip = (attr, val, label, n, on) => `<button type="button" class="vpkchip${on ? " on" : ""}" ${attr}="${esc(val)}" aria-pressed="${on}"${n ? "" : ' data-zero="1"'}>${label} <span class="n">${n}</span></button>`;
+  $(".vpkside").append($("#vpksubs")); // the class list sits under the chosen tab; take it out before the tabs are redrawn
   $("#vpktabs").innerHTML = tabs.map((t) => chip("data-vtab", t, t === "" ? "All vehicles" : t === "Other" ? "Not in the menu" : `${VICON[t] || ""} ${t}`, cnt((r) => inTab(r, t)), C.tab === t)).join("");
   let subs = [];
   if (C.tab === "Standout") subs = [...STD_CATS.map((s, i) => [String(i), `${SICON[i] || ""} ${s[0]}`]), ["x", "Others found in saves"]];
@@ -1697,6 +1725,7 @@ function vpkFilter() {
   subs = subs.filter(([v]) => all((r) => inTab(r, C.tab) && inSub(r, v)));
   const sw = $("#vpksubs"); sw.hidden = !subs.length;
   sw.innerHTML = subs.length ? chip("data-vsub", "", C.tab === "Standout" ? "Every category" : `Every class`, cnt((r) => inTab(r, C.tab)), C.sub === "") + subs.map(([v, l]) => chip("data-vsub", v, l, cnt((r) => inTab(r, C.tab) && inSub(r, v)), C.sub === v)).join("") : "";
+  { const onc = $("#vpktabs .vpkchip.on"); if (onc && !sw.hidden) onc.after(sw); }
   if (fcKey) { const f = $(`#vpkdlg ${fcKey}`) || $("#vpktabs .vpkchip.on"); if (f) f.focus(); }
   const q = toks.join(" "), score = (r) => { const n = (r.type === "s" ? r.v.name : r.m.name).toLowerCase(); return !q ? 0 : n.startsWith(q) ? 0 : n.split(/[^a-z0-9']+/).some((w) => w.startsWith(toks[0])) ? 1 : n.includes(q) ? 2 : r.hit ? 4 : 3; };
   const vis = C.rows.map((r, k) => k).filter((k) => { const r = C.rows[k]; return r.ok && inTab(r, C.tab) && inSub(r, C.sub); });
@@ -1748,6 +1777,10 @@ function vpkSet(m, v) {
   btn.setAttribute("aria-label", `${btn.dataset.label}: ${inp.dataset.label}. Change`); btn.classList.add("set");
   $("#vpkdlg").close(); inp.dispatchEvent(new Event("change", { bubbles: true }));
 }
+/* Rows or grid for the vehicle list; remembered in this browser. */
+function vpkView(v, save) { v = v === "grid" ? "grid" : "rows"; if (save) try { localStorage.setItem("g6.vpkview", v); } catch (e) {}
+  const l = $("#vpklist"); if (!l) return; l.classList.toggle("grid", v === "grid");
+  document.querySelectorAll("#vpkdlg .vpkview button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === v))); }
 function vpkEsc() { if (!VPK.cur) return; if (!$("#vpkstep2").hidden) vpkBack(); else $("#vpkdlg").close(); }
 function vpkClick(e) {
   const C = VPK.cur; if (!C) return; const t = e.target;
@@ -1756,6 +1789,7 @@ function vpkClick(e) {
   const b = t.closest("button"); if (!b) return;
   if (b.dataset.vtab !== undefined) { C.tab = b.dataset.vtab; C.sub = ""; vpkFilter(); vpkActive(0, true); }
   else if (b.dataset.vsub !== undefined) { C.sub = b.dataset.vsub; vpkFilter(); vpkActive(0, true); }
+  else if (b.dataset.vpk === "view") vpkView(b.dataset.v, true);
   else if (b.dataset.vpk === "close") $("#vpkdlg").close();
   else if (b.dataset.vpk === "back") vpkBack();
   else if (b.dataset.vpk === "use") vpkUse();
@@ -1819,6 +1853,7 @@ function pVehicles(js) {
 ${v.owned ? `<div class="row">${vpkField("swap", `sw-${v.n}`, "Swap this car for", `Swap ${v.car ? v.car.name : "this car"} for…`)}<button class="btn small" type="button" data-act="swapcar" data-n="${v.n}" title="Turns this car into another model or a standout, keeping its plate, spot and registration">Swap in</button></div>` : ""}
 ${!v.owned && DANGER() && G6.canRegister(v) ? `<div class="row"><button class="btn small primary" type="button" data-act="register" data-n="${v.n}">Register to Jason</button></div><div class="hint desc"><p>Adds it to Jason's owned cars, the way Garlic does for a car parked outside.</p><p class="foot">Unconfirmed: in one test the registered car was gone in game. To keep a car for sure, use ☆ to copy it into the story car's place.</p></div>` : ""}
 ${!v.owned && !G6.canRegister(v) ? '<p class="hint">This model can\'t be registered yet.</p>' : ""}
+${addedBy(v.id) ? `<div class="row"><button class="btn small danger" type="button" data-act="vdel" data-n="${v.n}" title="Removes this car by undoing the change that added it; your other changes stay">Delete this added car</button></div>` : ""}
 ${look(v).n ? `<div class="row"><button class="btn small" type="button" data-act="vreset" data-n="${v.n}" title="Takes off its mod-shop parts (paint, rims, kits...): stock for a plain model, the standout's look for a standout. The trunk stays.">Reset to stock</button><span class="dim">takes off its ${plural(look(v).n, "mod-shop part")}</span></div>` : ""}</details></div>`;
   const outside = V.filter((v) => !v.garage);
   const pv = P && P.n >= 0 ? V[P.n] : null;
@@ -1837,12 +1872,11 @@ ${full ? "" : `<p class="dim">Empty</p><details class="vact"><summary>Park a car
 <div class="hint desc vhelp"><p>Each car's <b>Actions</b>:</p><ul><li><b>Swap in</b> turns it into another model or a standout, keeping its plate, spot and registration</li><li><b>☆</b> copies that exact car (look, parts, plate) into the story car's place; the car stays where it is too</li><li><b>Reset to stock</b> takes off its mod-shop parts: stock for a plain model, the standout's look for a standout. The trunk stays</li></ul><p class="foot">Paint and individual parts: Mod shop, near the bottom of this page.</p></div>
 <h2 class="vsec">Outside <span class="dim">${outside.length}</span></h2>
 <div class="vlist">${outside.length ? outside.map(row).join("") : '<p class="dim">No cars outside.</p>'}</div>
-<details class="vact" style="margin-top:10px"><summary>Add a car outside</summary><div class="row">${vpkField("add", "park-outside", "Vehicle to add outside", "Add a vehicle outside")}<button class="btn small primary" type="button" data-act="parkcar" data-place="outside">Add it outside</button></div><p class="hint">Aircraft and untested builds: More vehicle options, below.</p></details>
+${addCarCard(js, G, V, O)}
 <h2 class="vsec">Garages <span class="dim">${G.length} owned</span></h2>
 <div class="ggrid">${G.map(garageCard).join("")}</div>${propsCard(js)}
 ${guess ? '<p class="hint">* Name from the SaveRift catalog; the others match Garlic Saves\' car list.</p>' : ""}${dup ? '<p class="hint">Two records share a plate, model and garage: that vehicle was duplicated in this save.</p>' : ""}
 <details style="margin-top:18px" data-key="mods"><summary>Mod shop: paint, rims, parts, repair bills</summary><div data-lazy="mods"><p class="dim">Loading…</p></div></details>
-<details style="margin-top:10px"><summary>More vehicle options: versions, police cars, aircraft</summary>${addCarCard(js, G, V, O)}</details>
 <details style="margin-top:10px"><summary>Advanced</summary><section class="card" style="margin-top:12px">${accessCard(js)}
 <div class="hint desc" style="margin-top:12px"><p>Plate edits may not stick: the stored text doesn't always match what the game shows (your Ganado reads BOB RU in Donnie's Drop but shows J26 4B7 in game).</p><p class="foot">${V.length} saved vehicle records; Garlic notes the phone lists up to 40.</p></div>
 ${O.length ? `<p><b>Owned, without a saved record:</b> ${O.map((o) => `${o.car ? carName(o.car) : "Unknown model"} <span class="dim">(${esc(o.where)})</span>`).join(", ")}</p>` : ""}
@@ -2111,9 +2145,12 @@ addEventListener("scroll", () => { if (S.view !== "all" || spyRaf) return; spyRa
   k = k || (document.querySelector("#panel .sec") || { dataset: {} }).dataset.sec; if (k && k !== S.tab) { S.tab = k; markNav(); history.replaceState(null, "", "#all/" + k); } }); }, { passive: true });
 addEventListener("hashchange", () => { route(); render(); if (S.view === "all" && S.jump) jumpTo(S.jump); else scrollTo(0, 0); });
 
+/* Changes made since the last download. A download marks everything up to it as saved: no leave-page warning for it. */
+function unsavedCount() { const n = S.log.length, i = S.savedAt ? S.log.indexOf(S.savedAt) : -1; return S.savedAt && i < 0 ? n : n - i - 1; }
 function bar() {
-  const n = S.log.length, last = S.log[n - 1];
-  $("#count").textContent = n ? `${n} change${n === 1 ? "" : "s"}` : S.entries.length ? "No changes yet" : "No save open";
+  const n = S.log.length, last = S.log[n - 1], u = unsavedCount();
+  $("#count").textContent = !n ? (S.entries.length ? "No changes yet" : "No save open") : !u ? `${n} change${n === 1 ? "" : "s"} · downloaded ✓` : u < n ? `${u} new since your download (${n} in all)` : `${n} change${n === 1 ? "" : "s"}`;
+  $("#count").classList.toggle("saved", !!n && !u);
   $("#reset").disabled = !n;
   $("#dl").disabled = !S.entries.length || dlState === "pending" || dlState === "none";
   $("#dl").textContent = dlState === "none" ? "Open in a browser to save" : "Download edited zip";
@@ -2180,9 +2217,9 @@ async function download() {
     const zip = await G6.writeZip(out, true);
     const fname = (S.zip.replace(/\.zip$/i, "") || "gta6-save") + "-edited.zip";
     const blob = new Blob([zip], { type: "application/zip" });
-    savedFlash();
-    if (dl) { await dl.save({ filename: fname, data: blob }); note(`Saved ${fname}. Next: Garlic's Encrypt.`, "good"); }
-    else if (!inClaude) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); note(`Saved ${fname}. Next: Garlic's Encrypt.`, "good"); }
+    savedFlash(); const mark = () => { S.savedAt = S.log[S.log.length - 1] || null; bar(); };
+    if (dl) { await dl.save({ filename: fname, data: blob }); mark(); note(`Saved ${fname}. Next: Garlic's Encrypt.`, "good"); }
+    else if (!inClaude) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); mark(); note(`Saved ${fname}. Next: Garlic's Encrypt.`, "good"); }
   } catch (e) {
     const m = { declined: "Download cancelled.", rate_limited: "A save prompt is already open; try again in a moment.", host_unavailable: "This Claude app can't save files. Open this page in Chrome (claude.ai) to download." }[e && e.code];
     note(m || (e && e.message) || "Couldn't save the file.", "bad");
@@ -2243,7 +2280,9 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "giveprop") { const id = t.dataset.id, x = !!t.dataset.x, p = (G6.properties(cur()).list || []).find((q) => q.id === id); if (!p) return;
     if (x && !confirm(`Give ${p.label}?\n\n${p.story ? "The story normally gives this one" : "The game doesn't sell this one"}, and giving it hasn't been tried in game (Save Garage marks it experimental). Keep your original zip. You can undo this from Changes.`)) return;
     edit(S.file, (js) => { const r = G6.giveProperty(js, id, { experimental: x }); return `Property given: ${r.label}${r.ledger && r.ledger.entry ? ", with a $0 Real Estate entry" : ""}${x ? (p.story ? " (story only, untested)" : " (not sold in game, untested)") : " (experimental)"}`; }, { cat: "Vehicles" }); }
-  else if (t.dataset.act === "parkcar") { const to = t.dataset.place, sel = $(`#park-${to}`); if (vpkNeed(sel)) return; const [m, lk] = sel.value.split("|"); edit(S.file, (js) => { const x = G6.addVehicle(js, m, to === "outside" ? "outside" : Number(to), Date.now(), lk || ""); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built ${lk ? "as that version" : "from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
+  else if (t.dataset.act === "vdel") { const v = G6.vehicles(cur())[Number(t.dataset.n)], L = v && addedBy(v.id); if (!L) { note("Only cars added in this session can be deleted here.", "bad"); return; }
+    undoMany([L], `adding ${(v.car && v.car.name) || "that vehicle"} (deleted it)`); }
+  else if (t.dataset.act === "parkcar") { const to = t.dataset.place, sel = $(`#park-${to}`); if (vpkNeed(sel)) return; const [m, lk] = sel.value.split("|"); edit(S.file, (js) => { const x = G6.addVehicle(js, m, to === "outside" ? "outside" : Number(to), Date.now(), lk || ""); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built ${lk ? "as that version" : "from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }, { cars: true }); }
   else if (t.dataset.act === "vaccess") { const l = Number(t.dataset.level); edit(S.file, (js) => `Vehicle access stage set to ${G6.setVehicleAccess(js, l).level}`); }
   else if (t.dataset.act === "modset") { const { rec, row, main } = t.dataset, part = Number($(`#mod-${rec}-${row}-${main}`).value); edit(S.file, (js) => { const r = G6.setVehicleMod(js, Number(rec), Number(row), Number(main), part); return `Mod shop: ${r.from} → ${r.to}${r.record ? " (the car's own paint parts swapped too)" : ""}`; }); }
   else if (t.dataset.act === "modadd") { const { rec, row, slot } = t.dataset, part = Number($(`#modadd-${rec}-${row}-${slot}`).value); edit(S.file, (js) => { const r = G6.addVehicleMod(js, Number(rec), Number(row), Number(slot), part); return `Mod shop: added ${r.name}`; }); }
@@ -2277,7 +2316,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "cheatsall") { const story = !!($("#cheatstory") && $("#cheatstory").checked); edit(S.file, (js) => `Unlocked ${G6.unlockCheats(js, "all", story)} cheats${story ? ", usable before the story ends" : ""}`); }
   else if (t.dataset.act === "cheat") { const id = t.dataset.id, story = $("#cheatstory").checked; edit(S.file, (js) => { G6.unlockCheats(js, [id], story); return `Unlocked cheat: ${G6.cheats(js).list.find((x) => x.id === id).name}`; }); }
   else if (t.dataset.act === "addammo") { const r = Number(t.dataset.rec), sel = $(`#addammo${r}`), q = Number(($(`#addammoq${r}`).value || "").replace(/[,\s]/g, "")); edit(S.file, (js) => { const x = G6.addAmmo(js, r, Number(sel.value), q); return `${recName(r)}: added ${x.label} ammo × ${x.qty}`; }); }
-    else if (t.dataset.act === "addcar") { if (vpkNeed($("#addcar"))) return; const m = $("#addcar").value, to = $("#addcarto").value; edit(S.file, (js) => { const [mm, lk] = m.split("|"), x = G6.addVehicle(js, mm, to === "outside" ? "outside" : Number(to), Date.now(), lk || ""); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built${lk ? " as that version" : " from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
+    else if (t.dataset.act === "addcar") { if (vpkNeed($("#addcar"))) return; const m = $("#addcar").value, to = $("#addcarto").value; edit(S.file, (js) => { const [mm, lk] = m.split("|"), x = G6.addVehicle(js, mm, to === "outside" ? "outside" : Number(to), Date.now(), lk || ""); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built${lk ? " as that version" : " from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }, { cars: true }); }
   else if (t.dataset.act === "register") { const ref = carRef(cur(), Number(t.dataset.n)); edit(S.file, (js) => { const x = G6.registerVehicle(js, carAt(js, ref)); return `Registered ${x.model} to ${x.who} (experimental)`; }); }
   else if (t.dataset.act === "ammoall") { edit(S.file, (js) => { const out = []; for (const r of recOrder(G6.playerRecords(js))) { try { const d = G6.fillAmmo(js, r); if (d.length) out.push(`${plural(d.length, "type")} filled on ${recName(r)}`); } catch (e) {} }
       for (const who of ["jason", "lucia"]) { try { const a = G6.addMissingAmmo(js, who); if (a.length) out.push(`${who === "lucia" ? "Lucia" : "Jason"}: added ${a.join(", ")}`); } catch (e) {} }
@@ -2371,7 +2410,7 @@ document.addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "")) { e.preventDefault(); if (!isBusy() && S.log.length && S.log[S.log.length - 1].before) undoChange(S.log.length - 1); }
   else if (e.key === "Escape" && !$("#logpanel").hidden && !document.querySelector("dialog[open]")) logOpen(false);
 });
-window.addEventListener("beforeunload", (e) => { if (S.log.length) { e.preventDefault(); e.returnValue = ""; } });
+window.addEventListener("beforeunload", (e) => { if (unsavedCount() > 0) { e.preventDefault(); e.returnValue = ""; } });
 { let m = "simple"; try { m = localStorage.getItem(MODE_KEY) || "simple"; } catch (e) {} setMode(m); setDanger(false, true); }
 /* ===== Vice City night layout: sidebar groups and badges, Overview hero and panels, progress bars, pips and rings,
    balanced columns. Runs on top of the render functions above; every control keeps the editor's own data-act handlers. ===== */
