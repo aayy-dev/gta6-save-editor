@@ -4073,9 +4073,11 @@ function pSettings() {
   return `<p class="hint">Option names are hashed; change values here (true/false or numbers). These are menu settings, separate from the game save.</p><div class="tree">${node(d, [])}</div>`;
 }
 
+/* This save's changes made from the section that's open. */
+const sectionChanges = () => S.log.filter((l) => l.file === S.file && (l.cat || "Other") === catOf());
 function editingBar() {
   const i = S.info[folder(S.file)] || {}, n = S.entries.filter((e) => e.kind === "jsav").length;
-  return `<div class="editing${isAuto(S.file) ? " auto" : ""}"><span>Editing <b>${esc(isAuto(S.file) ? "the autosave" : i.SUBTITLE || short(S.file))}</b> <span class="dim mono">${esc(short(S.file))}</span>${isAuto(S.file) ? ' <span class="chip">danger mode</span>' : ""}</span>${n > 1 ? '<button type="button" class="btn small" data-tab="files">Change save</button>' : ""}</div>`;
+  return `<div class="editing${isAuto(S.file) ? " auto" : ""}"><span>Editing <b>${esc(isAuto(S.file) ? "the autosave" : i.SUBTITLE || short(S.file))}</b> <span class="dim mono">${esc(short(S.file))}</span>${isAuto(S.file) ? ' <span class="chip">danger mode</span>' : ""}</span><span class="row" style="margin:0;gap:8px">${(() => { const L = sectionChanges(); return L.length ? `<button type="button" class="btn small" data-act="resetsec" title="Undo every ${esc(catOf())} change to this save; changes in other sections stay">Reset this section (${L.length})</button>` : ""; })()}${n > 1 ? '<button type="button" class="btn small" data-tab="files">Change save</button>' : ""}</span></div>`;
 }
 /* When a slot was saved: the time in its chives.dat header (what the load menu sorts by), else the save's own
    save time (ScriptInitialSpawn, a few seconds earlier in every game-written save). Seconds since 1970, or null. */
@@ -4318,6 +4320,9 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "undo") { undoChange(Number(t.dataset.i)); }
   else if (t.dataset.act === "undocat") { const c = t.dataset.cat, all = S.log.filter((l) => (l.cat || "Other") === c), L = all.filter((l) => l.before), old = all.length - L.length;
     if (L.length && confirm(`Undo ${L.length} ${c} change${L.length === 1 ? "" : "s"}?${old ? ` ${old} older one${old === 1 ? " is" : "s are"} too old to undo and will stay.` : ""}`)) undoMany(L, `${L.length} ${c} change${L.length === 1 ? "" : "s"}${old ? ` (${old} too old, kept)` : ""}`); }
+  else if (t.dataset.act === "resetsec") { const all = sectionChanges(), L = all.filter((l) => l.before), old = all.length - L.length, c = catOf();
+    if (!L.length) { note("These changes are too old to undo one by one; Reset discards everything.", "bad"); return; }
+    if (confirm(`Reset ${c} on this save? This undoes ${L.length} ${c} change${L.length === 1 ? "" : "s"}${old ? ` (${old} older one${old === 1 ? " is" : "s are"} too old and will stay)` : ""}. Changes in other sections stay.`)) undoMany(L, `${L.length} ${c} change${L.length === 1 ? "" : "s"}`); }
   else if (t.id === "logbtn") { logOpen($("#logpanel").hidden); }
   else if (t.dataset.openlog) { logOpen(true); }
   else if (t.id === "logclose") { logOpen(false); }
