@@ -98,6 +98,23 @@
     }
     const dupSerials = [...serials].filter(([, c]) => c > 1);
     if (dupSerials.length) add("warn", "SERIALS_SHARED", `${dupSerials.length} serials used by more than one owned car (tracking is keyed by serial)`, { serials: dupSerials.map(([s, c]) => `${s} x${c}`) });
+    // Owned vehicle rows parked in a garage container must look parked: spot set, not equipped, no owner. A row under
+    // a garage with the "out" state (equipped / owner set / no spot) is what v4-v6's DriveShaft Marshall had; ordering
+    // it from the phone crashed the PS5 (user report 2026-12-04, slot-pack T7).
+    for (let rec = 0; rec < n; rec++) {
+      const ped = ((js.block(K.PED_BLOCK) || {})[K.PEDS] || [])[rec], vl = ped && ped[VEH_LIST];
+      if (!vl || !G6.arr(vl[K.ID]).length || !ped[G6.MONEY.PARENTS]) continue;
+      let par, mids; try { par = js.tokens(pedPath(js, rec)(G6.MONEY.PARENTS, "$data")); mids = js.tokens(pedPath(js, rec)(K.INV, K.ID, "$data")); } catch (e) { continue; }
+      const mit = G6.arr(ped[K.INV][K.ITEM]), col = (k) => G6.arr(vl[k]);
+      const bad = [];
+      col(K.ITEM).forEach((item, i) => {
+        const pr = mids.indexOf(par[col(K.CAT)[i]]), parentName = pr >= 0 ? (G6.name(mit[pr]) || "") : "";
+        if (!/^garage_\d+$/.test(parentName)) return;
+        const eq = String(col(K.FLAGS)[i]) === "true", owner = Number(col("$0xfb1eff6a")[i] || 0) !== 0, spot = Number(col(SPOT)[i] || 0) !== 0;
+        if (eq || owner || !spot) { const v = V.find((x) => (x.id >>> 0) === (Number(col("$0xd65b1f97")[i]) >>> 0)); bad.push(`${v && v.car ? v.car.name : G6.hex8(item)} in ${parentName}${eq ? ", equipped" : ""}${owner ? ", owner set" : ""}${spot ? "" : ", no spot"}`); }
+      });
+      if (bad.length) add("error", "GARAGE_ROW_OUT_STATE", `record ${rec}: ${bad.length} car(s) in a garage with an "out" state; ordering such a car crashed the PS5`, { models: bad });
+    }
     try { const nr = G6.ownedWithoutRecord(js); if (nr && nr.length) add("info", "OWNED_NO_RECORD", `${nr.length} owned cars with no vehicle record (valid before delivery per NotHGM)`); } catch (e) { /* optional */ }
     void SPOT;
     return F;
