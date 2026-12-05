@@ -1390,7 +1390,7 @@ function pPeople(js) {
   const playing = L && L.character === c.key, other = L && L.character ? (L.character === "lucia" ? "Lucia" : "Jason") : "the other character";
   return playing ? `<tr><td>Current health <span class="dim" title="How full the health bar is right now; the game itself writes up to 250 (overpowered health)">ⓘ</span></td><td class="num">${Math.round(Number(w.health) || 0)}</td><td><button class="btn small" type="button" data-act="health250"${Number(w.health) >= 250 ? " disabled" : ""}>${Number(w.health) >= 250 ? "✓ 250" : "Set 250"}</button></td></tr>`
     : `<tr><td colspan="3" class="dim" style="font-size:13px">Current health is only stored for the character the save was made as (${other}).</td></tr>`; })()}</tbody></table>
-<table style="margin-top:12px"><thead><tr><th>Level</th><th class="num">Now</th><th>${maxCatBtn(js, c.key, "levels")}</th></tr></thead><tbody>${c.levels.map((x) => `<tr><td>${x.label}</td><td class="num">${x.value == null ? "—" : x.value + 1} / ${x.max + 1}</td><td>${x.ok ? `<select data-act="level" data-who="${c.key}" data-key="${x.key}" aria-label="${x.label} level">${opt(x.key === "muscle" && c.key === "jason" && !DANGER() ? Math.min(x.max, 3) : x.max, x.value)}</select>` : ""}</td></tr>`).join("")}</tbody></table>${c.key === "jason" && !DANGER() ? `<p class="hint">Levels count from 1, as in game. Jason’s strength stops at 4 of 5 here: a player’s Jason set to 5 got stuck there (danger mode allows it).</p>` : ""}
+<table style="margin-top:12px"><thead><tr><th>Level</th><th class="num">Now</th><th>${maxCatBtn(js, c.key, "levels")}</th></tr></thead><tbody>${c.levels.map((x) => `<tr><td>${x.label}</td><td class="num">${x.value == null ? "—" : x.value + 1} / ${x.max + 1}</td><td>${x.ok ? `<select data-act="level" data-who="${c.key}" data-key="${x.key}" aria-label="${x.label} level">${opt(x.key === "muscle" && c.key === "jason" && !DANGER() ? Math.max(Math.min(x.max, 3), x.value ?? 0) : x.max, x.value)}</select>` : ""}</td></tr>`).join("")}</tbody></table>${c.key === "jason" && !DANGER() ? `<p class="hint">Levels count from 1, as in game. Jason’s strength stops at 4 of 5 here: a player’s Jason set to 5 got stuck there (danger mode allows it).</p>` : ""}
 ${p && p.ok ? `<div class="row" style="margin-top:12px"><button class="btn small" type="button" data-act="meter" data-who="${c.key}"${p.meter >= 100 ? " disabled" : ""}>Special meter ${p.meter} → 100</button><button class="btn small" type="button" data-act="skills" data-who="${c.key}"${Math.min(...p.skills) >= 99 ? " disabled" : ""}>Skills ${Math.min(...p.skills)} → 99</button></div>
 ${(() => { const v = G6.vestState(js, c.key); return v === "can_add" ? `<button class="btn small" type="button" data-act="vest" data-who="${c.key}">Put on vest (150 armor)</button>` : v === "no_vest" ? '<span class="dim">No armour vest in the wardrobe yet.</span>' : ""; })()}
 ${ADV() ? `<label class="check">Criminal profile (−100 to 0.25) <input class="q" data-act="profile" data-who="${c.key}" value="${p.profile}" inputmode="decimal"></label>` : ""}` : ""}</section>`; };
@@ -2403,11 +2403,9 @@ ${panel("log", "", "Your changes", changes, false)}
     /* Together & world and Tools stack in one column beside the two characters */
     const side = [...body.querySelectorAll(":scope > section.card:not(.maxall)")];
     if (side.length && !body.querySelector(".pside")) { const col = document.createElement("div"); col.className = "pside"; side[0].before(col); side.forEach((x) => col.appendChild(x)); }
-    /* if that column ends up much taller than the characters (Advanced mode adds location and time), it moves below them
-       instead, so the character cards never stretch around a big empty gap */
-    const col = body.querySelector(".pside"); if (!col || !cards.length) return;
-    body.classList.add("pmeasure"); const hc = Math.max(...cards.map((c) => c.getBoundingClientRect().height)), hs = col.getBoundingClientRect().height; body.classList.remove("pmeasure");
-    body.classList.toggle("pside-below", hs > hc + 80);
+    /* Advanced mode adds location and time to that column, so there it goes below the characters (no stretched cards) */
+    /* decided by mode, never by measuring: measuring flipped the layout on every edit, since moving the column changes the cards' heights */
+    if (body.querySelector(".pside") && cards.length) body.classList.toggle("pside-below", ADV());
   }
 
   /* 5c. figures written as "N of M": a bar under card headings and short lines, a check when complete */
@@ -2447,6 +2445,7 @@ ${panel("log", "", "Your changes", changes, false)}
 
   /* 5e. two balanced columns for a set of uneven cards (Ammo & guns, the 100% checklist): largest first into the shorter
      column, then each column keeps the page order. Avoids both ragged rows and the holes CSS columns leave. */
+  let STACKS = null;
   function stackCards(host, cards, cls) {
     if (cards.length < 3 || cards.length > 12 || host.querySelector(":scope > .vstacks")) return;
     const wrap = document.createElement("div"); wrap.className = "vstacks " + cls; cards[0].before(wrap);
@@ -2454,10 +2453,13 @@ ${panel("log", "", "Your changes", changes, false)}
     cards.forEach((c) => cols[0].appendChild(c)); /* measure at the column's real width */
     const H = cards.map((c) => c.getBoundingClientRect().height), gap = parseFloat(getComputedStyle(cols[0]).rowGap) || 0;
     if (getComputedStyle(wrap).gridTemplateColumns.split(" ").length < 2) return; /* one column: keep the page order */
-    let best = null; /* every split into two columns (cards keep their order inside a column); the most even one wins */
-    for (let m = 1; m < (1 << cards.length) - 1; m++) { const h = [0, 0], n = [0, 0];
+    /* the split is worked out once per section, save and width band, then reused, so an edit never moves cards between columns */
+    const skey = [cls, cards.length, S.file, Math.round(innerWidth / 200)].join("|"); STACKS = STACKS || {};
+    let best = STACKS[skey] ? { m: STACKS[skey] } : null; /* every split into two columns (cards keep their order inside a column); the most even one wins */
+    if (!best) for (let m = 1; m < (1 << cards.length) - 1; m++) { const h = [0, 0], n = [0, 0];
       H.forEach((x, i) => { const k = (m >> i) & 1; h[k] += x; n[k]++; }); const d = Math.abs(h[0] + gap * (n[0] - 1) - h[1] - gap * (n[1] - 1));
       if (!best || d < best.d - 0.5) best = { d, m }; }
+    STACKS[skey] = best.m;
     cards.forEach((c, i) => cols[(best.m >> i) & 1].appendChild(c));
     if (best.m & 1) wrap.appendChild(cols[0]); /* the column holding the first card goes left */
   }
