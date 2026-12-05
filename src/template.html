@@ -1320,13 +1320,13 @@ function saveTable(saves) {
     return `<tr class="${on ? "on" : ""}${auto ? " auto" : ""}">
 <td><span class="pcttag">${pct == null ? "—" : pct >= 99.995 ? "100%" : pct.toFixed(1) + "%"}</span></td>
 <td><b>${esc(auto ? "Autosave" : i.SUBTITLE || short(e.name))}</b>${!ok ? '<small class="dim">Second layer still on: decrypt again in Garlic</small>' : auto && !DANGER() ? '<small class="dim">Read-only: edited autosaves have crashed PS5s (danger mode allows it)</small>' : ""}</td>
-<td class="num">${d ? d.toLocaleDateString([], { dateStyle: "medium" }) : "—"}</td>
-<td class="num">${d ? d.toLocaleTimeString([], { timeStyle: "short" }) : "—"}</td>
 <td class="num">${ck == null ? "—" : usd(ck)}</td>
 <td class="num">${sv == null ? "—" : usd(sv)}</td>
 <td class="num">${cars ?? "—"}</td>
+<td class="num">${d ? d.toLocaleDateString([], { dateStyle: "medium" }) : "—"}</td>
+<td class="num">${d ? d.toLocaleTimeString([], { timeStyle: "short" }) : "—"}</td>
 <td class="slotcell"><small class="mono dim">${esc(short(e.name))}</small>${can ? `<button type="button" class="btn small${on ? "" : " primary"}" data-file="${esc(e.name)}"${on ? " disabled" : ""}>${on ? "Editing" : "Edit this save"}</button>` : ""}</td></tr>`; };
-  return `<div class="scroll savetable"><table><thead><tr><th>Completion</th><th>Last mission</th><th class="num">Date</th><th class="num">Time</th><th class="num">BuckMe</th><th class="num">Family Savings</th><th class="num">Vehicles</th><th class="slotcell">Slot</th></tr></thead><tbody>${saves.slice().sort(byNewest).map(row).join("")}</tbody></table></div>`;
+  return `<div class="scroll savetable"><table><thead><tr><th>Completion</th><th>Last mission</th><th class="num">BuckMe</th><th class="num">Family Savings</th><th class="num">Vehicles</th><th class="num">Date</th><th class="num">Time</th><th class="slotcell">Slot</th></tr></thead><tbody>${saves.slice().sort(byNewest).map(row).join("")}</tbody></table></div>`;
 }
 const pickList = () => saveTable(S.entries.filter((e) => e.kind === "jsav" || e.kind === "locked"));
 function pFiles() {
