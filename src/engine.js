@@ -1893,10 +1893,11 @@ const G6 = (() => {
      category streetartahol (0x570bff9c). Marks every piece found (save time, state 5) and completes the category, as
      Save Garage's extras do (collectibles2.py, loaded fine on a PS5). LIKELY; whether the map markers clear is untested. */
   const AHOL = range(1, 112).map((n) => joaat(`streetartaholtrashloc${String(n).padStart(3, "0")}`) >>> 0), AHOL_CAT = 0x570bff9c;
-  function streetArt(js) { try { const T = uTable(js); return { found: AHOL.filter((h) => { const i = (T.pos.get(h) || [])[0]; return i !== undefined && FOUND(T.c.$0xcab27d5f[i]); }).length, total: AHOL.length, inSave: AHOL.filter((h) => T.pos.has(h)).length }; } catch (e) { return null; } }
-  function completeStreetArt(js) {
-    const T = uTable(js), n = markFound(T, AHOL, { $0xa7cc5745: saveTime(js), $0xcab27d5f: 5 }); if (n) T.save();
-    let cat = 0; try { cat = discoverIds(js, [AHOL_CAT]); } catch (e) {}
+  function streetArt(js) { try { const T = uTable(js); return { foundNums: AHOL.map((h, k) => [h, k + 1]).filter(([h]) => { const i = (T.pos.get(h) || [])[0]; return i !== undefined && FOUND(T.c.$0xcab27d5f[i]); }).map(([, k]) => k), found: AHOL.filter((h) => { const i = (T.pos.get(h) || [])[0]; return i !== undefined && FOUND(T.c.$0xcab27d5f[i]); }).length, total: AHOL.length, inSave: AHOL.filter((h) => T.pos.has(h)).length }; } catch (e) { return null; } }
+  function completeStreetArt(js, nums = null) {
+    const keys = nums ? nums.map((n) => AHOL[n - 1]).filter(Boolean) : AHOL;
+    const T = uTable(js), n = markFound(T, keys, { $0xa7cc5745: saveTime(js), $0xcab27d5f: 5 }); if (n) T.save();
+    let cat = 0; if (!nums) try { cat = discoverIds(js, [AHOL_CAT]); } catch (e) {}
     return { found: n, category: cat };
   }
   function doScans(se, js) {
