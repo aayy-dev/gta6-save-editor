@@ -1889,7 +1889,7 @@ const G6 = (() => {
     if (n) T.save();
     return n + sweepUnnamed(se, js);
   }
-  /* AHOL street art (Progress > Collections): 112 pieces, keys streetartaholtrashloc001..112 in the unique table, and map
+  /* AHOL street art (Progress > Collections): the game counts 11 pieces; the save keeps 112 spots (likely where the pieces can appear), keys streetartaholtrashloc001..112 in the unique table, and map
      category streetartahol (0x570bff9c). Marks every piece found (save time, state 5) and completes the category, as
      Save Garage's extras do (collectibles2.py, loaded fine on a PS5). LIKELY; whether the map markers clear is untested. */
   const AHOL = range(1, 112).map((n) => joaat(`streetartaholtrashloc${String(n).padStart(3, "0")}`) >>> 0), AHOL_CAT = 0x570bff9c;
