@@ -4043,7 +4043,8 @@ const EXAMPLE = { total: 520000, wallet: { rows: [0], amount: 20000, cap: 20000 
   checking: { label: "Checking", total: 400000, min: 0, max: 1985000, boxes: [box(1, 85000, 85000), box(2, 315000, 400000)], missing: [{ item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] },
   savings: { label: "Family Savings", total: 100000, min: 0, max: 2000000, boxes: [box(5, 5000, 5000), box(6, 95000, 95000)], missing: [{ item: 2, cap: 400000 }, { item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] } } };
 const kfmt = (n) => (n >= 1e9 ? `$${+(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${+(n / 1e3).toFixed(1)}K` : `$${n}`);
-const TABS = [["overview", "Overview"], ["money", "Money"], ["ammo", "Ammo & guns"], ["items", "Items"], ["look", "Look"], ["vehicles", "Vehicles"], ["plates", "Plates"], ["cheats", "Cheats"], ["complete", "100%"], ["map", "Map"], ["people", "Jason & Lucia"], ["files", "Files"], ["settings", "Settings"], ["advanced", "Exact values"], ["credits", "Credits"]];
+/* In the sidebar's order (its groups: Characters, World, Progress, Save), so the All sections page reads the same way. */
+const TABS = [["overview", "Overview"], ["people", "Jason & Lucia"], ["look", "Look"], ["items", "Items"], ["ammo", "Ammo & guns"], ["money", "Money"], ["vehicles", "Vehicles"], ["plates", "Plates"], ["map", "Map"], ["complete", "100%"], ["cheats", "Cheats"], ["files", "Files"], ["settings", "Settings"], ["advanced", "Exact values"], ["credits", "Credits"]];
 const LOWTABS = new Set(["settings", "advanced", "credits"]);
 /* Section icons: 24-unit line drawings in the text colour. */
 const ICONS = { all: "M4 6h16M4 12h16M4 18h16", overview: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z", money: "M2 6h20v12H2zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M6 12h.01M18 12h.01",
