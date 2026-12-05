@@ -1889,6 +1889,16 @@ const G6 = (() => {
     if (n) T.save();
     return n + sweepUnnamed(se, js);
   }
+  /* AHOL street art (Progress > Collections): 112 pieces, keys streetartaholtrashloc001..112 in the unique table, and map
+     category streetartahol (0x570bff9c). Marks every piece found (save time, state 5) and completes the category, as
+     Save Garage's extras do (collectibles2.py, loaded fine on a PS5). LIKELY; whether the map markers clear is untested. */
+  const AHOL = range(1, 112).map((n) => joaat(`streetartaholtrashloc${String(n).padStart(3, "0")}`) >>> 0), AHOL_CAT = 0x570bff9c;
+  function streetArt(js) { try { const T = uTable(js); return { found: AHOL.filter((h) => { const i = (T.pos.get(h) || [])[0]; return i !== undefined && FOUND(T.c.$0xcab27d5f[i]); }).length, total: AHOL.length, inSave: AHOL.filter((h) => T.pos.has(h)).length }; } catch (e) { return null; } }
+  function completeStreetArt(js) {
+    const T = uTable(js), n = markFound(T, AHOL, { $0xa7cc5745: saveTime(js), $0xcab27d5f: 5 }); if (n) T.save();
+    let cat = 0; try { cat = discoverIds(js, [AHOL_CAT]); } catch (e) {}
+    return { found: n, category: cat };
+  }
   function doScans(se, js) {
     const T = uTable(js), n = markFound(T, SCAN146, { $0xa7cc5745: saveTime(js), $0xcab27d5f: 5 });
     if (n) T.save();
@@ -2061,12 +2071,15 @@ const G6 = (() => {
     return add.length;
   }
   const PLACES = [["359a0e32",79,"Delis"],["fcc7049b",78,"Kiosks"],["0a1d2e2d",70,"Convenience stores"],["6a0bf12f",57,"Gas stations"],["aa91f7c1",45,"Food trucks"],["19b39fbd",37,"Food counters"],["80409109",37,"Bars"],["3a15db98",22,"Banks"],["d85c6e4d",20,"Jewelry stores"],["3da6786c",19,"Pay 'n' Spray"],["b68e74bd",17,"Shoe stores"],["c2286f01",17,"Clothing stores"],["8c1a765c",16,"Drive-thrus"],["e69efb52",16,"Fast food drive-thrus"],["049177fe",14,"Electronics stores"],["f2d189b2",14,"Liquor stores"],["6ddc7642",13,"Souvenir shops"],["ae8a0040",13,"Pawn shops"],["43d760cb",11,"Tattoo parlors"],["047430ea",9,"Gyms"],["b8650d01",7,"Loan stores"],["51029d88",6,"Pawn shops (weapons)"],["9978380b",6,"Car washes"],["973f529a",5,"Barbers"],["a3855b81",5,"Fast food restaurants"],["8515596a",2,"Nightclubs"],["ce2c423e",2,"Bargain stores"],["ff992f08",2,"Shooting ranges"]];
-  function discoverPlaces(js) {
+  function discoverPlaces(js) { return discoverIds(js, PLACES.map(([h]) => parseInt(h, 16) >>> 0)); }
+  /* Completes discovery categories the way the game does once every location is found: the category's partial record
+     leaves $0x713b0597 and its id joins the Discovered list $0x78807d00 (discovery.py, 23 of 23 categories in 15 saves). */
+  function discoverIds(js, want) {
     const k = js.codeIndex(0x940e954d), D = k < 0 ? null : js.block(0x940e954d);
     if (!D || !Array.isArray(D.$0x78807d00)) throw new Error("no Discovery section in this save");
     const P = ["CodeSaveBlocks", k, K.WRAP, "$0x940e954d"];
     const done = new Set(D.$0x78807d00.map((x) => parseInt(x.$data, 16) >>> 0)), recs = D.$0x713b0597 || [];
-    const ids = PLACES.map(([h]) => parseInt(h, 16) >>> 0).filter((id) => !done.has(id));
+    const ids = want.filter((id) => !done.has(id));
     if (!ids.length) return 0;
     const drop = new Set(recs.map((r, i) => [parseInt(r.$0xacec22be.$data, 16) >>> 0, i]).filter(([id]) => ids.includes(id)).map(([, i]) => i));
     if (drop.size) { const keep = recs.map((_, i) => i).filter((i) => !drop.has(i)).map((i) => js.text(P.concat("$0x713b0597", i)));
@@ -2278,7 +2291,8 @@ const G6 = (() => {
     const named = ["jason", "lucia"].reduce((a, who) => a + finishPlan(js, who, true).rows.filter((r) => r.kind === "finish").length, 0);
     return { known: known.length, unlocked: known.filter((h) => listed.has(h)).length, owned: owned.size,
       ownedNotListed: [...owned].filter((h) => !listed.has(h)).length, addable: named, notEquippable: variantStates(js).low,
-      locked: known.filter((h) => !listed.has(h) && !owned.has(h)).map((h) => name(h)) };
+      locked: known.filter((h) => !listed.has(h) && !owned.has(h)).map((h) => name(h)),
+      statsFound: (() => { try { const se = new StatEdit(js); return Object.values(NAMES).filter((n) => isVariantKit(n) && se.has("kitcollected", n) && se.get("kitcollected", n) === true).length; } catch (e) { return null; } })() };
   }
   /* Owned variants must also be at unlock state 15, or the weapon locker won't equip them (a port of Save Garage
      1.44.1's weaponunlocks.py, NotHGM, GPL-3.0; PS5: Necrul's two variants went 0 -> 15 and became equippable). The
@@ -2300,6 +2314,21 @@ const G6 = (() => {
       js.setTokens(path, toks); }
     return raised;
   }
+  /* Progress > Stats "unique weapon variants found" is not the compendium: it's stat kitscollected.weapon, with a
+     kitcollected.<kit> true/false row per variant and a kitscollected.<weaponspec> count per gun (found by diffing the
+     user's saves; no other editor writes these). Marks every variant found and recounts. LIKELY; PS5 test pending. */
+  function variantStats(js) {
+    let se; try { se = new StatEdit(js); } catch (e) { return 0; }
+    const kits = Object.values(NAMES).filter(isVariantKit), specs = Object.values(NAMES).filter((n) => /^weaponspec_/.test(n));
+    const specOf = (kit) => { const stem = kit.replace(/^weaponkit_/, ""); let best = null;
+      for (const sp of specs) { const g = sp.replace(/^weaponspec_/, "").replace(/_default$/, ""); if (stem.startsWith(g + "_") && (!best || g.length > best.g.length) && se.has("kitscollected", sp)) best = { g, sp }; }
+      return best && best.sp; };
+    let n = 0;
+    for (const kit of kits) { if (!se.has("kitcollected", kit) || se.get("kitcollected", kit) === true) continue;
+      se.put("kitcollected", kit, ST_OWNER, true); n++; const sp = specOf(kit); if (sp) se.add("kitscollected", sp, ST_OWNER, 1); }
+    if (se.has("kitscollected", "weapon")) se.put("kitscollected", "weapon", ST_OWNER, kits.filter((k) => se.has("kitcollected", k) && se.get("kitcollected", k) === true).length);
+    se.commit(); return n;
+  }
   function unlockVariants(js) {
     let rows = 0; for (const who of ["jason", "lucia"]) rows += addFinishes(js, who, true).finishes || 0;
     /* every known variant goes on the Progress > Weapons page, owned or not: another editor listed all 130 and the
@@ -2312,7 +2341,7 @@ const G6 = (() => {
       if (counted.length) { const se = new StatEdit(js); se.add("studied", "weapons", ST_OWNER, counted.length);
         se.add("studied", 0x8dc8c123, ST_OWNER, counted.filter((h) => kind.get(h) === 2).length); se.put(TP, "weaponsdiscovered", ST_OWNER, pct32(se.get("studied", 0x8dc8c123), 50)); finishEdit(js, se); }
     }
-    return { rows, listed: miss.length, equippable: raiseVariantStates(js) };
+    return { rows, listed: miss.length, equippable: raiseVariantStates(js), stats: variantStats(js) };
   }
   /* Guns with no kit, which no compendium page lists: the Coil Shocker (the stun gun / taser) and the flare gun. Save
      Garage's recipe table (NotHGM, GPL-3.0) has both as kit-less owned weapons; their ammo rows come from Add missing
@@ -2753,7 +2782,7 @@ const G6 = (() => {
   }
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
-    readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, ammo, setAmmo, playerRecords,
+    readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
