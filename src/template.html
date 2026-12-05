@@ -2201,6 +2201,36 @@ function askChecks(R) {
     const done = (v) => { d.close(); $("#checkok").onclick = $("#checkcancel").onclick = null; res(v); };
     $("#checkok").onclick = () => done(true); $("#checkcancel").onclick = () => done(false); d.oncancel = () => done(false); d.showModal(); });
 }
+/* Each edited save is also encrypted into its slot's chives.dat, which Garlic's decrypted zip keeps as the game's original
+   encrypted copy: Victory converters (ps5-to-victory) read the save from there and otherwise convert the unedited one.
+   Garlic only takes chives.dat's header, which keeps its slot and title and gets a newer time, as Save Garage does.
+   The key values come from the file ps5-to-victory uses, fetched once at its pinned commit and checked by SHA-256. */
+const KEYS_CACHE = "g6.savetool";
+async function saveKeys() {
+  let text = null; try { text = localStorage.getItem(KEYS_CACHE); } catch (e) {}
+  const hex = async (t) => [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  if (!text || (await hex(text)) !== G6.SAVE_TOOL.sha256) {
+    const r = await fetch(G6.SAVE_TOOL.url, { cache: "no-store" }); if (!r.ok) throw new Error(`key file: HTTP ${r.status}`);
+    text = await r.text(); if ((await hex(text)) !== G6.SAVE_TOOL.sha256) throw new Error("key file doesn't match the reviewed version");
+    try { localStorage.setItem(KEYS_CACHE, text); } catch (e) {} }
+  return G6.saveKeys(text);
+}
+/* Edited saves always; the others only when their chives.dat holds a different save (a zip edited before this existed). */
+async function refreshChives(out, dirty) {
+  const isSlot = (n) => /(^|\/)sdimg_SAVEDATASARC\d+\/SARC\d+$/.test(n), slots = out.map((o) => o.name).filter(isSlot), edited = new Set(dirty.filter(isSlot));
+  if (!slots.length) return { done: 0 };
+  let keys; try { busy("Encrypting the edited saves…"); keys = await saveKeys(); }
+  catch (e) { busy(false); return edited.size ? { failed: `The encrypted copy inside chives.dat wasn't updated (${e.message}; it needs the internet once). Garlic → PS5 is fine; a Victory converter would use the unedited save.` } : { done: 0 }; }
+  const bad = [], same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+  for (const n of slots) {
+    const cn = n.replace(/[^/]+$/, "chives.dat"), ce = out.find((o) => o.name === cn), se = out.find((o) => o.name === n);
+    if (!ce || !se) continue;
+    if (!edited.has(n)) { const w = G6.slayerAsav(ce.data); if (!w) continue; try { if (same(await G6.openAsav(keys, ce.data.subarray(w.start, w.start + w.size)), se.data)) continue; } catch (e) {} }
+    try { ce.data = await G6.encryptIntoChives(keys, ce.data, se.data); } catch (e) { bad.push(`${short(n)}: ${e.message}`); }
+  }
+  busy(false);
+  return bad.length ? { failed: `Couldn't update the encrypted copy for ${bad.join("; ")}. A Victory converter would use the unedited save there.` } : { done: slots.length };
+}
 async function download() {
   try {
     const dirty = S.entries.filter((e) => S.work[e.name] && S.work[e.name].dirty && S.work[e.name].type === "jsav").map((e) => e.name);
@@ -2213,13 +2243,15 @@ async function download() {
       if (w && w.dirty) { data = w.type === "jsav" ? w.obj.toBytes() : w.obj.buf; if (w.type === "jsav") G6.verify(data); }
       out.push({ name: en.name, data, time: en.time, date: en.date });
     }
+    const enc = await refreshChives(out, dirty);
     note("Building zip…");
     const zip = await G6.writeZip(out, true);
     const fname = (S.zip.replace(/\.zip$/i, "") || "gta6-save") + "-edited.zip";
     const blob = new Blob([zip], { type: "application/zip" });
     savedFlash(); const mark = () => { S.savedAt = S.log[S.log.length - 1] || null; bar(); };
-    if (dl) { await dl.save({ filename: fname, data: blob }); mark(); note(`Saved ${fname}. Next: Garlic's Encrypt.`, "good"); }
-    else if (!inClaude) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); mark(); note(`Saved ${fname}. Next: Garlic's Encrypt.`, "good"); }
+    const tail = enc.failed ? ` ${enc.failed}` : "";
+    if (dl) { await dl.save({ filename: fname, data: blob }); mark(); note(`Saved ${fname}. Next: Garlic's Encrypt, or a Victory converter.${tail}`, enc.failed ? "bad" : "good"); }
+    else if (!inClaude) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); mark(); note(`Saved ${fname}. Next: Garlic's Encrypt, or a Victory converter.${tail}`, enc.failed ? "bad" : "good"); }
   } catch (e) {
     const m = { declined: "Download cancelled.", rate_limited: "A save prompt is already open; try again in a moment.", host_unavailable: "This Claude app can't save files. Open this page in Chrome (claude.ai) to download." }[e && e.code];
     note(m || (e && e.message) || "Couldn't save the file.", "bad");
