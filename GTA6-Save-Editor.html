@@ -5,15 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GTA 6 Save Editor</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c5a5f'/%3E%3Crect x='12' y='34' width='40' height='14' rx='3' fill='%23cbe7bf'/%3E%3Crect x='12' y='24' width='40' height='14' rx='3' fill='%23cbe7bf' stroke='%230c5a5f' stroke-width='2'/%3E%3Crect x='12' y='14' width='40' height='14' rx='3' fill='%23c81f5b' stroke='%230c5a5f' stroke-width='2'/%3E%3C/svg%3E">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("g6.theme")||"dark"}catch(e){document.documentElement.dataset.theme="dark"}</script>
 <style>
 /* Plain theme: system fonts, neutral surfaces, one accent colour, light or dark from the system. No gradients, no
    web fonts, no animation. Colours live in the variables below. */
-:root{color-scheme:light dark;
---bg:light-dark(#f6f7f9,#111315);--surface:light-dark(#ffffff,#1a1d20);--surface2:light-dark(#f1f3f5,#22262a);
---ink:light-dark(#16181b,#e8eaed);--dim:light-dark(#5f6670,#9aa1aa);--line:light-dark(#dfe3e8,#2e3338);
---accent:light-dark(#1f6feb,#4c9aff);--accentbg:light-dark(#e8f0fe,#1b2a40);--onaccent:#fff;
---good:light-dark(#1a7f37,#3fb950);--bad:light-dark(#cf222e,#f85149);--warn:light-dark(#9a6700,#d29922);--warnbg:light-dark(#fff8e5,#2b2311);
---radius:8px;--font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
+:root{color-scheme:dark;
+--bg:light-dark(#eef0f3,#0e1013);--surface:light-dark(#ffffff,#16191d);--surface2:light-dark(#f4f6f8,#1e2227);
+--ink:light-dark(#1d2025,#e6e8eb);--dim:light-dark(#5d6571,#98a0ab);--line:light-dark(#dde1e7,#2a2f36);
+--accent:light-dark(#2563eb,#5b9cff);--accentbg:light-dark(#e7eefd,#18263d);--onaccent:#fff;
+--good:light-dark(#15803d,#3fb950);--bad:light-dark(#c62828,#f26b6b);--warn:light-dark(#a16207,#d8a23a);--warnbg:light-dark(#fdf6e3,#272010);
+--shadow:light-dark(0 1px 2px rgba(20,30,50,.07),none);
+--radius:10px;--font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);overflow-x:clip;padding-bottom:calc(var(--barh,72px) + 18px)}
@@ -212,6 +216,28 @@ img.vchosen{width:48px;height:48px;border-radius:6px;flex:0 0 auto}
 dialog.modal{max-width:min(720px,92vw);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px}
 dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.q{width:7.5em}}
+
+/* light mode: cards lift off the page a little */
+.card,.cash,.steps li,.save,.vcar{box-shadow:var(--shadow)}
+/* money: no box chart, one column */
+.pic{display:none}
+.cashgrid{grid-template-columns:minmax(0,520px)!important}
+/* prominent undo */
+.btn.undo{border-color:var(--accent);color:var(--accent);font-weight:600}
+.btn.undo:disabled{border-color:var(--line);color:var(--dim)}
+/* change-log panel */
+.drawer{position:fixed;top:0;right:0;bottom:var(--barh,64px);width:min(460px,100vw);background:var(--surface);border-left:1px solid var(--line);z-index:25;overflow-y:auto;padding:14px 16px;box-shadow:-8px 0 24px rgba(0,0,0,.25)}
+.drawer[hidden]{display:none}
+.dhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px;position:sticky;top:-14px;background:var(--surface);padding:10px 0}
+.dhead h3{margin:0}
+.segs{display:flex;gap:4px}
+.llist{list-style:none;margin:0;padding:0}
+.lrow{display:flex;gap:10px;align-items:flex-start;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.lrow .btn{flex:none;margin-top:0}
+.ltime{font-size:12px;font-variant-numeric:tabular-nums}
+.lgroup{margin-bottom:14px}
+.lghead{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:2px solid var(--line)}
+.lghead .btn{margin-left:auto;margin-top:0}
 </style>
 </head>
 <body>
@@ -223,6 +249,7 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
     </div>
     <div class="open">
       <select id="target" aria-label="Save file to edit" hidden></select>
+      <button type="button" class="btn" id="themebtn" title="Switch between dark and light">Light mode</button>
       <label class="btn primary" for="file" tabindex="0" id="openbtn">Open save zip</label>
       <input id="file" type="file" multiple hidden>
       
@@ -261,14 +288,18 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 
 <div class="busy" id="busy" hidden role="status" aria-live="assertive"><div><span id="busytext">Working…</span><small id="busysub"></small></div></div>
 <dialog class="modal" id="checkdlg"><h3 id="checktitle">Save check</h3><div id="checkbody"></div><div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" type="button" id="checkcancel">Cancel</button><button class="btn primary" type="button" id="checkok">Download anyway</button></div></dialog>
+<aside class="drawer" id="logpanel" hidden aria-label="Changes">
+  <div class="dhead"><h3>Changes</h3><div class="segs"><button type="button" class="seg" data-logview="time">Timeline</button><button type="button" class="seg" data-logview="section">By section</button></div><button type="button" class="btn small" id="logclose">Close</button></div>
+  <div id="logbody"></div>
+</aside>
 <div class="bar" id="bar">
   <div class="barin">
     <div class="grow">
       <span id="count">No changes yet</span>
       <span id="note" role="status"></span>
-      <details id="logwrap" hidden><summary>Change log</summary><ol id="loglist"></ol></details>
     </div>
-    <button class="btn" id="undolast" type="button" disabled title="Undo the most recent change">Undo</button>
+    <button class="btn undo" id="undolast" type="button" disabled title="Undo the last change (Ctrl+Z)">↶ Undo</button>
+    <button class="btn" id="logbtn" type="button" disabled>Changes</button>
     <button class="btn" id="reset" type="button" disabled>Reset</button>
     <button class="btn primary" id="dl" type="button" disabled>Download edited zip</button>
   </div>
@@ -3047,6 +3078,9 @@ G6.setItemData(JSON.parse($("#itemdata").textContent));
 G6.setGunVariants(JSON.parse($("#gvardata").textContent));
 G6.setCompendium(JSON.parse($("#compdata").textContent)); try { G6.setHashLabels(JSON.parse($("#hashlabels").textContent)); } catch (e) {} // the Vehicles tab reads its standoutCats too
 function savedFlash() {}
+const THEME_KEY = "g6.theme";
+function setTheme(t) { document.documentElement.dataset.theme = t; const b = $("#themebtn"); if (b) b.textContent = t === "light" ? "Dark mode" : "Light mode"; try { localStorage.setItem(THEME_KEY, t); } catch (e) {} }
+{ let t = "dark"; try { t = localStorage.getItem(THEME_KEY) || "dark"; } catch (e) {} setTheme(t); }
 const BRANDS = new Set("albany annis benefactor bf bollokan bravado brute buckingham canis declasse dewbauchee dinka dundreary emperor enus fathom grotti hijak hvy imponte invetero jacksheepe jobuilt karin lampadati maibatsu mammoth mtl nagasaki obey ocelot pegassi pfister principe progen schyster shitzu stanley truffade ubermacht vapid vulcar weeny western willard zirconium coil".split(" "));
 const recName = (r) => (r === 0 ? "Lucia" : r === 1 ? "Jason" : `${recName(r)}`); // the engine stores Lucia first (WHO_INV)
 const ACCT = [["cash", "Cash"], ["checking", "BuckMe"], ["savings", "Family Savings"]];
@@ -3112,26 +3146,35 @@ const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeou
 /* Runs an edit after the busy overlay has painted, so a slow edit shows "Working…" instead of a frozen page. */
 function edit(name, fn) { busy("Working…"); nextFrame().then(() => { try { editNow(name, fn); } finally { busy(false); } }); }
 const UNDO_KEEP = 40;
-/* Undoes one change: the save goes back to just before it, and every later change to the same save is applied
-   again in order. A later change that no longer fits is dropped and named. */
-function undoChange(i) {
-  const L = S.log[i];
-  if (!L) return;
-  if (!L.before) { note("That change is too old to undo; Reset discards everything.", "bad"); return; }
-  const name = L.file, w = work(name), o = w.obj, later = S.log.filter((l, j) => j > i && l.file === name), failed = [];
-  const copy = () => ({ buf: o.buf, entries: o.entries ? o.entries.map((e) => e.slice()) : null });
-  const restore = (x) => { o.buf = x.buf; if (x.entries) o.entries = x.entries.map((e) => e.slice()); o._doc = null; };
-  restore(L.before);
-  S.log.splice(i, 1);
-  for (const l of later) {
-    const before = copy();
-    try { if (!l.fn) throw new Error("can't be repeated"); const t = l.fn(o); if (w.type === "jsav") G6.verify(o.toBytes()); l.before = before; if (typeof t === "string") l.text = t; }
-    catch (e) { restore(before); failed.push(l.text); S.log.splice(S.log.indexOf(l), 1); }
+/* Undoes a set of changes (one change, or a whole section). For each save involved, the save goes back to just
+   before the earliest change being undone, and every later change to that save that is being kept is applied again in
+   order. A kept change that no longer fits is dropped and named. */
+function undoMany(list, label) {
+  const targets = new Set(list.filter(Boolean));
+  if (!targets.size) return;
+  const files = [...new Set([...targets].map((l) => l.file))], first = {};
+  for (const f of files) { first[f] = S.log.find((l) => l.file === f && targets.has(l)); if (!first[f].before) { note("Part of that is too old to undo; Reset discards everything.", "bad"); return; } }
+  const failed = [];
+  if ([...targets].some((l) => l.cat === "Plates")) S.plateLog = "";
+  for (const f of files) {
+    const w = work(f), o = w.obj, i0 = S.log.indexOf(first[f]);
+    const keep = S.log.filter((l, j) => j > i0 && l.file === f && !targets.has(l));
+    const copy = () => ({ buf: o.buf, entries: o.entries ? o.entries.map((e) => e.slice()) : null });
+    const restore = (x) => { o.buf = x.buf; if (x.entries) o.entries = x.entries.map((e) => e.slice()); o._doc = null; };
+    restore(first[f].before);
+    S.log = S.log.filter((l) => !(l.file === f && targets.has(l)));
+    for (const l of keep) {
+      const before = copy();
+      try { if (!l.fn) throw new Error("can't be repeated"); const t = l.fn(o); if (w.type === "jsav") G6.verify(o.toBytes()); l.before = before; if (typeof t === "string") l.text = t; }
+      catch (e) { restore(before); failed.push(l.text); S.log.splice(S.log.indexOf(l), 1); }
+    }
+    w.dirty = S.log.some((l) => l.file === f);
   }
-  w.dirty = S.log.some((l) => l.file === name);
   render();
-  note(`Undid: ${L.text}${failed.length ? `. ${failed.length} later change${failed.length === 1 ? "" : "s"} no longer fit and ${failed.length === 1 ? "was" : "were"} dropped: ${failed.join("; ")}` : ""}`, failed.length ? "bad" : "good");
+  note(`Undid ${label || [...targets][0].text}${failed.length ? `. ${failed.length} later change${failed.length === 1 ? "" : "s"} no longer fit and ${failed.length === 1 ? "was" : "were"} dropped: ${failed.join("; ")}` : ""}`, failed.length ? "bad" : "good");
 }
+function undoChange(i) { const L = S.log[i]; if (L) undoMany([L]); }
+const catOf = () => (TABS.find(([k]) => k === S.tab) || [, "Other"])[1];
 function editNow(name, fn, opts = {}) {
   const w = work(name), o = w.obj;
   const snap = { buf: o.buf, entries: o.entries ? o.entries.map((e) => e.slice()) : null };
@@ -3140,7 +3183,7 @@ function editNow(name, fn, opts = {}) {
     if (o.buf === snap.buf) { note(text, ""); if (opts.render !== false) render(); return; } // nothing changed: say so, but it isn't an edit
     if (w.type === "jsav") G6.verify(o.toBytes());
     w.dirty = true;
-    S.log.push({ file: name, text, fn, before: snap });
+    S.log.push({ file: name, text, fn, before: snap, cat: opts.cat || catOf(), time: new Date() });
     S.log.slice(0, -UNDO_KEEP).forEach((l) => { l.before = null; }); // older changes can't be undone (memory)
     note(text, "good");
   } catch (e) {
@@ -3174,7 +3217,7 @@ function band() {
   $("#sub").textContent = (parts.join(" · ") || "No money on this record") + (js ? "" : ". Example: open your save to see yours.");
   const has = (k) => !!m && (k === "cash" ? !!m.wallet : !!m.accounts[k]);
   if (!has(S.acct)) S.acct = (ACCT.find(([k]) => has(k)) || ["cash"])[0];
-  $("#accts").innerHTML = ACCT.map(([k, l]) => `<button type="button" class="seg${k === S.acct ? " on" : ""}" data-acct="${k}" aria-pressed="${k === S.acct}"${has(k) ? "" : " disabled"}>${ICON[k]}${l}</button>`).join("");
+  $("#accts").innerHTML = ACCT.map(([k, l]) => `<button type="button" class="seg${k === S.acct ? " on" : ""}" data-acct="${k}" aria-pressed="${k === S.acct}"${has(k) ? "" : " disabled"}>${l}</button>`).join("");
   const r = range();
   $("#amountlabel").textContent = r ? `New ${S.acct === "cash" ? "cash" : ACCT.find(([k]) => k === S.acct)[1]} amount, ${usd(r.min)} to ${usd(r.max)}` : "No money of this kind on this record";
   const pre = js && r ? [["Max", r.max], r.min ? ["Min", r.min] : ["Empty", 0]].filter(([, v]) => v !== r.now) : [];
@@ -3725,7 +3768,7 @@ async function applyPlates() {
     }
     busy("Checking the save…"); await nextFrame();
     G6.verify(o.toBytes());
-    if (done.length) { w.dirty = true; S.log.push({ file: name, before: snap, text: `Plates: ${done.length} changed`, fn: (js) => { done.forEach(([n, t]) => G6.setPlate(js, n, t)); return `Plates: ${done.length} changed`; } }); }
+    if (done.length) { w.dirty = true; S.log.push({ file: name, before: snap, cat: "Plates", time: new Date(), text: `Plates: ${done.length} changed`, fn: (js) => { done.forEach(([n, t]) => G6.setPlate(js, n, t)); return `Plates: ${done.length} changed`; } }); }
     log(`Done: ${done.length} of ${todo.length} written.`, done.length === todo.length ? "good" : "bad");
     note(`Plates: ${done.length} of ${todo.length} written`, done.length === todo.length ? "good" : "bad");
     S.plates = {};
@@ -3823,14 +3866,29 @@ function panel() {
 }
 
 function bar() {
-  const n = S.log.length;
+  const n = S.log.length, last = S.log[n - 1];
   $("#count").textContent = n ? `${n} change${n === 1 ? "" : "s"}` : S.entries.length ? "No changes yet" : "No save open";
   $("#reset").disabled = !n;
   $("#dl").disabled = !S.entries.length || dlState === "pending" || dlState === "none";
   $("#dl").textContent = dlState === "none" ? "Open in a browser to save" : "Download edited zip";
-  $("#logwrap").hidden = !n;
-  $("#loglist").innerHTML = S.log.map((l, i) => `<li><span class="mono">${esc(short(l.file))}</span> ${esc(l.text)} ${l.before ? `<button type="button" class="btn small" data-act="undo" data-i="${i}" style="margin:0 0 0 6px">Undo</button>` : '<span class="dim">(too old to undo)</span>'}</li>`).join("");
-  $("#undolast").disabled = !n || !S.log[n - 1].before;
+  $("#undolast").disabled = !n || !last.before;
+  $("#undolast").title = last ? `Undo: ${last.text} (Ctrl+Z)` : "Nothing to undo";
+  $("#logbtn").disabled = !n; $("#logbtn").textContent = n ? `Changes (${n})` : "Changes";
+  if (!n) $("#logpanel").hidden = true;
+  renderLog();
+}
+function renderLog() {
+  const p = $("#logpanel"); if (p.hidden) return;
+  const view = S.logView || "time", multi = new Set(S.log.map((l) => l.file)).size > 1;
+  document.querySelectorAll("[data-logview]").forEach((b) => b.classList.toggle("on", b.dataset.logview === view));
+  const hhmm = (d) => (d ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
+  const item = (l) => { const i = S.log.indexOf(l);
+    return `<li class="lrow"><div><span class="dim ltime">${hhmm(l.time)}</span>${view === "time" ? ` <span class="chip">${esc(l.cat || "Other")}</span>` : ""}${multi ? ` <span class="mono dim">${esc(short(l.file))}</span>` : ""}<div>${esc(l.text)}</div></div>${l.before ? `<button type="button" class="btn small" data-act="undo" data-i="${i}">Undo</button>` : '<span class="dim" title="Only the last 40 changes can be undone">too old</span>'}</li>`; };
+  if (!S.log.length) { $("#logbody").innerHTML = '<p class="hint">No changes yet.</p>'; return; }
+  if (view === "time") { $("#logbody").innerHTML = `<p class="hint">Oldest first. Undoing an early change puts back everything after it that still fits.</p><ol class="llist">${S.log.map(item).join("")}</ol>`; return; }
+  const cats = [...new Set(S.log.map((l) => l.cat || "Other"))];
+  $("#logbody").innerHTML = cats.map((c) => { const L = S.log.filter((l) => (l.cat || "Other") === c);
+    return `<section class="lgroup"><div class="lghead"><b>${esc(c)}</b> <span class="dim">${L.length} change${L.length === 1 ? "" : "s"}</span><button type="button" class="btn small" data-act="undocat" data-cat="${esc(c)}">Undo all ${L.length}</button></div><ol class="llist">${L.map(item).join("")}</ol></section>`; }).join("");
 }
 
 function render() { header(); band(); tabs(); panel(); bar(); if (typeof fitNav === "function") fitNav(); }
@@ -3911,7 +3969,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "copyedits") {
     const src = S.file, mine = S.log.filter((l) => l.file === src && l.fn), auto = !!($("#copyauto") && $("#copyauto").checked), others = S.entries.filter((e) => e.kind === "jsav" && e.name !== src && (auto || !/memory\.dat$/i.test(e.name)));
     let ok = 0, bad = 0;
-    for (const e of others) for (const l of mine) { const before = S.log.length; editNow(e.name, l.fn, { render: false }); if (S.log.length > before) { S.log[S.log.length - 1].text = "(copied) " + S.log[S.log.length - 1].text; ok++; } else bad++; }
+    for (const e of others) for (const l of mine) { const before = S.log.length; editNow(e.name, l.fn, { render: false, cat: l.cat }); if (S.log.length > before) { S.log[S.log.length - 1].text = "(copied) " + S.log[S.log.length - 1].text; ok++; } else bad++; }
     render(); note(`Copied ${ok} change${ok === 1 ? "" : "s"} to ${others.length} save${others.length === 1 ? "" : "s"}${bad ? `; ${bad} didn't fit and were skipped` : ""}`, bad ? "bad" : "good");
   }
   else if (t.dataset.act === "wpart") { const { who, spec, w, slot } = t.dataset, part = Number($(`#wp-${who}-${w}-${slot}`).value); edit(S.file, (js) => { const r = G6.setWeaponPart(js, who, spec, Number(slot), part); return `${who === "lucia" ? "Lucia" : "Jason"}'s ${r.weapon}: ${r.slot} ${r.from ? `${r.from} → ` : ""}${r.to}`; }); }
@@ -3967,6 +4025,11 @@ document.addEventListener("click", (ev) => {
     edit(S.file, (js) => { const done = G6.fillAmmo(js, r); return done.length ? `${recName(r)}: filled to a full load (${done.join(", ")})` : `${recName(r)}: already full`; });
   } else if (t.id === "undolast") { undoChange(S.log.length - 1); }
   else if (t.dataset.act === "undo") { undoChange(Number(t.dataset.i)); }
+  else if (t.dataset.act === "undocat") { const c = t.dataset.cat, L = S.log.filter((l) => (l.cat || "Other") === c); if (confirm(`Undo all ${L.length} ${c} change${L.length === 1 ? "" : "s"}?`)) undoMany(L, `${L.length} ${c} change${L.length === 1 ? "" : "s"}`); }
+  else if (t.id === "logbtn") { const p = $("#logpanel"); p.hidden = !p.hidden; renderLog(); }
+  else if (t.id === "logclose") { $("#logpanel").hidden = true; }
+  else if (t.dataset.logview) { S.logView = t.dataset.logview; renderLog(); }
+  else if (t.id === "themebtn") { setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light"); }
   else if (t.id === "reset") { if (!confirm("Discard all " + S.log.length + " change(s)?")) return; S.work = {}; S.log = []; S.preview = null; S.plates = {}; S.plateLog = ""; S.checkOut = null; $("#amount").value = ""; note("All changes discarded."); render(); }
   else if (t.id === "dl") { download(); }
 });
@@ -4029,6 +4092,10 @@ const ro = new ResizeObserver(() => draw());
 function fitNav() { const n = $("#tabs"); if (innerWidth <= 900) { n.style.maxHeight = ""; return; } const top = Math.max(12, n.getBoundingClientRect().top); n.style.maxHeight = Math.max(160, innerHeight - $("#bar").offsetHeight - top - 12) + "px"; }
 new ResizeObserver(() => { document.documentElement.style.setProperty("--barh", $("#bar").offsetHeight + "px"); fitNav(); }).observe($("#bar"));
 addEventListener("scroll", fitNav, { passive: true }); addEventListener("resize", fitNav);
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "")) { e.preventDefault(); if (S.log.length && S.log[S.log.length - 1].before) undoChange(S.log.length - 1); }
+  else if (e.key === "Escape" && !$("#logpanel").hidden) $("#logpanel").hidden = true;
+});
 window.addEventListener("beforeunload", (e) => { if (S.log.length) { e.preventDefault(); e.returnValue = ""; } });
 ro.observe($("#pic"));
 window.__g6 = { load, S };
