@@ -3581,7 +3581,7 @@ ${COUNTER_NOTE[l.key] && !l.done ? `<span class="dim" style="display:block;font-
   return `<section class="card"><h3>100% completion: ${c.overall == null ? "—" : c.overall.toFixed(2) + "%"}</h3>
 <p class="hint">The game's own 100% checklist, line by line. Complete writes the same stat rows, counters and percentages the game writes when you finish that activity for real, then refreshes the overall figure (ported from Save Garage). Open a line to see each item and what this save says about it; where a line can be done item by item, tick the ones you want and press Complete ticked. Rewards, trophies and prize money aren't given. Experimental: keep your original zip.</p>
 <div class="row"><button class="btn primary" type="button" data-act="completeall"${can.length ? "" : " disabled"}>Complete all ${can.length} available</button>
-<label class="check" style="margin:0 0 0 8px">Meditations and sales by <select id="compchar"><option value="jason">Jason</option><option value="lucia">Lucia</option></select></label></div></section>
+${ADV() ? `<label class="check" style="margin:0 0 0 8px" title="Only changes whose name the meditations and fence earnings show under on the game's Stats screen; 100% is the same either way">Credit meditations and fence sales to <select id="compchar"><option value="jason">Jason</option><option value="lucia">Lucia</option></select></label>` : ""}</div>${ADV() ? '<p class="hint" style="margin-top:6px">The game also keeps a per-character tally of meditations and money from fence sales. This only picks whose tally they go on; the 100% figure is the same either way.</p>' : ""}</section>
 ${(() => { let M; try { M = G6.missedEvents(js); } catch (e) { return ""; } return `<section class="card" style="margin-top:18px"><h3>Missed events</h3><p class="hint">Re-offers a time-limited side activity you missed by marking its announcement post read, the method eversi1ver found on a GTA forum (Save Garage 1.42). Confirmed in game, even on a save past the story.</p>${M.map((e) => `<div class="row"><span><b>${esc(e.name)}</b> <span class="dim">· ${esc(e.state)}. ${esc(e.about)}</span></span>${e.state === "missed" ? `<button class="btn small" type="button" data-act="reoffer" data-key="${e.key}">Re-offer</button>` : ""}</div>`).join("")}</section>`; })()}
 <div class="csec">${SECTIONS.map(([name, a, b]) => `<section class="card"><h3>${name}</h3>${c.lines.slice(a, b).map(line).join("")}</section>`).join("")}</div>`;
 }
@@ -4161,7 +4161,7 @@ document.addEventListener("click", (ev) => {
 
   else if (t.dataset.act === "runcheck") { S.checkOut = runChecks([S.file]); panel(); }
   else if (t.dataset.act === "completeall" || t.dataset.act === "complete1") {
-    const character = $("#compchar").value, keys = t.dataset.act === "complete1" ? [t.dataset.key] : G6.completion(cur()).lines.filter((l) => l.can).map((l) => l.key);
+    const character = $("#compchar") ? $("#compchar").value : "jason", keys = t.dataset.act === "complete1" ? [t.dataset.key] : G6.completion(cur()).lines.filter((l) => l.can).map((l) => l.key);
     let only = null;
     if (t.dataset.only) { const box = t.closest("details"), ids = [...box.querySelectorAll("input:checked:not(:disabled)")].map((x) => x.value);
       if (!ids.length) { note("Tick at least one item first"); return; } only = { [t.dataset.key]: ids }; S.compOpen = new Set([t.dataset.key]); }
