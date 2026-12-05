@@ -96,7 +96,8 @@ function setPending(js, makeQueue) {
 
   const S = statsInfo(js), V = js.tokens(S.path), delta = total - old;
   const b262 = S.base("moneyownednowbank"), b274 = S.base("moneyownednow");
-  const r262 = S.A.map((a, i) => i).filter((i) => S.A[i] === b262 && Number(V[i]) >= old && Number(V[i]) - old <= 2000000);
+  let r262 = S.A.map((a, i) => i).filter((i) => S.A[i] === b262 && Number(V[i]) >= old && Number(V[i]) - old <= 2000000);
+  if (r262.length > 1) { const chk = G6.money(js, pr.rec).accounts.checking.total; r262 = r262.filter((i) => Number(V[i]) - old === chk); } // both characters matched: take the owner's
   if (r262.length !== 1) throw new Error(`expected one moneyownednowbank stat matching checking + pending, found ${r262.length}`);
   const owner = S.C[r262[0]], r274 = S.A.map((a, i) => i).filter((i) => S.A[i] === b274 && S.C[i] === owner);
   for (const i of [r262[0], ...r274]) { const was = Number(V[i]); V[i] = String(was + delta); log.push(`stat ${S.A[i]} (owner ${owner}): ${was} -> ${V[i]}`); }
