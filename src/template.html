@@ -224,6 +224,15 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 /* prominent undo */
 .btn.undo{border-color:var(--accent);color:var(--accent);font-weight:600}
 .btn.undo:disabled{border-color:var(--line);color:var(--dim)}
+/* modes */
+#modesw .seg.on,.segs .seg.on{background:var(--accentbg);border-color:var(--accent);color:var(--accent)}
+.btn.danger.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.dangerbar{background:var(--bad);color:#fff;padding:8px 16px;font-size:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.dangerbar[hidden]{display:none}
+.dangerbar .btn{margin:0;background:#fff;color:#000;border-color:#fff}
+.editing{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 12px;margin:0 0 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface2);font-size:14px}
+.editing .btn{margin:0}
+.editing.auto{border-color:var(--bad)}
 /* change-log panel */
 .drawer{position:fixed;top:0;right:0;bottom:var(--barh,64px);width:min(460px,100vw);background:var(--surface);border-left:1px solid var(--line);z-index:25;overflow-y:auto;padding:14px 16px;box-shadow:-8px 0 24px rgba(0,0,0,.25)}
 .drawer[hidden]{display:none}
@@ -248,6 +257,8 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
     </div>
     <div class="open">
       <select id="target" aria-label="Save file to edit" hidden></select>
+      <div class="segs" id="modesw" role="group" aria-label="Editor mode"><button type="button" class="seg" data-mode="simple" title="The everyday edits, with the game's limits">Simple</button><button type="button" class="seg" data-mode="advanced" title="Exact amounts, single item rows, attachments, settings">Advanced</button></div>
+      <button type="button" class="btn danger" id="dangerbtn" hidden title="Unlock edits whose limits or effects are unknown">Danger mode: off</button>
       <button type="button" class="btn" id="themebtn" title="Switch between dark and light">Light mode</button>
       <label class="btn primary" for="file" tabindex="0" id="openbtn">Open save zip</label>
       <input id="file" type="file" multiple hidden>
@@ -258,6 +269,7 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 
 
 
+<div class="dangerbar" id="dangerbar" hidden role="status"><b>Danger mode is on.</b> Edits past the tested limits are allowed, and the autosave can be edited. Nothing here is known to work on a PS5: keep your original zip and test on a spare save. <button type="button" class="btn small" id="dangeroff">Turn off</button></div>
 <div class="layout">
 <nav class="tabs" id="tabs" role="tablist" aria-label="Sections"></nav>
 <div class="col">
@@ -339,7 +351,26 @@ G6.setItemData(JSON.parse($("#itemdata").textContent));
 G6.setGunVariants(JSON.parse($("#gvardata").textContent));
 G6.setCompendium(JSON.parse($("#compdata").textContent)); try { G6.setHashLabels(JSON.parse($("#hashlabels").textContent)); } catch (e) {} // the Vehicles tab reads its standoutCats too
 function savedFlash() {}
-const THEME_KEY = "g6.theme";
+const THEME_KEY = "g6.theme", MODE_KEY = "g6.mode";
+const ADV = () => S.mode === "advanced", DANGER = () => !!S.danger;
+const isAuto = (name) => /memory\.dat$/i.test(name || "");
+/* Simple shows the everyday edits; Advanced adds exact amounts, single rows and settings; Danger (Advanced only, never
+   remembered between visits) unlocks edits whose limits or effects are unknown, and the autosave. */
+function setMode(m) {
+  S.mode = m === "advanced" ? "advanced" : "simple"; try { localStorage.setItem(MODE_KEY, S.mode); } catch (e) {}
+  if (S.mode === "simple" && S.danger) setDanger(false, true);
+  document.querySelectorAll("[data-mode]").forEach((b) => { b.classList.toggle("on", b.dataset.mode === S.mode); b.setAttribute("aria-pressed", String(b.dataset.mode === S.mode)); });
+  $("#dangerbtn").hidden = S.mode !== "advanced";
+  if (!TABS.some(([k]) => k === S.tab && tabShown(k))) S.tab = "money";
+}
+function setDanger(on, quiet) {
+  if (on && !quiet && !confirm("Turn on danger mode?\n\nIt allows edits past the tested limits (bigger inventories and bank stacks, item amounts above the game's stack size, untested and aircraft vehicles, raw value edits) and editing the autosave.\n\nNone of these are known to work on a PS5. Some have broken deliveries or crashed the game. Keep your original zip.")) return;
+  S.danger = !!on; G6.setDanger(S.danger);
+  $("#dangerbtn").textContent = `Danger mode: ${S.danger ? "on" : "off"}`; $("#dangerbtn").classList.toggle("on", S.danger); $("#dangerbar").hidden = !S.danger;
+  if (!S.danger && isAuto(S.file)) { S.file = ""; S.tab = "files"; note("Danger mode is off, so the autosave can't be edited. Pick a save slot.", ""); return; }
+  if (!quiet) note(S.danger ? "Danger mode on: untested edits are allowed." : "Danger mode off.", S.danger ? "bad" : "good");
+}
+const tabShown = (k) => (k === "settings" || k === "advanced" ? ADV() : true);
 function setTheme(t) { document.documentElement.dataset.theme = t; const b = $("#themebtn"); if (b) b.textContent = t === "light" ? "Dark mode" : "Light mode"; try { localStorage.setItem(THEME_KEY, t); } catch (e) {} }
 { let t = "dark"; try { t = localStorage.getItem(THEME_KEY) || "dark"; } catch (e) {} setTheme(t); }
 const BRANDS = new Set("albany annis benefactor bf bollokan bravado brute buckingham canis declasse dewbauchee dinka dundreary emperor enus fathom grotti hijak hvy imponte invetero jacksheepe jobuilt karin lampadati maibatsu mammoth mtl nagasaki obey ocelot pegassi pfister principe progen schyster shitzu stanley truffade ubermacht vapid vulcar weeny western willard zirconium coil".split(" "));
@@ -378,11 +409,13 @@ async function load(files) {
     if (URL.createObjectURL) entries.forEach((e) => { if (/icon0\.png$/i.test(e.name)) S.icons[folder(e.name)] = URL.createObjectURL(new Blob([e.data], { type: "image/png" })); });
     Object.assign(S, { entries, zip: zip || (list.length > 1 ? `${list.length} loose files` : list[0].name), work: {}, log: [], rec: 0, preview: null, hits: [], plates: {} });
     const js = entries.filter((e) => e.kind === "jsav");
-    S.file = (js.find((e) => /SARC\d+$/.test(e.name)) || js[0] || {}).name || "";
+    // With more than one save, nothing is edited until the user picks one; the autosave is never picked for them.
+    const slots = js.filter((e) => !isAuto(e.name));
+    S.file = slots.length === 1 ? slots[0].name : "";
     const locked = entries.some((e) => e.kind === "locked");
-    if (js.length > 1) S.tab = "files";
-    if (js.length) note(js.length > 1 ? `${js.length} saves in ${S.zip}. Pick one under Files.` : `Loaded ${entries.length} files from ${S.zip}.`, "good");
-    else note(locked ? "These saves still have GTA 6's second layer on. Run them through Garlic's Decrypt again first." : entries.some((e) => /^sdimg_/i.test(folder(e.name)) || /^sdimg_/i.test(e.name)) ? "This looks like an encrypted PS5 export. Decrypt it with Garlic first, then open the decrypted zip here." : "No GTA 6 game save found in that file.", "bad");
+    if (!S.file && js.length) S.tab = "files";
+    if (js.length) note(slots.length > 1 ? `${slots.length} saves in ${S.zip}. Pick the one to edit.` : slots.length ? `Loaded ${S.zip}: editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.` : "This zip only has the autosave (memory.dat). Editing it has crashed PS5s: export a manual save slot with Garlic instead (or use danger mode under Advanced).", slots.length ? "good" : "bad");
+    else note(locked ? "These saves still have GTA 6's second layer on. Run them through Garlic's Decrypt again first." : entries.some((e) => /^sdimg_/i.test(folder(e.name)) || /^sdimg_/i.test(e.name)) ? "This zip is still encrypted. Open it in Garlic Saves (the PS5 save tool), choose Decrypt, then open the zip it gives you here." : "That isn't a GTA 6 save zip. Open the zip Garlic Saves (the PS5 save tool) gave you after Decrypt: it has folders named sdimg_SAVEDATASARC0000 and so on.", "bad");
     $("#amount").value = "";
     render();
   } catch (e) { note(e.message, "bad"); }
@@ -459,9 +492,9 @@ function editNow(name, fn, opts = {}) {
 }
 
 function header() {
-  const js = S.entries.filter((e) => e.kind === "jsav"), sel = $("#target");
+  const js = S.entries.filter((e) => e.kind === "jsav" && (!isAuto(e.name) || DANGER())), sel = $("#target");
   sel.hidden = js.length < 2;
-  sel.innerHTML = js.map((e) => `<option value="${esc(e.name)}"${e.name === S.file ? " selected" : ""}>${esc(short(e.name))} · ${esc((S.info[folder(e.name)] || {}).SUBTITLE || "")}</option>`).join("");
+  sel.innerHTML = (S.file ? "" : '<option value="" selected>Pick a save…</option>') + js.map((e) => `<option value="${esc(e.name)}"${e.name === S.file ? " selected" : ""}>${esc(short(e.name))} · ${esc((S.info[folder(e.name)] || {}).SUBTITLE || "")}</option>`).join("");
   if (S.file) {
     const i = S.info[folder(S.file)] || {};
     $("#status").textContent = `${S.zip} · editing ${short(S.file)}${i.SUBTITLE ? ` (“${i.SUBTITLE}”)` : ""}${i.ACCOUNT_ID ? ` · account ${i.ACCOUNT_ID}` : ""}`;
@@ -568,7 +601,7 @@ function draw() {
 }
 
 function tabs() {
-  $("#tabs").innerHTML = `<div class="wrap" style="display:flex;gap:4px">${TABS.map(([k, l]) => `<button type="button" role="tab" class="tab${k === S.tab ? " on" : ""}" data-tab="${k}" aria-selected="${k === S.tab}">${k === "vehicles" ? `<img class="badge" src="${CAR_BADGE}" alt="">` : ""}${l}</button>`).join("")}</div>`;
+  $("#tabs").innerHTML = `<div class="wrap" style="display:flex;gap:4px">${TABS.filter(([k]) => tabShown(k)).map(([k, l]) => `<button type="button" role="tab" class="tab${k === S.tab ? " on" : ""}" data-tab="${k}" aria-selected="${k === S.tab}">${k === "vehicles" ? `<img class="badge" src="${CAR_BADGE}" alt="">` : ""}${l}</button>`).join("")}</div>`;
   if (innerWidth <= 900) { const w = $("#tabs .wrap"), on = $("#tabs .tab.on"); if (w && on) w.scrollLeft = Math.max(0, on.offsetLeft - 16); }
 }
 
@@ -630,7 +663,7 @@ function pItems(js, adv = false) {
     const groups = [...new Set(I.map((x) => x.group))];
     return `<section class="card"><h3>${nm(who)}</h3>
 ${M.length ? `<div class="warnbox" style="margin-bottom:12px"><b>${M.length} weapon${M.length === 1 ? "" : "s"} with no ammo row:</b> ${M.map((a) => `${esc(a.weapon)} (${esc(a.name)})`).join(", ")}. The game only arms launchers and thrown weapons through an ammo row, so they show empty without one.<div class="row" style="margin-top:8px"><button class="btn small primary" type="button" data-act="missingammo" data-who="${who}">Add ${M.length} at the game's limit</button></div></div>` : ""}
-${adv ? "" : `<div class="row"><button class="btn primary" type="button" data-act="pocketall" data-who="${who}">Max all pocket items</button><button class="btn" type="button" data-act="itemsall" data-who="${who}">Max every item with a known limit</button></div><p class="hint">${C.filter((c) => c.qty >= c.limit).length} of ${C.length} pocket items full; ${I.filter((x) => x.editable && x.limit > 0 && x.qty < x.limit).length} items below their limit. Exact amounts are under Advanced.</p>`}
+${adv ? "" : `<div class="row"><button class="btn primary" type="button" data-act="pocketall" data-who="${who}">Max ${nm(who)}'s pocket items</button><button class="btn" type="button" data-act="itemsall" data-who="${who}">Max ${nm(who)}'s other items</button></div><p class="hint">${C.filter((c) => c.qty >= c.limit).length} of ${C.length} pocket items full; ${I.filter((x) => x.editable && x.limit > 0 && x.qty < x.limit).length} items below their limit. Exact amounts are under Advanced.</p>`}
 ${adv ? `<h3 style="font-size:15px">Pocket counters</h3><div class="scroll"><table><thead><tr><th>Item</th><th class="num">Amount</th><th class="num">Max</th><th></th></tr></thead><tbody>${C.map((c) => `<tr><td>${esc(c.name)}</td><td class="num"><input class="q" style="width:64px;min-width:0" data-act="pocketset" data-who="${who}" data-item="${c.item}" value="${c.qty}" inputmode="numeric" aria-label="${esc(c.name)} amount for ${nm(who)}"></td><td class="num">${c.limit}</td><td>${c.qty < c.limit ? `<button class="btn small" type="button" data-act="pocketmax" data-who="${who}" data-item="${c.item}">Max</button>` : '<span class="dim">full</span>'}</td></tr>`).join("")}</tbody></table></div>
 <div class="row" style="margin-top:8px"><select id="pocket-${who}" aria-label="Other pocket item for ${nm(who)}">${P.filter(([h]) => !C.some((c) => c.item === parseInt(h, 16) >>> 0)).map(([h, n, l]) => `<option value="${parseInt(h, 16)}">${esc(n)} (max ${l})</option>`).join("")}</select><button class="btn small" type="button" data-act="pocketadd" data-who="${who}">Add to pocket</button></div>` : ""}
 ${T ? `<h3 style="font-size:15px;margin-top:14px">Tools</h3><div class="toolgrid">${T.tools.map((x) => x.owned ? `<span class="chip t">✓ ${esc(x.label)}</span>` : `<button class="btn small" type="button" data-act="tool1" data-who="${who}" data-id="${x.id}"${T.ok ? "" : " disabled"}>+ ${esc(x.label)}</button>`).join("")}</div>${T.tools.some((x) => !x.owned) && T.ok ? `<div class="row" style="margin-top:6px"><button class="btn small" type="button" data-act="tools" data-who="${who}">Give all tools</button></div>` : ""}` : ""}
@@ -646,7 +679,8 @@ function pCheats(js) {
   if (!c) return '<p class="hint">This save has no cheat trackers to unlock.</p>';
   const done = c.list.filter((x) => x.unlocked && x.trackerDone).length, arrows = { UP: "↑", DOWN: "↓", LEFT: "←", RIGHT: "→" };
   return `<section class="card"><h3>Story cheats: ${done} of ${c.list.length} unlocked</h3><p class="hint">Unlocks a cheat the way the game does when you meet its condition. Cheat list from EizoVoid's GTA-VI-61-CheatCodes-Unlocker (tested by its author on a PS5), as used by Save Garage 1.36. Super Jump, the 62nd, can't be unlocked yet. Unlocked cheats are listed in the pause menu under Progress → Cheats. To use one in gameplay: press D-pad Up for the phone, hold L1 + R1, and press the arrows in order (each arrow is one press). Using a cheat turns off trophies and saving until you restart the game. Experimental: keep your original zip.</p>
-<div class="row"><button class="btn primary" type="button" data-act="cheatsall">Unlock all ${c.list.length}</button><label style="margin-left:12px"><input type="checkbox" id="cheatstory"${c.storyFlag ? " checked disabled" : ""}> Also let cheats work before the story ends${c.storyFlag ? " (already on)" : ""}</label></div>
+<div class="warnbox" style="margin:0 0 12px">Using a cheat in game turns off trophies and saving until you restart the game. Unlocking one here doesn't.</div>
+<div class="row"><button class="btn primary" type="button" data-act="cheatsall">Unlock all ${c.list.length}</button>${ADV() ? `<label style="margin-left:12px"><input type="checkbox" id="cheatstory"${c.storyFlag ? " checked disabled" : ""}> Also let cheats work before the story ends${c.storyFlag ? " (already on)" : ""}</label>` : ""}</div>
 <div class="scroll"><table><thead><tr><th>Cheat</th><th>Buttons</th><th></th></tr></thead><tbody>${c.list.map((x) => `<tr><td>${esc(x.name)}</td><td class="mono">${x.buttons.split(" ").map((b) => arrows[b] || b).join(" ")}</td><td>${x.unlocked && x.trackerDone ? '<span class="dim">unlocked</span>' : x.known ? `<button class="btn" type="button" data-act="cheat" data-id="${x.id}">Unlock</button>` : '<span class="dim">not in this save</span>'}</td></tr>`).join("")}</tbody></table></div></section>`;
 }
 const SOON = new Set([]), PARTIAL = { magazines: "the 9 known magazines", styles: "the 34 luxury watches", cardsets: "the 480 cards; the line fills when every card is found" };
@@ -700,7 +734,7 @@ function gunsCard(js) {
 function pMap(js) {
   const m = G6.mapState(js), left = m.places.filter((p) => !p.done);
   return `<section class="card"><h3>Map: ${m.regions} of ${m.total} areas uncovered</h3><p class="hint">Reveal adds every map area Save Garage knows (${m.known} of the map's ${m.total}: the 52 named regions and 670 smaller areas seen in real saves), the way the game writes them. The rest stay covered until you explore them. Only adds; nothing you've uncovered changes.</p>
-${!m.ok ? '<p class="hint">This save\'s map data has an unexpected layout, so it is left alone.</p>' : m.missing ? `<button class="btn primary" type="button" data-act="revealmap">Reveal ${m.missing} areas</button>` : '<p class="dim">Every known area is already uncovered.</p>'}</section>
+${!m.ok ? '<p class="hint">This save\'s map data has an unexpected layout, so it is left alone.</p>' : m.missing ? `<button class="btn primary" type="button" data-act="revealmap">Reveal ${m.missing} areas</button>` : `<p class="dim">Every area the editor knows is already uncovered${m.regions < m.total ? `; the other ${m.total - m.regions} aren't known yet, so explore them in game` : ""}.</p>`}</section>
 <section class="card" style="margin-top:18px"><h3>Places discovered: ${m.places.length - left.length} of ${m.places.length} kinds</h3><p class="hint">Marks every location of a kind of place as discovered, as the game does when you've found them all (shops, banks, gas stations, gyms...). Stunts and gang locations are left to their own features.</p>
 <div class="row">${left.length ? `<button class="btn" type="button" data-act="discover">Discover all ${left.length} kinds</button>` : '<span class="dim">All discovered.</span>'}</div>
 <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Places</th><th class="num">Found</th></tr></thead><tbody>${m.places.map((p) => `<tr><td>${esc(p.label)}</td><td class="num">${p.done ? `${p.bits} / ${p.bits}` : `${p.found} / ${p.bits}`}</td></tr>`).join("")}</tbody></table></div></section>`;
@@ -725,13 +759,13 @@ function pPeople(js) {
 <table style="margin-top:12px"><thead><tr><th>Level</th><th class="num">Now</th><th>Set</th></tr></thead><tbody>${c.levels.map((x) => `<tr><td>${x.label}</td><td class="num">${x.value ?? "—"} / ${x.max}</td><td>${x.ok ? `<select data-act="level" data-who="${c.key}" data-key="${x.key}" aria-label="${x.label} level">${opt(x.max, x.value)}</select>` : ""}</td></tr>`).join("")}</tbody></table>
 ${p && p.ok ? `<div class="row" style="margin-top:12px"><button class="btn small" type="button" data-act="meter" data-who="${c.key}"${p.meter >= 100 ? " disabled" : ""}>Special meter ${p.meter} → 100</button><button class="btn small" type="button" data-act="skills" data-who="${c.key}"${Math.min(...p.skills) >= 99 ? " disabled" : ""}>Skills ${Math.min(...p.skills)} → 99</button></div>
 ${(() => { const v = G6.vestState(js, c.key); return v === "can_add" ? `<button class="btn small" type="button" data-act="vest" data-who="${c.key}">Put on vest (150 armour)</button>` : v === "no_vest" ? '<span class="dim">No armour vest in the wardrobe yet.</span>' : ""; })()}
-<label class="check">Criminal profile (−100 to 0.25) <input class="q" data-act="profile" data-who="${c.key}" value="${p.profile}" inputmode="decimal"></label>` : ""}</section>`; };
+${ADV() ? `<label class="check">Criminal profile (−100 to 0.25) <input class="q" data-act="profile" data-who="${c.key}" value="${p.profile}" inputmode="decimal"></label>` : ""}` : ""}</section>`; };
   return `<p class="hint">Capacities, levels, skills and the criminal profile are written to every place the game keeps them (ported from Save Garage 1.36.2). Capacity 100 was kept by a PS5 after saving; the rest is experimental. Keep your original zip.</p><div class="cols">${ch.map(card).join("")}</div>
 <section class="card" style="margin-top:18px"><h3>Together & world</h3>
-${pl ? `<label class="check">Relationship (${pl.relMin} to ${pl.relMax}${pl.relLocked ? ", locked by the story" : ""}) <input class="q" data-act="relationship" value="${pl.relationship}" inputmode="numeric"${pl.relLocked ? " disabled" : ""}></label>${pl.relLocked || pl.relationship >= 100 ? "" : ` <button class="btn small" type="button" data-act="relmax" title="Sets the relationship to 100, past the story's cap of ${pl.relMax}, the way Garlic Saves' 4/4 edit does">Max (100, 4/4)</button>`}` : ""}
-<label class="check">Time of day <input class="q" data-act="time" value="${String(w.hour).padStart(2, "0")}:${String(w.minute).padStart(2, "0")}" aria-label="Time of day, hh:mm"></label>
-<label class="check">Health (1 to 250) <input class="q" data-act="health" value="${w.health}" inputmode="decimal"></label>
-${(() => { const L = G6.location(js); if (!L) return ""; const P = [["Safehouse (your manual saves)", "-2353.04,-5530.98,7.00"], ["Second spot in your saves", "-1849.80,-2906.55,4.87"], ["Inland spot from another save", "-5279.73,3576.46,64.97"], ["Chapter 4 save's spot", "1643.57,1745.54,2.94"]];
+${pl ? `${ADV() ? `<label class="check">Relationship (${pl.relMin} to ${pl.relMax}${pl.relLocked ? ", locked by the story" : ""}) <input class="q" data-act="relationship" value="${pl.relationship}" inputmode="numeric"${pl.relLocked ? " disabled" : ""}></label>` : `<span>Relationship: ${pl.relationship}${pl.relLocked ? " (locked by the story)" : ""}</span>`}${pl.relLocked || pl.relationship >= 100 ? "" : ` <button class="btn small" type="button" data-act="relmax" title="Sets the relationship to 100, past the story's cap of ${pl.relMax}, the way Garlic Saves' 4/4 edit does">Max (100, 4/4)</button>`}` : ""}
+${ADV() ? `<label class="check">Time of day <input class="q" data-act="time" value="${String(w.hour).padStart(2, "0")}:${String(w.minute).padStart(2, "0")}" aria-label="Time of day, hh:mm"></label> <span class="dim">(applies when you leave the box)</span>
+<label class="check">Health (1 to 250) <input class="q" data-act="health" value="${w.health}" inputmode="decimal"></label>` : ""}
+${(() => { const L = G6.location(js); if (!L || !ADV()) return ""; const P = [["Safehouse (your manual saves)", "-2353.04,-5530.98,7.00"], ["Second spot in your saves", "-1849.80,-2906.55,4.87"], ["Inland spot from another save", "-5279.73,3576.46,64.97"], ["Chapter 4 save's spot", "1643.57,1745.54,2.94"]];
   return `<div style="margin:12px 0 4px"><p><b>Location</b> <span class="dim">· playing as ${esc(L.character === "lucia" ? "Lucia" : L.character === "jason" ? "Jason" : L.character)}</span></p><p class="hint">The save keeps two copies: where the player stands, and the point the game spawns from (ScriptInitialSpawn's last save position${L.spawn ? `, now ${L.spawn.x.toFixed(1)}, ${L.spawn.y.toFixed(1)}, ${L.spawn.z.toFixed(1)}` : ""}). Setting a location moves both, as ViceHex does. Autosaves keep wherever you were; your manual saves were made at the safehouse, which is why you load there. Not a live teleport, and loading somewhere else is untested: pick ground you know, and test on a copy.</p>
 ${L.editable ? `<div class="row"><label class="check">x <input class="q" id="locx" value="${L.spawn.x}" inputmode="decimal"></label><label class="check">y <input class="q" id="locy" value="${L.spawn.y}" inputmode="decimal"></label><label class="check">z <input class="q" id="locz" value="${L.spawn.z}" inputmode="decimal"></label><button class="btn small" type="button" data-act="loc">Set location</button></div>
 <div class="row">${P.map(([n, v]) => `<button class="btn small" type="button" data-act="locpreset" data-xyz="${v}">${esc(n)}</button>`).join("")}</div>` : `<p class="dim">Can't be moved in this file: ${esc(L.why)}.</p>`}</div>`; })()}
@@ -823,7 +857,7 @@ function inGroup(grp, cls) { // stock models and standouts by their model's clas
 let VLISTS = null; // the model and standout lists, built once (vcat counts every group)
 function groupItems(kind, grp = "all") {
   VLISTS = VLISTS || { cars: G6.addableCars(), std: G6.standouts() };
-  const cars = VLISTS.cars.filter((c) => kind === "add" || !c.air), cls = Object.fromEntries(cars.map((c) => [c.id, c.mcls = c.mcls || menuCls(c.id, c.cls)]));
+  const cars = VLISTS.cars.filter((c) => (kind === "add" || !c.air) && (DANGER() || (!c.air && (c.source !== "build" || c.tested)))), cls = Object.fromEntries(cars.map((c) => [c.id, c.mcls = c.mcls || menuCls(c.id, c.cls)]));
   const std = grp === "std" || grp.startsWith("std:");
   const stock = std ? [] : cars.filter((c) => inGroup(grp, c.mcls));
   const mcls = (m) => cls[m] || menuCls(m);
@@ -960,7 +994,7 @@ function pVehicles(js) {
 <label class="vplate"><span class="dim">Plate</span><span class="mono">${esc(v.plate.replace(/\s+/g, " ").trim() || "—")}</span><button type="button" class="btn small" data-tab="plates" style="margin-top:2px">Edit in Plates</button></label>
 <details class="vact"><summary>Actions</summary>
 ${v.owned ? `<div class="row">${vcat("swap", `sw-${v.n}`)}<select id="sw-${v.n}" class="lazy" data-opts="swap" aria-label="Swap this car for"><option>Loading…</option></select><button class="btn small" type="button" data-act="swapcar" data-n="${v.n}">Swap in</button></div><p class="hint">Turns this car into another model or a standout, keeping its plate, spot and registration.</p>` : ""}
-${!v.owned && G6.canRegister(v) ? `<div class="row"><button class="btn small primary" type="button" data-act="register" data-n="${v.n}">Register to Jason</button></div><p class="hint">Adds it to Jason's owned cars, the way Garlic does for a car parked outside. Unconfirmed: in one test the registered car was gone in game. To keep a car you found for sure, use ☆ to copy it into the story car's place.</p>` : ""}
+${!v.owned && DANGER() && G6.canRegister(v) ? `<div class="row"><button class="btn small primary" type="button" data-act="register" data-n="${v.n}">Register to Jason</button></div><p class="hint">Adds it to Jason's owned cars, the way Garlic does for a car parked outside. Unconfirmed: in one test the registered car was gone in game. To keep a car you found for sure, use ☆ to copy it into the story car's place.</p>` : ""}
 ${!v.owned && !G6.canRegister(v) ? '<p class="hint">This model can\'t be registered yet.</p>' : ""}
 ${!isP(v) && P && P.n >= 0 ? '<p class="hint">☆ copies this exact car (look, parts, plate) into the story car\'s place. The story car becomes this one; this car stays where it is too.</p>' : ""}
 ${look(v).n ? `<div class="row"><button class="btn small" type="button" data-act="vreset" data-n="${v.n}">Reset to stock</button></div><p class="hint">Takes off its ${look(v).n} mod-shop part${look(v).n === 1 ? "" : "s"} (paint, rims, kits...), so the car shows the look its own record has: stock for a plain model, the standout's look for a standout. The trunk stays.</p>` : ""}<p class="hint">Paint and parts: Mod shop, below.</p></details></div>`;
@@ -1047,8 +1081,8 @@ function pAdvanced(js) {
 ${invCard(js)}<details data-key="adv-ammo"><summary>Ammo amounts by type</summary>${pAmmoTable(js)}</details>
 <details data-key="adv-items"><summary>Every item row, with exact amounts</summary>${pItems(js, true)}</details>
 <details data-key="adv-attach"><summary>Weapon attachments</summary>${attachCard(js) || '<p class="hint">No guns with attachment slots in this save.</p>'}</details>
-<details data-key="adv-stats" id="statsec"><summary>Stats</summary>${pStats()}</details>
-<details data-key="adv-find"><summary>Find &amp; set any value</summary>${pFind()}</details>`;
+${DANGER() ? `<details data-key="adv-stats" id="statsec"><summary>Raw stats (danger mode)</summary>${pStats()}</details>
+<details data-key="adv-find"><summary>Find &amp; set any value (danger mode)</summary>${pFind()}</details>` : '<p class="hint" style="margin-top:14px">Raw stats and Find &amp; set write any number anywhere in the save with no checks, so they are under danger mode.</p>'}`;
 }
 function pFind() {
   return `<form id="findform" class="tools"><input id="findq" inputmode="numeric" aria-label="Number to find" placeholder="A number you see in-game, e.g. 20000" value="${esc(S.findQ)}"><button class="btn primary">Find</button></form><div id="findout">${hits()}</div>
@@ -1078,20 +1112,27 @@ function pSettings() {
   return `<p class="hint">Option names are hashed; change values here (true/false or numbers). These are menu settings, separate from the game save.</p><div class="tree">${node(d, [])}</div>`;
 }
 
+function editingBar() {
+  const i = S.info[folder(S.file)] || {}, n = S.entries.filter((e) => e.kind === "jsav").length;
+  return `<div class="editing${isAuto(S.file) ? " auto" : ""}"><span>Editing <b>${esc(isAuto(S.file) ? "the autosave" : i.SUBTITLE || short(S.file))}</b> <span class="dim mono">${esc(short(S.file))}</span>${isAuto(S.file) ? ' <span class="chip">danger mode</span>' : ""}</span>${n > 1 ? '<button type="button" class="btn small" data-tab="files">Change save</button>' : ""}</div>`;
+}
+function saveCard(e) {
+  const f = folder(e.name), i = S.info[f] || {}, on = e.name === S.file, ok = e.kind === "jsav", auto = isAuto(e.name);
+  let facts = "";
+  if (ok) { try { const js = work(e.name).obj, m = [0, 1].map((r) => { try { return G6.money(js, r).total; } catch (x) { return 0; } }), cars = G6.vehicles(js);
+    facts = `${usd(m[0] + m[1])} · ${cars.length} vehicle${cars.length === 1 ? "" : "s"}`; } catch (x) { facts = ""; } } else facts = "Second layer still on";
+  const can = ok && (!auto || DANGER());
+  return `<div class="save${on ? " on" : ""}">${S.icons[f] ? `<img src="${S.icons[f]}" alt="">` : '<div class="noimg"></div>'}<div class="meta"><b>${esc(auto ? "Autosave" : i.SUBTITLE || short(e.name))}</b><span class="mono dim">${esc(short(e.name))}${i.ACCOUNT_ID ? " · " + esc(i.ACCOUNT_ID) : ""}</span><span>${esc(facts)}</span>${auto && !DANGER() ? '<span class="dim">Read-only: edited autosaves have crashed PS5s (danger mode allows it)</span>' : ""}</div>${can ? `<button type="button" class="btn${on ? "" : " primary"}" data-file="${esc(e.name)}"${on ? " disabled" : ""}>${on ? "Editing" : "Edit this save"}</button>` : ""}</div>`;
+}
+const pickList = () => { const saves = S.entries.filter((e) => e.kind === "jsav" || e.kind === "locked").sort((a, b) => isAuto(a.name) - isAuto(b.name)); return `<div class="saves">${saves.map(saveCard).join("")}</div>`; };
 function pFiles() {
   const kinds = { jsav: "Game save, editable", settings: "Settings, editable", locked: "Second layer still on", plain: "Profile stub", other: "" };
   const saves = S.entries.filter((e) => e.kind === "jsav" || e.kind === "locked");
-  const card = (e) => {
-    const f = folder(e.name), i = S.info[f] || {}, on = e.name === S.file, ok = e.kind === "jsav";
-    let facts = "";
-    if (ok) { try { const js = work(e.name).obj, m = [0, 1].map((r) => { try { return G6.money(js, r).total; } catch (x) { return 0; } }), cars = G6.vehicles(js);
-      facts = `${usd(m[0] + m[1])} · ${cars.length} vehicle${cars.length === 1 ? "" : "s"}`; } catch (x) { facts = ""; } } else facts = "Second layer still on";
-    return `<div class="save${on ? " on" : ""}">${S.icons[f] ? `<img src="${S.icons[f]}" alt="">` : '<div class="noimg"></div>'}<div class="meta"><b>${esc(i.SUBTITLE || short(e.name))}</b><span class="mono dim">${esc(short(e.name))}${i.ACCOUNT_ID ? " · " + esc(i.ACCOUNT_ID) : ""}</span><span>${esc(facts)}</span></div>${ok ? `<button type="button" class="btn${on ? "" : " primary"}" data-file="${esc(e.name)}"${on ? " disabled" : ""}>${on ? "Editing" : "Edit this save"}</button>` : ""}</div>`;
-  };
-  const mine = S.log.filter((l) => l.file === S.file && l.fn), others = saves.filter((e) => e.kind === "jsav" && e.name !== S.file);
-  const copy = mine.length && others.length ? `<section class="card" style="margin:14px 0"><h3>Copy edits</h3><p class="hint">Repeat the ${mine.length} change${mine.length === 1 ? "" : "s"} you made to ${esc(short(S.file))} on the other save${others.length === 1 ? "" : "s"} in this zip (${others.map((e) => esc(short(e.name))).join(", ")}), in the same order. A change that doesn't fit a save is skipped and noted in the change log. Changes that pick a car or row by its position can land on a different one in another save, so check the result.</p>${others.some((e) => /memory\.dat$/i.test(e.name)) ? '<label class="check" style="margin:0 0 10px"><input type="checkbox" id="copyauto"> Also change the autosave (memory.dat). Off by default: an oversized or edited autosave is a known cause of crashes.</label>' : ""}<button class="btn primary" type="button" data-act="copyedits">Copy ${mine.length} change${mine.length === 1 ? "" : "s"}</button></section>` : "";
-  const chk = `<section class="card" style="margin:0 0 14px"><h3>Save check</h3><p class="hint">Looks for things seen crashing or misbehaving on a PS5 (a broken car record, a damaged stats table, an oversized autosave, IDs shared between Jason and Lucia...). It also runs when you download.</p><div class="row"><button class="btn" type="button" data-act="runcheck">Check ${esc(short(S.file || ""))}</button></div>${S.checkOut ? findingsHtml(S.checkOut) : ""}</section>`;
-  return `${chk}${copy}${saves.length ? `<h3>Saves in this zip</h3><div class="saves">${saves.map(card).join("")}</div><p class="hint" style="margin-top:8px">The download keeps every save; only the ones you change are different. If the account isn't yours, Resign the encrypted result in Garlic before loading it.</p>` : ""}
+  const card = saveCard;
+  const mine = S.log.filter((l) => l.file === S.file && l.fn), others = saves.filter((e) => e.kind === "jsav" && e.name !== S.file && (!isAuto(e.name) || DANGER()));
+  const copy = mine.length && others.length ? `<section class="card" style="margin:14px 0"><h3>Copy edits</h3><p class="hint">Repeat the ${mine.length} change${mine.length === 1 ? "" : "s"} you made to ${esc(short(S.file))} on the other save${others.length === 1 ? "" : "s"} in this zip (${others.map((e) => esc(short(e.name))).join(", ")}), in the same order. A change that doesn't fit a save is skipped and noted in the change log. Changes that pick a car or row by its position can land on a different one in another save, so check the result.</p>${others.some((e) => isAuto(e.name)) ? '<label class="check" style="margin:0 0 10px"><input type="checkbox" id="copyauto"> Also change the autosave (memory.dat). Off by default: an oversized or edited autosave is a known cause of crashes.</label>' : ""}<button class="btn primary" type="button" data-act="copyedits">Copy ${mine.length} change${mine.length === 1 ? "" : "s"}</button></section>` : "";
+  const chk = !S.file ? `<section class="card" style="margin:0 0 14px"><h3>Pick the save to edit</h3><p class="hint">Choose the slot you play on below; every change goes into that slot only.</p></section>` : `<section class="card" style="margin:0 0 14px"><h3>Save check</h3><p class="hint">Looks for things seen crashing or misbehaving on a PS5 (a broken car record, a damaged stats table, an oversized autosave, IDs shared between Jason and Lucia...). It also runs when you download.</p><div class="row"><button class="btn" type="button" data-act="runcheck">Check ${esc(short(S.file || ""))}</button></div>${S.checkOut ? findingsHtml(S.checkOut) : ""}</section>`;
+  return `${chk}${copy}${saves.length ? `<h3>Saves in this zip</h3><div class="saves">${saves.slice().sort((a, b) => isAuto(a.name) - isAuto(b.name)).map(card).join("")}</div><p class="hint" style="margin-top:8px">The download keeps every save; only the ones you change are different. If the account isn't yours, Resign the encrypted result in Garlic before loading it.</p>` : ""}
 <details style="margin-top:14px"><summary>All files</summary><div class="scroll"><table><thead><tr><th>File</th><th class="num">Size</th><th>What it is</th><th>Edited</th></tr></thead><tbody>${S.entries.map((e) => `<tr><td class="mono">${esc(e.name)}</td><td class="num">${e.data.length.toLocaleString()}</td><td>${kinds[e.kind] || ""}</td><td>${S.work[e.name] && S.work[e.name].dirty ? '<span class="chip t">yes</span>' : ""}</td></tr>`).join("")}</tbody></table></div></details><p class="hint" style="margin-top:14px">Credits and licences are in the Credits section.</p>`;
 }
 function pCredits() {
@@ -1121,12 +1162,13 @@ function pCredits() {
 function panel() {
   const p = $("#panel"), js = cur();
   if (!S.entries.length) { $(".cash").hidden = true; p.innerHTML = intro(); return; }
-  if (!js && S.tab !== "files" && S.tab !== "settings" && S.tab !== "credits") { p.innerHTML = '<p class="hint">No editable game save in what you opened. See Files.</p>'; return; }
+  if (!js && S.tab !== "files" && S.tab !== "settings" && S.tab !== "credits") { p.innerHTML = S.entries.some((e) => e.kind === "jsav") ? `<section class="card"><h3>Pick the save to edit</h3><p class="hint">This zip has more than one save. Choose the slot you play on; every change goes into that slot only. The names are the last mission of each save.</p></section>${pickList()}` : '<p class="hint">No editable game save in what you opened. See Files.</p>'; return; }
+  const eb = js && S.tab !== "credits" && S.tab !== "files" ? editingBar() : "";
   $(".cash").hidden = S.tab !== "money";
   const f = { money: () => stashCard(js), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles, plates: () => pPlates(js), advanced: () => pAdvanced(js) }[S.tab];
   const keyOf = (d, i) => d.dataset.key || `${S.tab}:${(d.querySelector("summary") || {}).textContent || i}`;
   const open = new Set([...p.querySelectorAll("details[open]")].map(keyOf));
-  try { p.innerHTML = f(); p.querySelectorAll("details").forEach((d, i) => { if (open.has(keyOf(d, i))) d.open = true; }); if ($("#statwrap") && (S.tab === "stats" || ($("#statsec") && $("#statsec").open))) fillStats(); }
+  try { p.innerHTML = eb + f(); p.querySelectorAll("details").forEach((d, i) => { if (open.has(keyOf(d, i))) d.open = true; }); if ($("#statwrap") && (S.tab === "stats" || ($("#statsec") && $("#statsec").open))) fillStats(); }
   catch (e) { p.innerHTML = `<p class="hint">Couldn't read this section: ${esc(e.message)}</p>`; }
 }
 
@@ -1155,7 +1197,7 @@ function renderLog() {
   if (keepFocus) setTimeout(() => { if (!p.contains(document.activeElement)) $("#logtitle").focus(); }, 0);
   const hhmm = (d) => (d ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "");
   const item = (l) => { const i = S.log.indexOf(l);
-    return `<li class="lrow"><div><span class="dim ltime">${hhmm(l.time)}</span>${view === "time" ? ` <span class="chip">${esc(l.cat || "Other")}</span>` : ""}${multi ? ` <span class="mono dim">${esc(short(l.file))}</span>` : ""}<div>${esc(l.text)}</div></div>${l.before ? `<button type="button" class="btn small" data-act="undo" data-i="${i}">Undo</button>` : '<span class="dim" title="Only the last 40 changes can be undone">too old</span>'}</li>`; };
+    return `<li class="lrow"><div><span class="dim ltime">${hhmm(l.time)}</span>${view === "time" ? ` <span class="chip">${esc(l.cat || "Other")}</span>` : ""}${multi ? ` <span class="mono dim">${esc(short(l.file))}</span>` : ""}<div>${esc(l.text)}</div></div>${l.before ? `<button type="button" class="btn small" data-act="undo" data-i="${i}" aria-label="Undo: ${esc(l.text)}" title="Undo: ${esc(l.text)}">Undo</button>` : '<span class="dim" title="Only the last 40 changes can be undone">too old</span>'}</li>`; };
   if (!S.log.length) { $("#logbody").innerHTML = '<p class="hint">No changes yet.</p>'; return; }
   if (view === "time") { $("#logbody").innerHTML = `<p class="hint">Oldest first. Undoing an early change puts back everything after it that still fits.</p><ol class="llist">${S.log.map(item).join("")}</ol>`; return; }
   const cats = [...new Set(S.log.map((l) => l.cat || "Other"))];
@@ -1220,7 +1262,7 @@ document.addEventListener("click", (ev) => {
   if (t.matches(".rec")) { S.rec = Number(t.dataset.rec); S.preview = null; render(); }
   else if (t.dataset.tab) { S.tab = t.dataset.tab; tabs(); panel(); }
   else if (t.dataset.v) { $("#amount").value = Number(t.dataset.v).toLocaleString("en-US"); preview(); }
-  else if (t.dataset.file) { S.file = t.dataset.file; S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; S.findQ = ""; $("#amount").value = ""; note(`Editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.`, "good"); render(); }
+  else if (t.dataset.file) { if (isAuto(t.dataset.file) && !DANGER()) return; S.file = t.dataset.file; if (S.tab === "files" && S.log.every((l) => l.file !== S.file)) S.tab = "money"; S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; S.findQ = ""; $("#amount").value = ""; note(`Editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.`, "good"); render(); }
   else if (t.dataset.acct) { S.acct = t.dataset.acct; $("#amount").value = ""; band(); }
   else if (t.dataset.act === "runcheck") { S.checkOut = runChecks([S.file]); panel(); }
   else if (t.dataset.act === "completeall" || t.dataset.act === "complete1") {
@@ -1247,8 +1289,9 @@ document.addEventListener("click", (ev) => {
     render(); note(`Copied ${ok} change${ok === 1 ? "" : "s"} to ${others.length} save${others.length === 1 ? "" : "s"}${bad ? `; ${bad} didn't fit and were skipped` : ""}`, bad ? "bad" : "good");
   }
   else if (t.dataset.act === "wpart") { const { who, spec, w, slot } = t.dataset, part = Number($(`#wp-${who}-${w}-${slot}`).value); edit(S.file, (js) => { const r = G6.setWeaponPart(js, who, spec, Number(slot), part); return `${who === "lucia" ? "Lucia" : "Jason"}'s ${r.weapon}: ${r.slot} ${r.from ? `${r.from} → ` : ""}${r.to}`; }); }
-  else if (t.dataset.act === "swapcar") { const n = Number(t.dataset.n), [m, lk] = $(`#${t.dataset.sel || "sw-" + n}`).value.split("|"); if (!m || m === "Loading…") return; const ref = carRef(cur(), n); edit(S.file, (js) => { const r = G6.replaceVehicle(js, carAt(js, ref), m, lk || ""); return `Swapped ${r.from} (${r.plate.trim()}) for ${r.to}${r.built ? ", built" : ""}; ${r.cleared ? `${r.cleared} old mod-shop parts taken off; ` : ""}${r.tracking} tracking entr${r.tracking === 1 ? "y" : "ies"} moved`; }); }
-  else if (t.dataset.act === "vreset") { const ref = carRef(cur(), Number(t.dataset.n)); edit(S.file, (js) => { const r = G6.resetVehicleParts(js, carAt(js, ref)); return `${r.name}: ${r.removed} mod-shop part${r.removed === 1 ? "" : "s"} taken off, back to its own look`; }); }
+  else if (t.dataset.act === "swapcar") { const n = Number(t.dataset.n), sel = $(`#${t.dataset.sel || "sw-" + n}`), [m, lk] = sel.value.split("|"); if (!m || m === "Loading…") return;
+    { const v0 = G6.vehicles(cur())[n], to = (sel.selectedOptions[0] || {}).textContent || m; if (!confirm(`Swap ${v0 ? carName(v0.car, v0.modelHash).replace(/<[^>]+>/g, "") : "this car"} for ${to.trim()}?\n\nIts plate, spot and owner stay. Its mod-shop parts (paint, rims, kits) are taken off. You can undo this from Changes.`)) return; } const ref = carRef(cur(), n); edit(S.file, (js) => { const r = G6.replaceVehicle(js, carAt(js, ref), m, lk || ""); return `Swapped ${r.from} (${r.plate.trim()}) for ${r.to}${r.built ? ", built" : ""}; ${r.cleared ? `${r.cleared} old mod-shop parts taken off; ` : ""}${r.tracking} tracking entr${r.tracking === 1 ? "y" : "ies"} moved`; }); }
+  else if (t.dataset.act === "vreset") { if (!confirm("Take off this car's mod-shop parts (paint, rims, kits) and put it back to its own stock look? You can undo this from Changes.")) return; const ref = carRef(cur(), Number(t.dataset.n)); edit(S.file, (js) => { const r = G6.resetVehicleParts(js, carAt(js, ref)); return `${r.name}: ${r.removed} mod-shop part${r.removed === 1 ? "" : "s"} taken off, back to its own look`; }); }
   else if (t.dataset.act === "fixguids") { edit(S.file, (js) => { const r = G6.fixDuplicateGuids(js); return `Gave ${r.fixed} row${r.fixed === 1 ? "" : "s"} a new ID: ${r.names.slice(0, 8).join(", ")}${r.names.length > 8 ? "…" : ""}`; }); }
   else if (t.dataset.act === "primary") { const ref = carRef(cur(), Number(t.dataset.n)); edit(S.file, (js) => { const P = G6.primary(js); if (!P || P.n < 0) throw new Error("no story car in this save"); const r = G6.replaceVehicle(js, P.n, "", `record:${carAt(js, ref)}`); return `★ The story car is now ${r.to} (copied from the car you picked)${r.cleared ? `; ${r.cleared} old mod-shop parts taken off` : ""}`; }); }
   else if (t.dataset.act === "parkcar") { const to = t.dataset.place, sel = $(`#park-${to}`), [m, lk] = sel.value.split("|"); if (!m || m === "Loading…") return; edit(S.file, (js) => { const x = G6.addVehicle(js, m, to === "outside" ? "outside" : Number(to), Date.now(), lk || ""); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built from stock${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
@@ -1277,7 +1320,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "vest") { const who = t.dataset.who; edit(S.file, (js) => { G6.addVest(js, who); return `${who}: vest on (150 armour)`; }); }
   else if (t.dataset.act === "gyms") edit(S.file, (js) => `Gym memberships: added ${G6.addGyms(js)}`);
   else if (t.dataset.act === "armour") edit(S.file, (js) => `Armour filled on ${G6.fillArmour(js)} part(s)`);
-  else if (t.dataset.act === "cheatsall") { const story = $("#cheatstory").checked; edit(S.file, (js) => `Unlocked ${G6.unlockCheats(js, "all", story)} cheats${story ? ", usable before the story ends" : ""}`); }
+  else if (t.dataset.act === "cheatsall") { const story = !!($("#cheatstory") && $("#cheatstory").checked); edit(S.file, (js) => `Unlocked ${G6.unlockCheats(js, "all", story)} cheats${story ? ", usable before the story ends" : ""}`); }
   else if (t.dataset.act === "cheat") { const id = t.dataset.id, story = $("#cheatstory").checked; edit(S.file, (js) => { G6.unlockCheats(js, [id], story); return `Unlocked cheat: ${G6.cheats(js).list.find((x) => x.id === id).name}`; }); }
   else if (t.dataset.act === "addammo") { const r = Number(t.dataset.rec), sel = $(`#addammo${r}`), q = Number(($(`#addammoq${r}`).value || "").replace(/[,\s]/g, "")); edit(S.file, (js) => { const x = G6.addAmmo(js, r, Number(sel.value), q); return `${recName(r)}: added ${x.label} ammo × ${x.qty}`; }); }
     else if (t.dataset.act === "addcar") { const m = $("#addcar").value, to = $("#addcarto").value; edit(S.file, (js) => { const [mm, lk] = m.split("|"), x = G6.addVehicle(js, mm, to === "outside" ? "outside" : Number(to), Date.now(), lk || $("#addver").value); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built${$("#addver").value ? " as that version" : " from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
@@ -1304,6 +1347,9 @@ document.addEventListener("click", (ev) => {
   else if (t.id === "logbtn") { logOpen($("#logpanel").hidden); }
   else if (t.id === "logclose") { logOpen(false); }
   else if (t.dataset.logview) { S.logView = t.dataset.logview; renderLog(); }
+  else if (t.dataset.mode) { setMode(t.dataset.mode); render(); }
+  else if (t.id === "dangerbtn") { setDanger(!S.danger); render(); }
+  else if (t.id === "dangeroff") { setDanger(false); render(); }
   else if (t.id === "themebtn") { setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light"); }
   else if (t.id === "reset") { if (!confirm("Discard all " + S.log.length + " change(s)?")) return; S.work = {}; S.log = []; S.preview = null; S.plates = {}; S.plateLog = ""; S.checkOut = null; $("#amount").value = ""; note("All changes discarded."); render(); }
   else if (t.id === "dl") { download(); }
@@ -1312,7 +1358,7 @@ document.addEventListener("change", (ev) => {
   const t = ev.target, a = t.dataset.act;
   if (t.tagName === "SELECT" && t.id) { const box = document.querySelector(`.vpick[data-for="${t.id}"]`); if (box) vchosen(box, t); }
   if (t.id === "file") { if (t.files.length) load(t.files); t.value = ""; }
-  else if (t.id === "target") { S.file = t.value; S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; S.findQ = ""; render(); }
+  else if (t.id === "target") { if (!t.value) return; S.file = t.value; S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; S.findQ = ""; render(); }
   else if (/^addammo\d$/.test(t.id)) { const q = $(`#addammoq${t.id.slice(-1)}`); if (q) q.value = t.selectedOptions[0].dataset.q; }
   else if (t.id === "addcar") { const c = G6.addableCars().find((x) => x.id === t.value.split("|")[0]); $("#addver").innerHTML = t.value.includes("|") ? '<option value="">(standout picked)</option>' : verOpts(c); }
   else if (a === "pocketset") { const { who, item } = t.dataset, q = Math.floor(Number(t.value)); if (!(q >= 1)) { note("An amount is at least 1."); return; } edit(S.file, (js) => { const r = G6.addPocketItem(js, who, Number(item), q); return `${who === "lucia" ? "Lucia" : "Jason"}: ${r.name} ${r.qty}${r.qty < q ? " (the game's limit)" : ""}`; }); }
@@ -1325,7 +1371,8 @@ document.addEventListener("change", (ev) => {
   else if (a === "health") edit(S.file, (js) => { G6.setHealth(js, t.value); return `Health → ${t.value}`; });
   else if (a === "ammo") { const r = Number(t.dataset.rec), i = Number(t.dataset.i); edit(S.file, (js) => { const x = G6.setAmmo(js, r, i, t.value); return `${recName(r)} ${t.dataset.name.replace("ammo_", "")} ammo: ${x.old} → ${x.new}`; }); }
   else if (a === "stat") { const s = S.statRows[Number(t.dataset.n)]; edit(S.file, (js) => { const x = G6.setValue(js, s.path, t.value); return `${s.cat}.${s.field}${s.sub ? `[${s.sub}]` : ""}: ${x.old} → ${x.new}`; }); }
-  else if (a === "pstage") { const n = Number(t.dataset.n), v = plateShown(t.value), cur0 = (G6.vehicles(cur()).find((x) => x.n === n) || { plate: "" }).plate.replace(/\s+/g, " ").trim(); S.plates = S.plates || {}; if (v === cur0) delete S.plates[n]; else S.plates[n] = v; t.value = v; refreshPlates(t); }
+  else if (a === "pstage") { const raw = t.value.toUpperCase().replace(/\s+/g, " ").trim(), n = Number(t.dataset.n), v = plateShown(t.value); if (raw && v !== raw && !plateCheck(v)) note(`Plates are up to 3 characters, a space, then 3: "${raw}" will be written as "${v}".`, "");
+    const cur0 = (G6.vehicles(cur()).find((x) => x.n === n) || { plate: "" }).plate.replace(/\s+/g, " ").trim(); S.plates = S.plates || {}; if (v === cur0) delete S.plates[n]; else S.plates[n] = v; t.value = v; refreshPlates(t); }
   else if (a === "hit") { const p = S.hits[Number(t.dataset.n)]; edit(S.file, (js) => { const x = G6.setValue(js, p, t.value); return `${G6.pathStr(p).slice(-40)}: ${x.old} → ${x.new}`; }); }
   else if (a === "set") { const en = S.entries.find((e) => e.kind === "settings"), path = JSON.parse(t.dataset.path); edit(en.name, (o) => { const x = o.set(path, t.value); return `Setting ${path[path.length - 1]}: ${x.old} → ${x.new}`; }); }
 });
@@ -1373,6 +1420,7 @@ document.addEventListener("keydown", (e) => {
 });
 window.addEventListener("beforeunload", (e) => { if (S.log.length) { e.preventDefault(); e.returnValue = ""; } });
 ro.observe($("#pic"));
+{ let m = "simple"; try { m = localStorage.getItem(MODE_KEY) || "simple"; } catch (e) {} setMode(m); setDanger(false, true); }
 window.__g6 = { load, S, editNow, undoChange, undoMany, work, render, carRef, carAt }; // test hook (tests/ and the browser checks use it)
 render();
 }

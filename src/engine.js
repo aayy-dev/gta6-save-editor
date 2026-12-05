@@ -17,6 +17,11 @@ const G6 = (() => {
   // 5,328 Items entries: the largest inventory reported loading and playing on a PS5 (NotHGM money.py:96-105, PR #89).
   // The old 4,095 - 300 was an editor convention, not a game limit.
   const ITEM_CAP = 5328;
+  /* Danger mode lifts limits that are only "the most tested so far", never ones known to break a save (plate format,
+     wallet and stash caps the game enforces, number sizes the format can't hold). Off unless the user turns it on. */
+  let DANGER = false;
+  const DANGER_LIMITS = { items: 16000, stackRows: 1000, itemQty: 99999999, accessLevel: 9 };
+  const itemCap = () => (DANGER ? DANGER_LIMITS.items : ITEM_CAP);
   let NAMES = {};
 
   function joaat(s) {
@@ -396,7 +401,7 @@ const G6 = (() => {
       kidsOfGuid: (g) => { const pi = parents.indexOf(g); if (pi < 0) return []; const out = []; for (let i = 0; i < c[K.ID].length; i++) if (Number(c[K.CAT][i]) === pi) out.push(i); return out; },
       isParent: (r) => parents.includes(c[K.ID][r]),
       addRow: (pidx, item, slot, q, equipped = false) => {
-        if (items.length >= ITEM_CAP) throw new Error(`this character's inventory is full (${ITEM_CAP.toLocaleString("en-US")} items, the most loaded on a PS5 so far)`);
+        if (items.length >= itemCap()) throw new Error(DANGER ? `this character's inventory is at the danger-mode ceiling (${itemCap().toLocaleString("en-US")} items)` : `this character's inventory is full (${ITEM_CAP.toLocaleString("en-US")} items, the most loaded on a PS5 so far; danger mode allows more, untested)`);
         const row = c[K.ID].length, gs = pool.take();
         rowOf.set(gs, row);
         c[K.ID].push(gs); c[K.CAT].push(String(pidx)); c[K.ITEM].push(String(item >>> 0)); c[K.OWNER].push(String(slot >>> 0));
@@ -435,7 +440,7 @@ const G6 = (() => {
       const total = boxes.reduce((s, b) => s + b.amount, 0);
       const missing = stack ? [] : A.boxes.filter(([b]) => !boxes.some((x) => x.item === b >>> 0)).map(([b, , cap]) => ({ item: b >>> 0, cap }));
       const known = A.boxes.reduce((s, b) => s + b[2], 0);
-      out.accounts[kind] = { kind, label: A.label, row: ar, boxes, missing, total, stack, min: fixed, max: A.bigBox ? Math.max(total, Math.min(999999999, fixed + known + STACK.row * Math.max(STACK.maxRows, stack ? stack.rows.length : 0))) : Math.max(total, fixed + known) };
+      out.accounts[kind] = { kind, label: A.label, row: ar, boxes, missing, total, stack, min: fixed, max: A.bigBox ? Math.max(total, Math.min(DANGER ? 2147483647 : 999999999, fixed + known + STACK.row * Math.max(DANGER ? DANGER_LIMITS.stackRows : STACK.maxRows, stack ? stack.rows.length : 0))) : Math.max(total, fixed + known) };
     }
     const wallet = cashRows.filter((r) => !inAcct.has(r) && v.slot(r) === MONEY.WALLET_SLOT);
     if (wallet.length) out.wallet = { rows: wallet, amount: wallet.reduce((s, r) => s + v.qty(r), 0), cap: MONEY.WALLET_CAP * wallet.length };
@@ -454,7 +459,7 @@ const G6 = (() => {
   function planAccount(acct, A, target) {
     if (!Number.isSafeInteger(target) || target < 0) throw new Error("enter a whole dollar amount");
     if (target < acct.min) throw new Error(`lowest possible is $${acct.min.toLocaleString("en-US")}: boxes the editor doesn't recognise hold that much`);
-    if (target > acct.max) throw new Error(`highest possible is $${acct.max.toLocaleString("en-US")}${A.bigBox ? " (BuckMe's own boxes plus at most 100 rows of $1.5M)" : ""}`);
+    if (target > acct.max) throw new Error(`highest possible is $${acct.max.toLocaleString("en-US")}${A.bigBox ? ` (BuckMe's own boxes plus at most ${DANGER ? DANGER_LIMITS.stackRows : STACK.maxRows} rows of $1.5M${DANGER ? "" : "; danger mode allows more, untested"})` : ""}`);
     let left = target - acct.min;
     const plan = [];
     for (const [box, slot, cap] of A.boxes) {
@@ -1025,7 +1030,7 @@ const G6 = (() => {
   function setItemQty(js, who, ref, q) {
     const nth = WHO_INV[who], v = invRaw(js, nth), row = rowOf(v, ref); q = Math.floor(Number(q));
     if (!(q >= 1)) throw new Error("an amount is at least 1"); const lim = itemLimit(v.item(row), v.slot(row));
-    if (lim > 0 && q > lim) q = lim; if (q > 999999) q = 999999;
+    if (!DANGER && lim > 0 && q > lim) q = lim; if (q > (DANGER ? DANGER_LIMITS.itemQty : 999999)) q = DANGER ? DANGER_LIMITS.itemQty : 999999;
     v.setQty(row, q); v.save(); return q;
   }
   /* Deletes one leaf item row (pocket item, tool, ammo, storage...) from a character's main list. Only rows itemsOf
@@ -1184,7 +1189,7 @@ const G6 = (() => {
      Likely the stage of personal-vehicle access. Unconfirmed: raising it is a test. */
   function vehicleAccess(js) { const r = trackingRoot(js); if (!r) return null; const o = r.reduce((x, y) => x[y], js.doc()).$0x3d57e495; return o ? { level: o.$0x4bdf9597, state: (o.$0x80cbcb44 || {}).$data } : null; }
   function setVehicleAccess(js, level) { const r = trackingRoot(js); if (!r || !vehicleAccess(js)) throw new Error("no vehicle access record in this file");
-    if (![1, 2].includes(Number(level))) throw new Error("only 1 or 2 have been seen");
+    if (DANGER ? !(Number.isInteger(Number(level)) && Number(level) >= 0 && Number(level) <= DANGER_LIMITS.accessLevel) : ![1, 2].includes(Number(level))) throw new Error(DANGER ? `level must be 0 to ${DANGER_LIMITS.accessLevel}` : "only 1 or 2 have been seen (danger mode allows others, untested)");
     const [kk, a, z] = js.span(r.concat("$0x3d57e495", "$0x4bdf9597")); js.replaceSpan(kk, a, z, enc.encode(String(Number(level)))); return vehicleAccess(js); }
   /* Vehicle modifications, after Vice Editor (iforgottosave): a car's mod-shop parts (spoilers, rims, splitters, paint
      and respray colours, seats...) are main-table rows under its owned-list row. The game's vehicle data groups part
@@ -2307,7 +2312,7 @@ const G6 = (() => {
     if (wr < 0) throw new Error("wardrobe row not found");
     const pidx = v.parentIndex(v.guid(wr)), have = new Set(cols[2].map((x) => Number(x) >>> 0));
     const want = WARDROBE.garments.filter((g) => { const l = garmentLabel(g[0]); return l.who === who && !have.has(g[0] >>> 0) && (Array.isArray(group) ? group.includes(g[0] >>> 0) : group === "all" || l.group === group); });
-    if (v.itemCount() + want.length > ITEM_CAP) throw new Error(`that's ${want.length} garments, more than this inventory has room for (${ITEM_CAP.toLocaleString("en-US")} items, the most loaded on a PS5 so far); add one group at a time`);
+    if (v.itemCount() + want.length > itemCap()) throw new Error(`that's ${want.length} garments, more than this inventory has room for (${ITEM_CAP.toLocaleString("en-US")} items, the most loaded on a PS5 so far); add one group at a time`);
     for (const g of want) {
       const row = cols[0].length;
       [v.freshGuid(), pidx, g[0] >>> 0, g[1] >>> 0, 1, 0, "false"].forEach((x, i) => cols[i].push(String(x)));
@@ -2623,7 +2628,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();

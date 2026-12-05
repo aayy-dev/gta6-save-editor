@@ -73,8 +73,8 @@ const LOOK = `(() => {
       p.unref();
       for (let i = 0; i < 40; i++) { await sleep(250); try { await targets(); break; } catch {} }
     }
-    await sleep(1500);
-    const c = await connect();
+    let c; for (let i = 0; i < 60; i++) { await sleep(500); try { c = await connect(); if (await c.ev(`document.readyState === "complete" && !!document.querySelector("input[type=file]") && !!window.__g6`)) break; c.ws.close(); c = null; } catch { c = null; } }
+    if (!c) throw new Error("the page didn't load");
     await c.ev(PRELUDE); console.log(await c.ev(LOOK)); c.ws.close(); return;
   }
   if (cmd === "stop") { try { const c = await connect(); await c.send("Browser.close"); } catch {} console.log("stopped"); return; }
