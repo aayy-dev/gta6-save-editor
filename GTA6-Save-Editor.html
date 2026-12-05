@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c5a5f'/%3E%3Crect x='12' y='34' width='40' height='14' rx='3' fill='%23cbe7bf'/%3E%3Crect x='12' y='24' width='40' height='14' rx='3' fill='%23cbe7bf' stroke='%230c5a5f' stroke-width='2'/%3E%3Crect x='12' y='14' width='40' height='14' rx='3' fill='%23c81f5b' stroke='%230c5a5f' stroke-width='2'/%3E%3C/svg%3E">
 <script>try{document.documentElement.dataset.theme=localStorage.getItem("g6.theme")||"dark"}catch(e){document.documentElement.dataset.theme="dark"}</script>
 <style>
-/* Plain theme: system fonts, neutral surfaces, one accent colour, light or dark from the system. No gradients, no
+/* Plain theme: system fonts, neutral surfaces, one accent color, light or dark from the system. No gradients, no
    web fonts, no animation. Colours live in the variables below. */
 :root{color-scheme:dark;
 --bg:light-dark(#eef0f3,#0e1013);--surface:light-dark(#ffffff,#16191d);--surface2:light-dark(#f4f6f8,#1e2227);
@@ -19,6 +19,7 @@
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:15px/1.5 var(--font);overflow-x:clip;padding-bottom:calc(var(--barh,72px) + 18px)}
 a{color:var(--accent)}
@@ -69,12 +70,18 @@ details.vact>summary{color:var(--accent);font-weight:500;font-size:14px}
 .layout>.col{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:18px}
 .tabs{flex:1 1 200px;max-width:220px;display:flex;flex-direction:column;border:0;padding:0}
 .tabs .wrap{display:flex!important;flex-direction:column;gap:2px!important;max-width:none;margin:0}
-.tab{min-height:36px;padding:0 12px;text-align:left;border:0;border-radius:6px;background:none;color:var(--ink);font:500 14px var(--font);cursor:pointer}
+.tab{display:flex;align-items:center;gap:10px;min-height:36px;padding:0 12px;text-align:left;border:0;border-radius:6px;background:none;color:var(--ink);font:500 14px var(--font);cursor:pointer;text-decoration:none}
+.tab svg{width:16px;height:16px;flex:none;color:var(--dim)}
+.tab.on svg,.tab.here svg{color:var(--accent)}
+.tab.here{color:var(--accent);box-shadow:inset 2px 0 0 var(--accent);border-radius:0 6px 6px 0}
+.navsep{border:0;border-top:1px solid var(--line);margin:6px 8px}
+.navlow{margin-top:auto;display:flex;flex-direction:column;gap:2px;padding-top:8px;border-top:1px solid var(--line)}
 .tab:hover{background:var(--surface2)}
 .tab.on{background:var(--accentbg);color:var(--accent);font-weight:600}
 .tab .badge{display:none}
 @media(min-width:901px){.tabs{position:sticky;top:12px;align-self:flex-start;overflow-y:auto;scrollbar-width:thin}}
-@media(max-width:900px){.tabs{max-width:none;flex-basis:100%}.tabs .wrap{flex-direction:row;overflow-x:auto;scrollbar-width:thin}.tab{flex:0 0 auto}}
+@media(min-width:901px){.tabs .wrap{min-height:100%}}
+@media(max-width:900px){.tabs{max-width:none;flex-basis:100%;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0}.tabs .wrap{flex-direction:row!important;overflow-x:auto;scrollbar-width:thin}.tab{flex:0 0 auto}.navsep{display:none}.navlow{margin:0;padding:0;border:0;flex-direction:row}}
 main{padding-top:0}
 main.band{padding:0}
 #panel{max-width:none}
@@ -155,14 +162,14 @@ td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 @media (max-width:520px){.save{flex-wrap:wrap}.save img,.save .noimg{width:96px}}
 
 /* vehicles */
-.vcar{display:grid;grid-template-columns:auto 1fr auto;gap:6px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);margin-bottom:8px}
+.vcar{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:6px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);margin-bottom:8px}
 .vcar.prim{border-color:var(--accent)}
 .vcar .vact{grid-column:1/-1}
 .vplate{display:flex;flex-direction:column;align-items:flex-start;font-size:13px}
 .star{font-size:22px;line-height:1;background:none;border:0;color:var(--dim);cursor:pointer;padding:2px 4px;min-width:32px;min-height:32px}
 .star.on{color:#e3a008}.star:disabled{cursor:default}.star:not(.on):disabled{opacity:.45}
 .primcard{border-width:1px}
-.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-items:start}
 @media(min-width:1500px){.ggrid{grid-template-columns:repeat(auto-fill,minmax(360px,1fr))}}
 .garage.locked{opacity:.6}
 .caricon{vertical-align:middle;border-radius:6px;margin-right:6px}
@@ -212,10 +219,14 @@ img.vchosen{width:48px;height:48px;border-radius:6px;flex:0 0 auto}
 .busy small{display:block;font:400 13px var(--font);color:var(--dim);margin-top:4px}
 .plog{max-height:260px;overflow:auto;font:12px/1.5 var(--mono);background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:8px 10px;margin-top:12px;white-space:pre-wrap}
 .plog .bad{color:var(--bad)}.plog .good{color:var(--good)}
-.ptable td{vertical-align:top}
+.ptable td{vertical-align:middle}
+.ptable td.ploc{white-space:nowrap;color:var(--dim);font-size:13px}
+.ptable .pwas{display:block;font-size:12px;color:var(--warn)}
 .ptable input.plate.staged{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .ptable .perr{display:block;color:var(--bad);font-size:12px}
-.pnote{display:block;font-size:12px;color:var(--dim);max-width:260px}
+.pnote{display:block;font-size:12px;color:var(--dim)}
+.ptable .pnote{white-space:nowrap}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;background:var(--surface2);border:1px solid var(--line);white-space:nowrap}
 .findings{margin:8px 0 0;padding-left:18px}
 .findings li{margin:4px 0}
 .findings .error b{color:var(--bad)}.findings .warn b{color:var(--warn)}.findings .info b{color:var(--dim)}
@@ -267,12 +278,43 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 .cardgrid>.card{margin:0!important}
 .gh{margin:12px 0 2px;font-size:14px}
 /* every tab: cards flow into columns; cards with a big table or list, notes and warnings take the full width */
-#panel:not([data-tab=vehicles]):not([data-tab=complete]){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:18px;align-items:start}
-#panel:not([data-tab=vehicles]):not([data-tab=complete])>*{margin:0!important;min-width:0}
-#panel:not([data-tab=vehicles]):not([data-tab=complete])>.cols,#panel:not([data-tab=vehicles]):not([data-tab=complete])>.cardgrid{display:contents}
-#panel[data-tab=complete]>.cardgrid{margin-bottom:18px}
-#panel>p,#panel>h3,#panel>.hint,#panel>.warnbox,#panel>.advwarn,#panel>details,#panel>.saves,#panel>.ovtop,#panel>.ovgrid,#panel>.welcome,#panel>.steps,#panel>.wide,#panel>.card.wide,
-#panel>.card:has(.scroll),#panel>.card:has(.cheatgrid),#panel>.card:has(.saves),#panel>.card:has(.vgrid),#panel>.card:has(.vcar){grid-column:1/-1}
+.secbody:not([data-tab=vehicles]){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:18px;align-items:start}
+.secbody:not([data-tab=vehicles])>*{margin:0!important;min-width:0}
+.secbody:not([data-tab=vehicles])>.cols,.secbody:not([data-tab=vehicles])>.cardgrid{display:contents}
+.secbody[data-tab=complete]>.cardgrid{margin-bottom:18px}
+.secbody>p,.secbody>h3,.secbody>.hint,.secbody>.warnbox,.secbody>.advwarn,.secbody>details,.secbody>.saves,.secbody>.ovtop,.secbody>.ovgrid,.secbody>.welcome,.secbody>.steps,.secbody>.wide,.secbody>.card.wide,.secbody>.cash,
+.secbody>.card:has(.scroll),.secbody>.card:has(.cheatgrid),.secbody>.card:has(.saves),.secbody>.card:has(.vgrid),.secbody>.card:has(.vcar){grid-column:1/-1}
+/* a side column (the section's summary and section-wide controls) beside the main content, where there's room */
+.sec{container:sec/inline-size}
+.split{grid-column:1/-1;display:grid;gap:18px;align-items:start}
+.sidecol,.maincol{display:flex;flex-direction:column;gap:18px;min-width:0}
+.sidecol>*,.maincol>*{margin:0!important}
+@container sec (min-width:1100px){.split{grid-template-columns:minmax(300px,360px) minmax(0,1fr)}.sidecol{position:sticky;top:14px}}
+.places{columns:210px;column-gap:28px;margin-top:10px}
+.places .ovl{break-inside:avoid}
+.lookgrid{grid-column:1/-1;display:grid;gap:18px;align-items:start}
+@media(min-width:760px){.lookgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.lookcol{display:flex;flex-direction:column;gap:18px;min-width:0}
+.lookcol>*{margin:0!important}
+.nowrap{white-space:nowrap}
+.invline{margin:0 0 12px}
+.invline .ctop{grid-template-columns:minmax(0,1fr) minmax(80px,180px)}
+.vstats{display:flex;flex-direction:column;font-size:12.5px;line-height:1.35;text-align:right}
+.vstats small{color:var(--dim);font-size:11.5px}
+.vstats b{font-weight:600;color:var(--good);font-variant-numeric:tabular-nums}
+.ggrid .vcar{grid-template-columns:auto minmax(0,1fr) auto}.ggrid .vstats{grid-column:2;grid-row:2;text-align:left}.ggrid .vplate{grid-column:3;grid-row:1}
+@container sec (max-width:760px){.vcar{grid-template-columns:auto minmax(0,1fr) auto}.vstats{grid-column:2;grid-row:2;text-align:left}.vplate{grid-column:3;grid-row:1}}
+/* sections: one per page, or all of them on the All sections page */
+#panel{display:flex;flex-direction:column;gap:34px}
+.sec{scroll-margin-top:14px;min-width:0}
+@media(max-width:900px){.sec{scroll-margin-top:72px}}
+.sechead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+.sechead h2{display:flex;align-items:center;gap:10px;margin:0;font:600 20px var(--font)}
+.sechead h2 svg{width:20px;height:20px;color:var(--accent)}
+.seclink{font-size:13px;text-decoration:none}
+.seclink:hover{text-decoration:underline}
+#panel[data-view=all] .sec+.sec{border-top:1px solid var(--line);padding-top:26px}
+.btn.done,.btn.done:disabled{opacity:1;background:none;border-color:transparent;color:var(--good);cursor:default;padding-left:0;font-weight:600}
 .card .cols{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
 .cheatgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));column-gap:24px}
 .cheatrow{display:grid;grid-template-columns:minmax(0,1fr) auto 92px;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
@@ -297,6 +339,7 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 .savetable tr.autosep b{display:inline}
 .savetable table{width:100%}
 .savetable td,.savetable th{vertical-align:middle;padding:10px 12px;width:1%;white-space:nowrap}
+@container sec (max-width:1000px){.savetable .sp{display:none}}
 .savetable .sp{width:33%;padding:0}
 .savetable .c1{text-align:left}
 .savetable .cm{text-align:left}
@@ -318,15 +361,18 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 .msec{min-width:0}
 .mgroup{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;padding:2px 0 8px;margin-bottom:12px;border-bottom:1px solid var(--line);font-weight:600}
 .mgroup small{font-weight:400;color:var(--dim);font-size:13px}
-.mcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.mcards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:560px){.mcards{grid-template-columns:1fr}}
 .mrow{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);min-width:0}
-.mhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.mhead{display:flex;justify-content:space-between;align-items:flex-start;gap:4px 10px;flex-wrap:wrap}
 .mname{display:flex;flex-direction:column;line-height:1.25;min-width:0}
 .mname small{color:var(--dim);font-size:12px}
-.mnow{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mnow{font-size:clamp(18px,1.5vw,22px);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mset{display:flex;gap:8px}
 .mset input.mamt{flex:1;width:auto;min-width:0;box-sizing:border-box}
 .mpre{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mpre .btn{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.mset input.mamt::placeholder{font-size:13px}
 .mrow .btn{margin:0;white-space:nowrap}
 .mrow .msg{margin:0;padding:0;border:0}
 .mrow .msg:empty{display:none}
@@ -377,10 +423,9 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 
 <div class="dangerbar" id="dangerbar" hidden role="status"><b>Danger mode is on.</b> Edits past the tested limits are allowed, and the autosave can be edited. Nothing here is known to work on a PS5: keep your original zip and test on a spare save. <button type="button" class="btn small" id="dangeroff">Turn off</button></div>
 <div class="layout">
-<nav class="tabs" id="tabs" role="tablist" aria-label="Sections"></nav>
+<nav class="tabs" id="tabs" aria-label="Sections"></nav>
 <div class="col">
 <div id="editbar"></div>
-<section class="cash" aria-label="Money"><div class="wrap" id="moneyview"></div></section>
 <main class="band"><div class="wrap" id="panel"></div></main>
 </div>
 </div>
@@ -3311,7 +3356,8 @@ function setMode(m) {
   if (S.mode === "simple" && S.danger) setDanger(false, true);
   document.querySelectorAll("[data-mode]").forEach((b) => { b.classList.toggle("on", b.dataset.mode === S.mode); b.setAttribute("aria-pressed", String(b.dataset.mode === S.mode)); });
   $("#dangerbtn").hidden = S.mode !== "advanced";
-  if (!TABS.some(([k]) => k === S.tab && tabShown(k))) S.tab = "overview";
+  if (!TABS.some(([k]) => k === S.tab && tabShown(k))) { S.tab = "overview"; if (S.view !== "all") history.replaceState(null, "", "#overview"); }
+  SKEY = "";
 }
 function setDanger(on, quiet) {
   if (on && !quiet && !confirm("Turn on danger mode?\n\nIt allows edits past the tested limits (bigger inventories and bank stacks, item amounts above the game's stack size, untested and aircraft vehicles, raw value edits) and editing the autosave.\n\nNone of these are known to work on a PS5. Some have broken deliveries or crashed the game. Keep your original zip.")) return;
@@ -3336,8 +3382,21 @@ const EXAMPLE = { total: 520000, wallet: { rows: [0], amount: 20000, cap: 20000 
   checking: { label: "Checking", total: 400000, min: 0, max: 1985000, boxes: [box(1, 85000, 85000), box(2, 315000, 400000)], missing: [{ item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] },
   savings: { label: "Family Savings", total: 100000, min: 0, max: 2000000, boxes: [box(5, 5000, 5000), box(6, 95000, 95000)], missing: [{ item: 2, cap: 400000 }, { item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] } } };
 const kfmt = (n) => (n >= 1e9 ? `$${+(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${+(n / 1e3).toFixed(1)}K` : `$${n}`);
-const TABS = [["overview", "Overview"], ["money", "Money"], ["ammo", "Ammo & guns"], ["items", "Items"], ["look", "Look"], ["vehicles", "Vehicles"], ["plates", "Plates"], ["cheats", "Cheats"], ["complete", "100%"], ["map", "Map"], ["people", "Jason & Lucia"], ["settings", "Settings"], ["files", "Files"], ["advanced", "Advanced"], ["credits", "Credits"]];
-const S = { zip: "", entries: [], info: {}, work: {}, log: [], file: "", rec: 0, money: [], acct: "cash", preview: null, tab: "overview", statQ: "", statNamed: true, statRows: [], findQ: "", hits: [] };
+const TABS = [["overview", "Overview"], ["money", "Money"], ["ammo", "Ammo & guns"], ["items", "Items"], ["look", "Look"], ["vehicles", "Vehicles"], ["plates", "Plates"], ["cheats", "Cheats"], ["complete", "100%"], ["map", "Map"], ["people", "Jason & Lucia"], ["files", "Files"], ["settings", "Settings"], ["advanced", "Exact values"], ["credits", "Credits"]];
+const LOWTABS = new Set(["settings", "advanced", "credits"]);
+/* Section icons: 24-unit line drawings in the text colour. */
+const ICONS = { all: "M4 6h16M4 12h16M4 18h16", overview: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z", money: "M2 6h20v12H2zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M6 12h.01M18 12h.01",
+  ammo: "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16M12 1v6M12 17v6M1 12h6M17 12h6", items: "M6 9a6 6 0 0 1 12 0v12H6zM9 5V3h6v2M9 14h6",
+  look: "M8 3L3 6l2 4 3-1v12h8V9l3 1 2-4-5-3a4 4 0 0 1-8 0z", vehicles: "M3 13l2-6h14l2 6v5H3zM3 13h18M7 18v2M17 18v2M7 15.5h.01M17 15.5h.01",
+  plates: "M3 7h18v10H3zM7 12h4M14 12h3", cheats: "M6 8h12a4 4 0 0 1 4 4v1a4 4 0 0 1-7 2.5H9A4 4 0 0 1 2 13v-1a4 4 0 0 1 4-4zM8 10v4M6 12h4M16 11h.01M18 13h.01",
+  complete: "M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 13v4M8 21h8M10 17h4v4h-4z", map: "M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15",
+  people: "M9 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 12 0v1M16 3.5a4 4 0 0 1 0 7M22 21v-1a6 6 0 0 0-4-5.6", files: "M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+  settings: "M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9L7 7M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1", advanced: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
+  credits: "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20zM12 16v-4M12 8h.01" };
+const icon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[k] || ICONS.all}"/></svg>`;
+const tabLabel = (k) => (TABS.find(([x]) => x === k) || [, k])[1];
+const plural = (n, one, many) => `${Number(n).toLocaleString("en-US")} ${n === 1 ? one : many || one + "s"}`;
+const S = { zip: "", entries: [], info: {}, work: {}, log: [], file: "", rec: 0, money: [], acct: "cash", preview: null, tab: "overview", view: "one", jump: null, statQ: "", statNamed: true, statRows: [], findQ: "", hits: [] };
 const inClaude = !!(window.claude && window.claude.use);
 let dl = null, dlState = inClaude ? "pending" : "local";
 if (inClaude) window.claude.use("downloads").then((x) => { dl = x; dlState = x ? "ready" : "none"; bar(); }, () => { dlState = "none"; bar(); });
@@ -3367,7 +3426,7 @@ async function load(files) {
     const slots = js.filter((e) => !isAuto(e.name));
     S.file = slots.length === 1 ? slots[0].name : "";
     const locked = entries.some((e) => e.kind === "locked");
-    S.tab = "overview"; S.base = {};
+    setTab("overview"); S.base = {};
     if (js.length) note(slots.length > 1 ? `${slots.length} saves in ${S.zip}. Pick the one to edit.` : slots.length ? `Loaded ${S.zip}: editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.` : "This zip only has the autosave (memory.dat). Editing it has crashed PS5s: export a manual save slot with Garlic instead (or use danger mode under Advanced).", slots.length ? "good" : "bad");
     else note(locked ? "These saves still have GTA 6's second layer on. Run them through Garlic's Decrypt again first." : entries.some((e) => /^sdimg_/i.test(folder(e.name)) || /^sdimg_/i.test(e.name)) ? "This zip is still encrypted. Open it in Garlic Saves (the PS5 save tool), choose Decrypt, then open the zip it gives you here." : "That isn't a GTA 6 save zip. Open the zip Garlic Saves (the PS5 save tool) gave you after Decrypt: it has folders named sdimg_SAVEDATASARC0000 and so on.", "bad");
     
@@ -3471,6 +3530,7 @@ function header() {
 }
 
 function band() {
+  if (!$("#moneyview")) return;
   const js = cur();
   S.money = [];
   if (js) for (let r = 0; r < G6.playerRecords(js); r++) { try { S.money.push(G6.money(js, r)); } catch (e) { S.money.push(null); } }
@@ -3509,8 +3569,27 @@ function extraNote(m) {
 
 
 function tabs() {
-  $("#tabs").innerHTML = `<div class="wrap" style="display:flex;gap:4px">${TABS.filter(([k]) => tabShown(k)).map(([k, l]) => `<button type="button" role="tab" class="tab${k === S.tab ? " on" : ""}" data-tab="${k}" aria-selected="${k === S.tab}">${k === "vehicles" ? `<img class="badge" src="${CAR_BADGE}" alt="">` : ""}${l}</button>`).join("")}</div>`;
-  if (innerWidth <= 900) { const w = $("#tabs .wrap"), on = $("#tabs .tab.on"); if (w && on) w.scrollLeft = Math.max(0, on.offsetLeft - 16); }
+  const L = TABS.filter(([k]) => tabShown(k)), all = S.view === "all";
+  const a = (k, l) => { const on = k === "all" ? all : !all && k === S.tab, here = all && k === S.tab;
+    return `<a class="tab${on ? " on" : ""}${here ? " here" : ""}" href="${all && k !== "all" ? "#all/" + k : "#" + k}" data-nav="${k}"${on ? ' aria-current="page"' : here ? ' aria-current="location"' : ""}>${icon(k)}<span>${l}</span></a>`; };
+  $("#tabs").innerHTML = `<div class="wrap" style="display:flex;gap:2px">${a("all", "All sections")}<hr class="navsep">${L.filter(([k]) => !LOWTABS.has(k)).map(([k, l]) => a(k, l)).join("")}<div class="navlow">${L.filter(([k]) => LOWTABS.has(k)).map(([k, l]) => a(k, l)).join("")}</div></div>`;
+  if (innerWidth <= 900) { const w = $("#tabs .wrap"), on = $("#tabs .tab.on, #tabs .tab.here"); if (w && on) w.scrollLeft = Math.max(0, on.offsetLeft - 16); }
+}
+/* The sidebar's marks without a re-render (the All page's scroll spy). */
+function markNav() { const all = S.view === "all";
+  document.querySelectorAll("#tabs [data-nav]").forEach((x) => { const k = x.dataset.nav, on = k === "all" ? all : !all && k === S.tab, here = all && k === S.tab;
+    x.classList.toggle("on", on); x.classList.toggle("here", here); if (on) x.setAttribute("aria-current", "page"); else if (here) x.setAttribute("aria-current", "location"); else x.removeAttribute("aria-current"); }); }
+/* Routes: #money opens one section; #all shows every section on one page; #all/money is that page at Money. */
+function setTab(k) { S.tab = k; if (S.view !== "all") history.replaceState(null, "", "#" + k); }
+function route() {
+  const [a, b] = decodeURIComponent(location.hash.replace(/^#/, "")).split("/"), ok = (k) => TABS.some(([x]) => x === k) && tabShown(k);
+  if (a === "all") { S.view = "all"; S.jump = ok(b) ? b : null; if (S.jump) S.tab = S.jump; }
+  else if (ok(a)) { S.view = "one"; S.tab = a; S.jump = null; }
+}
+function go(k) {
+  if (S.view === "all") { S.tab = k; history.replaceState(null, "", "#all/" + k); jumpTo(k); markNav(); }
+  else if (location.hash === "#" + k) { S.tab = k; render(); scrollTo(0, 0); }
+  else location.hash = k;
 }
 
 /* Read-only previews of each tab for when no save is open: the same cards and controls, greyed out, with dashes for values. */
@@ -3527,11 +3606,8 @@ function previewTab(tab) {
       + pvCard("Add guns", "Guns Jason or Lucia don't have yet, in two groups: guns seen in real game saves, and guns in the game's files not yet seen in a save.", pvBtns("Add the seen guns to both", "Add the rest to both"))
       + pvCard("Weapon variants", "Marks all 130 special versions (character, reward, shop and Ex-Con guns) as unlocked on Progress › Weapons, and adds each gun's missing variants.", pvBtns("Unlock variants"))
       + pvCard("Gun finishes &amp; extra parts", "Every finish (camos and kits) and extra part seen under each gun in game-written saves.", pvBtns("Add seen", "Add seen + named")),
-    items: () => pvCard("Inventory size", "How full each character's inventory is, against the most loaded on a PS5 so far (5,328 entries).", pvRows(who.map((w) => `${w}'s items`)))
-      + who.map((w) => pvCard(w, "", pvBtns(`Max ${w}'s pocket items`, `Max ${w}'s other items`) + `<h4 class="gh">Tools</h4>${pvChips(tools)}`)).join(""),
-    look: () => pvCard("Underwear", "Each character's top and bottom underwear slots, separate from clothes.", pvBtns("Wear this"))
-      + who.map((w) => pvCard(`${w}: catalogue garments`, "Adds garments to the closet the way the game adds a bought one, group by group (tops, outerwear, shoes, glasses...).", pvBtns("Add all"))).join("")
-      + who.map((w) => pvCard(`${w}: outfits`, "Fills a saved outfit slot with a whole outfit from a game-written save, and can wear it.", pvBtns("Set outfit", "Bare chest"))).join(""),
+    items: () => `<div class="lookgrid">${who.map((w) => pvCard(w, "", pvRows(["Inventory"]) + pvBtns(`Max ${w}'s pocket items`, `Max ${w}'s other items`) + `<h4 class="gh">Tools</h4>${pvChips(tools)}`)).join("")}</div>`,
+    look: () => `<div class="hint desc wide"><p>Each character's closet, saved outfits, underwear and what they have on now.</p></div><div class="lookgrid">${who.map((w) => `<div class="lookcol">${pvCard(`${w}: catalog garments`, "Adds garments the way the game adds a bought one, group by group.", pvBtns("Add all"))}${pvCard(`${w}: outfits`, "Fills a saved outfit slot with a whole outfit from a game-written save.", pvBtns("Set outfit", "Bare chest"))}${pvCard(`${w}: underwear`, "", pvBtns("Wear this", "Take it off"))}${pvCard(`${w}: wearing now`, "", pvRows(["Top", "Bottoms", "Shoes"]))}</div>`).join("")}</div>`,
     vehicles: () => pvCard("Primary story car", "The car the story treats as yours. Swap in replaces it in place, so the story keeps it.", pvBtns("Swap in", "Reset to stock"), "wide")
       + pvCard("Garages and outside", "Every car you own, where it's parked, its plate and mod-shop parts. Park a car in an empty spot or add one outside, from 400+ vehicles grouped like the game's menu.", pvBtns("Park a car here", "Add a car outside"), "wide")
       + pvCard("Mod shop", "Swap a car's paint, rims, spoilers and other parts for another option from the same list.", pvBtns("Set part")),
@@ -3543,7 +3619,7 @@ function previewTab(tab) {
       + pvCard("Missed events", "Re-offers a time-limited side activity you missed.", pvBtns("Re-offer")),
     map: () => pvCard("Map", "Uncovers every map area the editor knows, the way the game writes them.", pvBtns("Reveal areas")) + pvCard("Places discovered", "Marks every location of a kind of place as discovered (shops, banks, gas stations, gyms...).", pvBtns("Discover all")),
     people: () => who.map((w) => pvCard(w, "", pvRows(["Health capacity", "Stamina capacity", "Melee stamina capacity", "Focus capacity", "Strength level (of 5)", "Cardio level (of 4)", "Focus level (of 4)"]) + pvBtns("Special meter → 100", "Skills → 99", "Put on vest"))).join("")
-      + pvCard("Together &amp; world", "Relationship, gym memberships, health up to 250 and armour.", pvBtns("Health → 250", "Armour → full", "Add gyms"))
+      + pvCard("Together &amp; world", "Relationship, gym memberships, health up to 250 and armor.", pvBtns("Health → 250", "Armor → full", "Add gyms"))
       + pvCard("Tools", "The tools a Chapter 4 save holds, for each character.", pvChips(tools) + pvBtns("Give all tools")),
     files: () => pvCard("Save check", "<p>Looks for things seen crashing or misbehaving on a PS5:</p><ul><li>broken car records</li><li>a damaged stats table</li><li>an oversized autosave slot</li><li>IDs shared between Jason and Lucia</li><li>and more</li></ul><p class=&quot;foot&quot;>Runs automatically before you download your edited save.</p>", pvBtns("Check this save"))
       + pvCard("Saves in this zip", "Every slot with its completion, BuckMe and Family Savings, vehicles and when it was saved. You pick the one to edit.", "", "wide"),
@@ -3655,12 +3731,15 @@ ${z.extraMoney ? `<div class="row"><button class="btn small primary" type="butto
 function pItems(js, adv = false) {
   const nm = (w) => (w === "lucia" ? "Lucia" : "Jason"), P = G6.pocketList();
   let TL = []; try { TL = G6.tools(js); } catch (e) {}
+  let Z = []; try { Z = G6.inventorySizes(js); } catch (e) {}
+  const inv = (who) => { const z = Z.find((x) => recName(x.rec).toLowerCase() === who); if (!z || z.error) return ""; const cap = G6.ITEM_CAP, pct = Math.min(100, (z.items / cap) * 100);
+    return `<div class="cline invline"><div class="ctop"><span>Inventory: <b>${z.items.toLocaleString("en-US")}</b> of ${cap.toLocaleString("en-US")} entries${z.items > 5000 ? ' <span class="chip warn">near the limit</span>' : ""}</span><div class="meter"><i style="width:${pct.toFixed(1)}%"></i></div></div>${z.extraMoney ? `<div class="row"><button class="btn small primary" type="button" data-act="moneyrows" data-rec="${z.rec}">Remove ${z.extraMoney} extra money rows</button></div>` : ""}</div>`; };
   const card = (who) => { let I, M, C = [], T = TL.find((x) => x.who === who); try { I = G6.itemsOf(js, who); M = G6.missingAmmo(js, who); C = G6.pocketCounters(js, who); } catch (e) { return `<section class="card"><h3>${nm(who)}</h3><p class="hint">This inventory can't be read.</p></section>`; }
     const groups = [...new Set(I.map((x) => x.group))];
-    return `<section class="card"><h3>${nm(who)}</h3>
+    return `<section class="card"><h3>${nm(who)}</h3>${adv ? "" : inv(who)}
 ${M.length ? `<div class="warnbox" style="margin-bottom:12px"><b>${M.length} weapon${M.length === 1 ? "" : "s"} with no ammo row:</b> ${M.map((a) => `${esc(a.weapon)} (${esc(a.name)})`).join(", ")}. The game only arms launchers and thrown weapons through an ammo row, so they show empty without one.<div class="row" style="margin-top:8px"><button class="btn small primary" type="button" data-act="missingammo" data-who="${who}">Add ${M.length} at the game's limit</button></div></div>` : ""}
 ${adv ? "" : (() => { const pt = C.filter((c) => c.qty < c.limit).length, it = I.filter((x) => x.editable && x.limit > 0 && x.qty < x.limit).length;
-  return `<div class="row"><button class="btn${pt ? " primary" : ""}" type="button" data-act="pocketall" data-who="${who}"${pt ? "" : " disabled"}>${pt ? `Max ${nm(who)}'s pocket items` : "✓ Pocket items full"}</button><button class="btn" type="button" data-act="itemsall" data-who="${who}"${it ? "" : " disabled"}>${it ? `Max ${nm(who)}'s other items` : "✓ Other items full"}</button></div>`; })()}${adv ? "" : `<p class="hint">${C.filter((c) => c.qty >= c.limit).length} of ${C.length} pocket items full; ${I.filter((x) => x.editable && x.limit > 0 && x.qty < x.limit).length} items below their limit. Exact amounts are under Advanced.</p>`}
+  return `<div class="row"><button class="btn${pt ? " primary" : ""}" type="button" data-act="pocketall" data-who="${who}"${pt ? "" : " disabled"}>${pt ? `Max ${nm(who)}'s pocket items` : "✓ Pocket items full"}</button><button class="btn" type="button" data-act="itemsall" data-who="${who}"${it ? "" : " disabled"}>${it ? `Max ${nm(who)}'s other items` : "✓ Other items full"}</button></div>`; })()}${adv ? "" : `<p class="hint">${C.filter((c) => c.qty >= c.limit).length} of ${C.length} pocket items full; ${plural(I.filter((x) => x.editable && x.limit > 0 && x.qty < x.limit).length, "item")} below their limit.</p>`}
 ${adv ? `<h3 style="font-size:15px">Pocket counters</h3><div class="scroll"><table><thead><tr><th>Item</th><th class="num">Amount</th><th class="num">Max</th><th></th></tr></thead><tbody>${C.map((c) => `<tr><td>${esc(c.name)}</td><td class="num"><input class="q" style="width:64px;min-width:0" data-act="pocketset" data-who="${who}" data-item="${c.item}" value="${c.qty}" inputmode="numeric" aria-label="${esc(c.name)} amount for ${nm(who)}"></td><td class="num">${c.limit}</td><td>${c.qty < c.limit ? `<button class="btn small" type="button" data-act="pocketmax" data-who="${who}" data-item="${c.item}">Max</button>` : '<span class="dim">full</span>'}</td></tr>`).join("")}</tbody></table></div>
 <div class="row" style="margin-top:8px"><select id="pocket-${who}" aria-label="Other pocket item for ${nm(who)}">${P.filter(([h]) => !C.some((c) => c.item === parseInt(h, 16) >>> 0)).map(([h, n, l]) => `<option value="${parseInt(h, 16)}">${esc(n)} (max ${l})</option>`).join("")}</select><button class="btn small" type="button" data-act="pocketadd" data-who="${who}">Add to pocket</button></div>` : ""}
 ${T ? `<h3 style="font-size:15px;margin-top:14px">Tools</h3><div class="toolgrid">${T.tools.map((x) => x.owned ? `<span class="chip t">✓ ${esc(x.label)}</span>` : `<button class="btn small" type="button" data-act="tool1" data-who="${who}" data-id="${x.id}"${T.ok ? "" : " disabled"}>+ ${esc(x.label)}</button>`).join("")}</div>${T.tools.some((x) => !x.owned) && T.ok ? `<div class="row" style="margin-top:6px"><button class="btn small" type="button" data-act="tools" data-who="${who}">Give all tools</button></div>` : ""}` : ""}
@@ -3668,8 +3747,8 @@ ${adv ? groups.map((g) => `<details style="margin-top:12px" data-key="items-${wh
 <td class="num">${x.editable ? `<input class="q" data-act="itemqty" data-who="${who}" data-row="${x.guid}" value="${x.qty}" inputmode="numeric" aria-label="${esc(x.name)} amount">` : x.qty}</td><td class="num">${x.limit == null ? "?" : x.limit < 0 ? "no limit" : x.limit}</td>
 <td>${x.editable && x.limit > 0 && x.qty < x.limit ? `<button class="btn small" type="button" data-act="itemmax" data-who="${who}" data-row="${x.guid}" data-q="${x.limit}">Max</button>` : ""}${adv ? ` <button class="btn small" type="button" data-act="itemdel" data-who="${who}" data-row="${x.guid}" data-name="${esc(x.name)}" title="Remove this row from the inventory">Remove</button>` : ""}</td></tr>`).join("")}</tbody></table></div></details>`).join("") : ""}</section>`; };
   if (adv) return `<div class="cols two">${["jason", "lucia"].map(card).join("")}</div>`;
-  return dupBanner(js) + `<div class="hint desc"><p>What each character carries.</p><ul><li><b>Pocket items:</b> Max fills Adrenaline, Zombix, first aid and the rest to the game's stack limit</li><li><b>Other items:</b> raises every other item that has a known limit</li><li><b>Tools:</b> tap one to give it (Slim Jim, Key cloner...)</li></ul><p class="foot">Exact amounts and every item row are under Advanced. Experimental: keep your original zip.</p></div>${invCard(js)}
-<div class="cols" style="margin-top:18px">${["jason", "lucia"].map(card).join("")}</div>`;
+  return dupBanner(js) + `<div class="hint desc"><p>What each character carries.</p><ul><li><b>Pocket items:</b> Max fills Adrenaline, Zombix, first aid and the rest to the game's stack limit</li><li><b>Other items:</b> raises every other item that has a known limit</li><li><b>Tools:</b> tap one to give it (Slim Jim, Key cloner...)</li><li><b>Inventory:</b> the most loaded on a PS5 so far is ${G6.ITEM_CAP.toLocaleString("en-US")} entries; near that, deliveries and other actions that need a free row can fail</li></ul><p class="foot">Extra money rows are rows the game never spends from: removing them was tested on a PS5 on 4 Dec 2026. Exact amounts and every item row: switch to Advanced. Experimental: keep your original zip.</p></div>
+<div class="lookgrid">${["jason", "lucia"].map(card).join("")}</div>`;
 }
 /* The cheats grouped as the game's own menu lists them, in its order. Names are matched loosely; the menu's spelling is shown. */
 const CHEAT_GROUPS = [
@@ -3706,11 +3785,11 @@ function pCheats(js) {
   const c = G6.cheats(js);
   if (!c) return '<p class="hint">This save has no cheat trackers to unlock.</p>';
   const done = c.list.filter((x) => x.unlocked && x.trackerDone).length, arrows = { UP: "↑", DOWN: "↓", LEFT: "←", RIGHT: "→" };
-  return `<section class="card wide"><h3>Story cheats: ${done} of ${c.list.length} unlocked</h3><div class="hint desc"><p>Unlocks a cheat the way the game does when you meet its condition. Unlocked cheats show in the pause menu under Progress → Cheats.</p><ul><li>To use one: D-pad Up for the phone, hold L1 + R1, then press the arrows in order</li><li>Super Jump, the 62nd, can't be unlocked yet</li></ul><p class="foot">Cheat list from EizoVoid's GTA-VI-61-CheatCodes-Unlocker (PS5-tested by its author), as used by Save Garage 1.36. Experimental: keep your original zip.</p></div>
+  return `<div class="split"><div class="sidecol"><section class="card"><h3>Story cheats: ${done} of ${c.list.length} unlocked</h3><div class="hint desc"><p>Unlocks a cheat the way the game does when you meet its condition. Unlocked cheats show in the pause menu under Progress → Cheats.</p><ul><li>To use one: D-pad Up for the phone, hold L1 + R1, then press the arrows in order</li><li>Super Jump, the 62nd, can't be unlocked yet</li></ul><p class="foot">Cheat list from EizoVoid's GTA-VI-61-CheatCodes-Unlocker (PS5-tested by its author), as used by Save Garage 1.36. Experimental: keep your original zip.</p></div>
 <div class="warnbox" style="margin:0 0 12px">Using a cheat in game turns off trophies and saving until you restart the game. Unlocking one here doesn't.</div>
 <div class="row">${(() => { const left = c.list.filter((x) => x.known && !(x.unlocked && x.trackerDone)).length, flag = ADV() && !c.storyFlag;
   return `<button class="btn${left ? " primary" : ""}" type="button" data-act="cheatsall"${left || flag ? "" : " disabled"}>${left ? `Unlock all ${left}` : flag ? "Apply story setting" : "✓ All cheats unlocked"}</button>`; })()}${ADV() ? `<label style="margin-left:12px"><input type="checkbox" id="cheatstory"${c.storyFlag ? " checked disabled" : ""}> Also let cheats work before the story ends${c.storyFlag ? " (already on)" : ""}</label>` : ""}</div>
-</section>${cheatGroups(c, arrows)}`;
+</section></div><div class="maincol">${cheatGroups(c, arrows)}</div></div>`;
 }
 const SOON = new Set([]), PARTIAL = {};
 /* Lines whose Complete writes the checklist's own counters and collectible flags rather than playing the content (no
@@ -3722,19 +3801,19 @@ function pComplete(js) {
   const fmt = (l, v) => (v == null ? "—" : l.unit === "$" ? usd(v) : Number(v).toLocaleString("en-US"));
   const items = (l) => { let r = null; try { r = G6.completionItems(js, l.key); } catch (e) {} if (!r || !r.items.length) return "";
     const done = r.items.filter((x) => x.done).length, open = S.compOpen && S.compOpen.has(l.key);
-    return `<details class="citems" data-key="${l.key}"${open ? " open" : ""}><summary>${done} of ${r.items.length} items${r.pickable ? " · tick to complete" : " · view only"}</summary>
+    return `<details class="citems" data-key="${l.key}"${open ? " open" : ""}><summary>${l.done ? `${r.items.length} items · view` : `${done} of ${r.items.length} items${r.pickable ? " · tick to complete" : " · view only"}`}</summary>
 <div class="cgrid">${r.items.map((x) => `<label class="check cit"><input type="checkbox" value="${esc(x.id)}"${x.done ? " checked disabled" : r.pickable ? "" : " disabled"}> ${esc(x.label)}</label>`).join("")}</div>
 ${r.pickable && done < r.items.length ? `<div class="row" style="margin-top:8px"><button class="btn small" type="button" data-act="ctick" data-key="${l.key}" data-v="all">Tick all</button><button class="btn small primary" type="button" data-act="complete1" data-key="${l.key}" data-only="1">Complete ticked</button></div>` : ""}</details>`; };
   const line = (l) => `<div class="cline"><div class="ctop"><span class="cl">${esc(l.label)}</span><span class="num">${l.of ? `${fmt(l, l.shown)} / ${fmt(l, l.of)}` : l.percent != null ? l.percent.toFixed(1) + "%" : "—"}</span>
 <div class="meter"><i style="width:${Math.max(0, Math.min(100, l.percent || 0))}%"></i></div>
 <span>${l.done ? '<span class="dim">done</span>' : l.can ? `<button class="btn small" type="button" data-act="complete1" data-key="${l.key}">Complete</button>` : SOON.has(l.key) ? '<span class="dim">coming soon</span>' : '<span class="dim">play it in game</span>'}</span></div>
 ${COUNTER_NOTE[l.key] && !l.done ? `<span class="dim" style="display:block;font-size:13px">${COUNTER_NOTE[l.key]}</span>` : ""}${items(l)}</div>`;
-  return `<section class="card"><h3>100% completion: ${c.overall == null ? "—" : c.overall.toFixed(2) + "%"}</h3>
+  return `<div class="split"><div class="sidecol"><section class="card"><h3>100% completion: ${c.overall == null ? "—" : c.overall.toFixed(2) + "%"}</h3>
 <div class="hint desc"><p>The game's own 100% checklist, line by line. Complete writes what the game writes when you finish that activity for real, then refreshes the overall figure.</p><ul><li>Open a line to see each item and what this save says about it</li><li>Where a line goes item by item, tick the ones you want and press Complete ticked</li><li>Rewards, trophies and prize money aren't given</li></ul><p class="foot">Ported from Save Garage. Experimental: keep your original zip.</p></div>
-<div class="row"><button class="btn primary" type="button" data-act="completeall"${can.length ? "" : " disabled"}>Complete all ${can.length} available</button>
+<div class="row"><button class="btn${can.length ? " primary" : ""}" type="button" data-act="completeall"${can.length ? "" : " disabled"}>${can.length ? `Complete all ${can.length} available` : "✓ Nothing left the editor can complete"}</button>
 ${ADV() ? `<label class="check" style="margin:0 0 0 8px" title="Only changes whose name the meditations and fence earnings show under on the game's Stats screen; 100% is the same either way">Credit meditations and fence sales to <select id="compchar"><option value="jason">Jason</option><option value="lucia">Lucia</option></select></label>` : ""}</div>${ADV() ? '<p class="hint" style="margin-top:6px">The game also keeps a per-character tally of meditations and money from fence sales. This only picks whose tally they go on; the 100% figure is the same either way.</p>' : ""}</section>
-${(() => { let M; try { M = G6.missedEvents(js); } catch (e) { return ""; } return `<section class="card" style="margin-top:18px"><h3>Missed events</h3><div class="hint desc"><p>Re-offers a time-limited side activity you missed by marking its announcement post read.</p><p class="foot">Method found by eversi1ver on a GTA forum (Save Garage 1.42). Confirmed in game, even on a save past the story.</p></div>${M.map((e) => `<div class="row"><span><b>${esc(e.name)}</b> <span class="dim">· ${esc(e.state)}. ${esc(e.about)}</span></span>${e.state === "missed" ? `<button class="btn small" type="button" data-act="reoffer" data-key="${e.key}">Re-offer</button>` : ""}</div>`).join("")}</section>`; })()}
-<div class="csec">${SECTIONS.map(([name, a, b]) => `<section class="card"><h3>${name}</h3>${c.lines.slice(a, b).map(line).join("")}</section>`).join("")}</div>`;
+${(() => { let M; try { M = G6.missedEvents(js); } catch (e) { return ""; } return `<section class="card"><h3>Missed events</h3><div class="hint desc"><p>Re-offers a time-limited side activity you missed by marking its announcement post read.</p><p class="foot">Method found by eversi1ver on a GTA forum (Save Garage 1.42). Confirmed in game, even on a save past the story.</p></div>${M.map((e) => `<div class="row"><span><b>${esc(e.name)}</b> <span class="dim">· ${esc(e.state)}. ${esc(e.about)}</span></span>${e.state === "missed" ? `<button class="btn small" type="button" data-act="reoffer" data-key="${e.key}">Re-offer</button>` : ""}</div>`).join("")}</section>`; })()}
+</div><div class="maincol"><div class="csec" style="margin:0">${SECTIONS.map(([name, a, b]) => `<section class="card"><h3>${name}</h3>${c.lines.slice(a, b).map(line).join("")}</section>`).join("")}</div></div></div>`;
 }
 function attachCard(js) {
   let W; try { W = G6.weaponParts(js); } catch (e) { return ""; }
@@ -3771,11 +3850,12 @@ ${group(unseen, "unseen", "In the game's files, not yet seen in a save", "Built 
 }
 function pMap(js) {
   const m = G6.mapState(js), left = m.places.filter((p) => !p.done);
-  return `<div class="cardgrid"><section class="card"><h3>Map: ${m.regions} of ${m.total} areas uncovered</h3><div class="hint desc"><p>Reveal adds every map area Save Garage knows: ${m.known} of the map's ${m.total}.</p><ul><li>The 52 named regions and 670 smaller areas seen in real saves</li><li>The rest stay covered until you explore them</li><li>Only adds: nothing you've uncovered changes</li></ul></div>
-${!m.ok ? '<p class="hint">This save\'s map data has an unexpected layout, so it is left alone.</p>' : m.missing ? `<button class="btn primary" type="button" data-act="revealmap">Reveal ${m.missing} areas</button>` : `<p class="dim">Every area the editor knows is already uncovered${m.regions < m.total ? `; the other ${m.total - m.regions} aren't known yet, so explore them in game` : ""}.</p>`}</section>
-<section class="card" style="margin-top:18px"><h3>Places discovered: ${m.places.length - left.length} of ${m.places.length} kinds</h3><div class="hint desc"><p>Marks every location of a kind of place as discovered (shops, banks, gas stations, gyms...), as the game does when you've found them all.</p><p class="foot">Stunts and gang locations have their own features.</p></div>
-<div class="row">${left.length ? `<button class="btn" type="button" data-act="discover">Discover all ${left.length} kinds</button>` : '<span class="dim">All discovered.</span>'}</div>
-<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Places</th><th class="num">Found</th></tr></thead><tbody>${m.places.map((p) => `<tr><td>${esc(p.label)}</td><td class="num">${p.done ? `${p.bits} / ${p.bits}` : `${p.found} / ${p.bits}`}</td></tr>`).join("")}</tbody></table></div></section></div>`;
+  const list = `<div class="places">${(left.length ? left : m.places).map((p) => `<div class="ovl"><span>${esc(p.label)}</span><b>${p.done ? `${p.bits} / ${p.bits}` : `${p.found} / ${p.bits}`}</b></div>`).join("")}</div>`;
+  return `<div class="split"><div class="sidecol"><section class="card"><h3>Map: ${m.regions} of ${m.total} areas uncovered</h3><div class="hint desc"><p>Reveal adds every map area Save Garage knows: ${m.known} of the map's ${m.total}.</p><ul><li>The 52 named regions and 670 smaller areas seen in real saves</li><li>The rest stay covered until you explore them</li><li>Only adds: nothing you've uncovered changes</li></ul></div>
+${!m.ok ? '<p class="hint">This save\'s map data has an unexpected layout, so it is left alone.</p>' : m.missing ? `<button class="btn primary" type="button" data-act="revealmap">Reveal ${m.missing} areas</button>` : `<p class="dim">Every area the editor knows is already uncovered${m.regions < m.total ? `; the other ${m.total - m.regions} aren't known yet, so explore them in game` : ""}.</p>`}</section></div>
+<div class="maincol"><section class="card"><h3>Places discovered: ${m.places.length - left.length} of ${m.places.length} kinds</h3><div class="hint desc"><p>Marks every location of a kind of place as discovered (shops, banks, gas stations, gyms...), as the game does when you've found them all.</p><p class="foot">Stunts and gang locations have their own features.</p></div>
+<div class="row">${left.length ? `<button class="btn primary" type="button" data-act="discover">Discover all ${left.length} kinds</button>` : '<button class="btn" type="button" disabled>✓ All discovered</button>'}</div>
+${left.length ? `<h4 class="gh">Not all found yet</h4>${list}` : `<details data-key="map-places"><summary>See all ${m.places.length} kinds</summary>${list}</details>`}</section></div></div>`;
 }
 function stashCard(js) {
   const s = G6.stash(js);
@@ -3799,7 +3879,7 @@ function pPeople(js) {
     : `<tr><td colspan="3" class="dim" style="font-size:13px">Current health is only stored for the character the save was made as (${other}).</td></tr>`; })()}</tbody></table>
 <table style="margin-top:12px"><thead><tr><th>Level</th><th class="num">Now</th><th>${maxCatBtn(js, c.key, "levels")}</th></tr></thead><tbody>${c.levels.map((x) => `<tr><td>${x.label}</td><td class="num">${x.value == null ? "—" : x.value + 1} / ${x.max + 1}</td><td>${x.ok ? `<select data-act="level" data-who="${c.key}" data-key="${x.key}" aria-label="${x.label} level">${opt(x.key === "muscle" && c.key === "jason" && !DANGER() ? Math.min(x.max, 3) : x.max, x.value)}</select>` : ""}</td></tr>`).join("")}</tbody></table>${c.key === "jason" && !DANGER() ? `<p class="hint">Levels count from 1, as in game. Jason’s strength stops at 4 of 5 here: a player’s Jason set to 5 got stuck there (danger mode allows it).</p>` : ""}
 ${p && p.ok ? `<div class="row" style="margin-top:12px"><button class="btn small" type="button" data-act="meter" data-who="${c.key}"${p.meter >= 100 ? " disabled" : ""}>Special meter ${p.meter} → 100</button><button class="btn small" type="button" data-act="skills" data-who="${c.key}"${Math.min(...p.skills) >= 99 ? " disabled" : ""}>Skills ${Math.min(...p.skills)} → 99</button></div>
-${(() => { const v = G6.vestState(js, c.key); return v === "can_add" ? `<button class="btn small" type="button" data-act="vest" data-who="${c.key}">Put on vest (150 armour)</button>` : v === "no_vest" ? '<span class="dim">No armour vest in the wardrobe yet.</span>' : ""; })()}
+${(() => { const v = G6.vestState(js, c.key); return v === "can_add" ? `<button class="btn small" type="button" data-act="vest" data-who="${c.key}">Put on vest (150 armor)</button>` : v === "no_vest" ? '<span class="dim">No armour vest in the wardrobe yet.</span>' : ""; })()}
 ${ADV() ? `<label class="check">Criminal profile (−100 to 0.25) <input class="q" data-act="profile" data-who="${c.key}" value="${p.profile}" inputmode="decimal"></label>` : ""}` : ""}</section>`; };
   const todo = maxCharsPlan(js).length;
   return `<section class="card wide maxall"><div><h3 style="margin:0">Max both characters</h3><div class="hint desc" style="margin:4px 0 0"><p>Every bar to 100, every level to the top, special meter and skills full, the vest on and current health 250, for Jason and Lucia at once.</p></div></div><button class="btn${todo ? " primary" : ""}" type="button" data-act="maxchars"${todo ? "" : " disabled"}>${todo ? `Max everything (${todo} to do)` : "✓ Everything maxed"}</button></section><div class="cols">${ch.map(card).join("")}</div>
@@ -3811,36 +3891,35 @@ ${(() => { const L = G6.location(js); if (!L || !ADV()) return ""; const P = [["
 ${L.editable ? `<div class="row"><label class="check">x <input class="q" id="locx" value="${L.spawn.x}" inputmode="decimal"></label><label class="check">y <input class="q" id="locy" value="${L.spawn.y}" inputmode="decimal"></label><label class="check">z <input class="q" id="locz" value="${L.spawn.z}" inputmode="decimal"></label><button class="btn small" type="button" data-act="loc">Set location</button></div>
 <div class="row">${P.map(([n, v]) => `<button class="btn small" type="button" data-act="locpreset" data-xyz="${v}">${esc(n)}</button>`).join("")}</div>` : `<p class="dim">Can't be moved in this file: ${esc(L.why)}.</p>`}</div>`; })()}
 ${(() => { const g = G6.gyms(js), left = g.filter((x) => !x.owned); return `<p style="margin:12px 0 4px">Gym memberships: ${g.length - left.length} of ${g.length}${left.length ? ` <button class="btn small" type="button" data-act="gyms">Add ${left.length}</button>` : ""}</p><p class="hint">Ajax and Dynamix memberships have been seen in real saves; the other six are named from the game's text.</p>`; })()}
-<div class="row"><button class="btn small" type="button" data-act="armour"${w.armour >= w.armourMax ? " disabled" : ""}>Armour ${Math.round(w.armour)} / ${Math.round(w.armourMax)} → full</button></div></section>` + toolsCard(js);
-}
-function wardrobeCard(js) {
-  let C, O; try { C = G6.clothes(js); O = G6.outfits(js); } catch (e) { return ""; }
-  const nm = (w) => (w === "lucia" ? "Lucia" : "Jason");
-  const cl = jl(C.filter((c) => c.readable), (c) => c.who).map((c) => `<section class="card"><h3>${nm(c.who)}: ${c.catalogue - c.missing} of ${c.catalogue} catalogue garments</h3>
-<div class="scroll"><table><thead><tr><th>Group</th><th class="num">Owned</th><th></th></tr></thead><tbody>${c.groups.map((g) => `<tr><td>${esc(g.group)}</td><td class="num">${g.owned} / ${g.total}</td><td>${g.owned < g.total ? `<button class="btn small" type="button" data-act="garments" data-who="${c.who}" data-group="${esc(g.group)}">Add ${g.total - g.owned}</button>` : '<span class="dim">all</span>'}</td></tr>`).join("")}</tbody></table></div>
-${c.missing ? `<div class="row"><button class="btn" type="button" data-act="garments" data-who="${c.who}" data-group="all">Add all ${c.missing}</button></div>` : ""}</section>`).join("");
-  const of = jl(O.filter((o) => o.readable), (o) => o.who).map((o) => `<section class="card"><h3>${nm(o.who)}: outfits</h3><div class="row"><select id="ofslot-${o.who}" aria-label="Outfit slot">${o.list.map((x) => `<option value="${x.key}"${x.active ? " selected" : ""}>Slot ${x.i + 1}${x.active ? " (worn)" : ""} · ${x.kits} pieces</option>`).join("")}</select>
-<select id="ofpreset-${o.who}" aria-label="Outfit to put in it">${o.presets.map((p) => `<option value="${p.n}">${esc(p.name || "Outfit from a story save")}${p.detail ? " – " + esc(p.detail) : ""} (${p.kits})</option>`).join("")}</select>
-<label class="check"><input type="checkbox" id="ofwear-${o.who}" checked> wear it</label><button class="btn" type="button" data-act="outfit" data-who="${o.who}">Set outfit</button></div>
-${(() => { const n = G6.upperWorn(js, o.who); return `<div class="row" style="margin-top:10px">${n ? `<button class="btn" type="button" data-act="barechest" data-who="${o.who}">Bare chest (take off ${n} top piece${n === 1 ? "" : "s"})</button>` : '<span class="dim">Bare chest: nothing on top in the worn outfit.</span>'}</div>`; })()}</section>`).join("");
-  const nm2 = (w) => (w === "lucia" ? "Lucia" : "Jason");
-  const piece = (who, which, P, label) => `<div style="margin-top:10px"><p><b>${label}:</b> ${P.on.length ? P.on.map((x) => `<span class="chip t">${esc(x.name)}</span> <span class="dim">${esc(x.detail)}</span>`).join(" ") : '<span class="dim">nothing</span>'}</p>
-<div class="row">${P.list.length ? `<select id="uw-${who}-${which}" aria-label="${label} for ${nm2(who)}">${[...new Set(P.list.map((x) => x.name))].map((n) => `<optgroup label="${esc(n)}">${P.list.filter((x) => x.name === n).map((x) => `<option value="${x.item}">${esc(x.name)} · ${esc(x.detail)}${x.owned ? " · owned" : ""}</option>`).join("")}</optgroup>`).join("")}</select><button class="btn small" type="button" data-act="uwear" data-who="${who}" data-which="${which}">Wear this</button>` : '<span class="dim">none in the catalogue</span>'}${P.on.length ? `<button class="btn small" type="button" data-act="uoff" data-who="${who}" data-which="${which}">Take it off</button>` : ""}</div></div>`;
-  const U = ["jason", "lucia"].map((w) => { try { return [w, G6.underwear(js, w)]; } catch (e) { return [w, null]; } }).filter((x) => x[1]);
-  const bra = U.length ? `<section class="card"><h3>Underwear</h3><div class="hint desc"><p>Each character has two underwear slots, separate from clothes. A shirt or pants never replaces them.</p><ul><li><b>Top:</b> bras, bikini tops, sports tops</li><li><b>Bottom:</b> thongs, G-strings, bikini bottoms, tights</li><li><b>Wear this</b> swaps that slot of the outfit being worn; <b>Take it off</b> empties it</li></ul><p class="foot">Many of the game's own outfits list none. Jason's catalogue is small: his everyday underwear is probably part of the unnamed body pieces. Not tried in game yet; keep your original zip.</p></div>
-<div class="cols">${U.map(([w, u]) => `<div><h3 style="font-size:15px">${nm2(w)}${u.topOn ? ' <span class="dim" style="font-size:15px">· has a top on</span>' : ""}</h3>${piece(w, "top", u.top, "Top")}${piece(w, "bottom", u.bottom, "Bottom")}</div>`).join("")}</div></section>` : "";
-  return bra + `<div class="hint desc"><p><b>Wardrobe.</b> Adds garments to the closet the way the game adds a bought one, and fills a saved outfit slot with a whole outfit from a game-written save.</p><ul><li><b>Bare chest</b> takes off tops, jackets, one-pieces and armor; underwear stays (use the Underwear card)</li><li>${C.reduce((n, c) => n + c.catalogue, 0).toLocaleString("en-US")} garments from 25 story saves, offered group by group as well as all at once</li></ul><p class="foot">Catalogue from Neon Tide's research. Changing the worn outfit isn't confirmed in game yet. Experimental: keep your original zip.</p></div>
-<div class="cols" style="margin-top:12px">${cl}</div><div class="cols" style="margin-top:12px">${of}</div><div style="height:18px"></div>`;
+<div class="row"><button class="btn small" type="button" data-act="armour"${w.armour >= w.armourMax ? " disabled" : ""}>Armor ${Math.round(w.armour)} / ${Math.round(w.armourMax)} → full</button></div></section>` + toolsCard(js);
 }
 function pLook(js) {
-  const L = G6.looks(js), W = G6.wearing(js);
+  const L = G6.looks(js), W = G6.wearing(js), nm = (w) => (w === "lucia" ? "Lucia" : "Jason");
   if (!L.length) return '<p class="hint">No appearance data in this file.</p>';
-  const wear = `<h3>Wearing now</h3><div class="hint desc"><p>Exactly what each character has on. Take off removes that piece from the outfit being worn, as the game does.</p><p class="foot">Pieces not identified yet are often part of the body set; taking those off is untested. Keep your original zip.</p></div><div class="cols">${W.map((c) => `<section class="card"><h3>${esc(titleCase(c.who))}</h3>${c.items.length ? `<div class="scroll"><table><thead><tr><th>Item</th><th>Kind</th><th>ID</th><th></th></tr></thead><tbody>${c.items.map((i) => `<tr><td>${i.label || cname(i.garment) ? esc(i.label || cname(i.garment)) : '<span class="dim">not identified yet</span>'}</td><td>${esc(i.group)}</td><td class="mono">${G6.hex8(i.garment)}</td><td>${c.id ? `<button class="btn small" type="button" data-act="takeoff" data-who="${c.id}" data-item="${i.garment}">Take off</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : '<p class="hint">Nothing listed.</p>'}</section>`).join("")}</div>`;
-  const slots = `<details style="margin-top:18px"><summary>Remembered accessories (${L[0].slots.length} slots, not necessarily worn)</summary><p class="hint">Hats, glasses and similar pieces the game keeps on hand. An item here can be off: Jason's sunglasses stay in slot 2 after he takes them off.</p><div class="cols">${L.map((c) => `<section class="card"><h3>${esc(titleCase(c.who))}</h3><div class="scroll"><table><thead><tr><th class="num">Slot</th><th>Item</th><th>Layers</th><th>Flags</th></tr></thead><tbody>${c.slots.map((s) => {
+  let C = [], O = []; try { C = G6.clothes(js); O = G6.outfits(js); } catch (e) {}
+  const total = C.reduce((n, c) => n + c.catalogue, 0);
+  const catCard = (c) => { const todo = c.groups.filter((g) => g.owned < g.total), done = c.groups.filter((g) => g.owned >= g.total);
+    const tr = (g) => `<tr><td>${esc(g.group)}</td><td class="num">${g.owned} / ${g.total}</td><td>${g.owned < g.total ? `<button class="btn small" type="button" data-act="garments" data-who="${c.who}" data-group="${esc(g.group)}">Add ${g.total - g.owned}</button>` : '<span class="dim">all</span>'}</td></tr>`;
+    return `<section class="card"><h3>${nm(c.who)}: ${c.catalogue - c.missing} of ${c.catalogue} catalog garments</h3>
+${todo.length ? `<div class="scroll"><table><thead><tr><th>Group</th><th class="num">Owned</th><th></th></tr></thead><tbody>${todo.map(tr).join("")}</tbody></table></div><div class="row"><button class="btn primary" type="button" data-act="garments" data-who="${c.who}" data-group="all">Add all ${c.missing}</button></div>` : '<button class="btn" type="button" disabled>✓ Every catalog garment owned</button>'}
+${done.length ? `<details data-key="look-done-${c.who}"><summary>${plural(done.length, "group")} complete</summary><div class="scroll"><table><tbody>${done.map(tr).join("")}</tbody></table></div></details>` : ""}</section>`; };
+  const ofCard = (o) => `<section class="card"><h3>${nm(o.who)}: outfits</h3><div class="row"><select id="ofslot-${o.who}" aria-label="Outfit slot for ${nm(o.who)}">${o.list.map((x) => `<option value="${x.key}"${x.active ? " selected" : ""}>Slot ${x.i + 1}${x.active ? " (worn)" : ""} · ${x.kits} pieces</option>`).join("")}</select>
+<select id="ofpreset-${o.who}" aria-label="Outfit to put in it">${o.presets.map((p) => `<option value="${p.n}">${esc(p.name || "Outfit from a story save")}${p.detail ? " – " + esc(p.detail) : ""} (${p.kits})</option>`).join("")}</select></div>
+<div class="row"><label class="check" style="margin:0"><input type="checkbox" id="ofwear-${o.who}" checked> wear it</label><button class="btn" type="button" data-act="outfit" data-who="${o.who}">Set outfit</button></div>
+${(() => { const n = G6.upperWorn(js, o.who); return `<div class="row" style="margin-top:10px">${n ? `<button class="btn" type="button" data-act="barechest" data-who="${o.who}">Bare chest (take off ${plural(n, "top piece")})</button>` : '<span class="dim">Bare chest: nothing on top in the worn outfit.</span>'}</div>`; })()}</section>`;
+  const piece = (who, which, P, label) => `<div style="margin-top:10px"><p style="margin:0 0 4px"><b>${label}:</b> ${P.on.length ? P.on.map((x) => `<span class="chip t">${esc(x.name)}</span> <span class="dim">${esc(x.detail)}</span>`).join(" ") : '<span class="dim">nothing</span>'}</p>
+<div class="row" style="margin-top:4px">${P.list.length ? `<select id="uw-${who}-${which}" aria-label="${label} for ${nm(who)}">${[...new Set(P.list.map((x) => x.name))].map((n) => `<optgroup label="${esc(n)}">${P.list.filter((x) => x.name === n).map((x) => `<option value="${x.item}">${esc(x.name)} · ${esc(x.detail)}${x.owned ? " · owned" : ""}</option>`).join("")}</optgroup>`).join("")}</select><button class="btn small" type="button" data-act="uwear" data-who="${who}" data-which="${which}">Wear this</button>` : '<span class="dim">none in the catalog</span>'}${P.on.length ? `<button class="btn small" type="button" data-act="uoff" data-who="${who}" data-which="${which}">Take it off</button>` : ""}</div></div>`;
+  const uwCard = (w) => { let u = null; try { u = G6.underwear(js, w); } catch (e) {} return u ? `<section class="card"><h3>${nm(w)}: underwear</h3>${piece(w, "top", u.top, "Top")}${piece(w, "bottom", u.bottom, "Bottom")}</section>` : ""; };
+  const wearCard = (w) => { const c = W.find((x) => String(x.who).toLowerCase().includes(w)); if (!c) return "";
+    return `<section class="card"><h3>${nm(w)}: wearing now</h3>${c.items.length ? `<div class="scroll"><table><thead><tr><th>Item</th><th>Kind</th>${ADV() ? "<th>ID</th>" : ""}<th></th></tr></thead><tbody>${c.items.map((i) => `<tr><td>${i.label || cname(i.garment) ? esc(i.label || cname(i.garment)) : '<span class="dim">not identified yet</span>'}</td><td>${esc(i.group)}</td>${ADV() ? `<td class="mono nowrap">${G6.hex8(i.garment)}</td>` : ""}<td>${c.id ? `<button class="btn small" type="button" data-act="takeoff" data-who="${c.id}" data-item="${i.garment}">Take off</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : '<p class="hint">Nothing listed.</p>'}</section>`; };
+  const col = (w) => { const c = C.find((x) => x.who === w && x.readable), o = O.find((x) => x.who === w && x.readable);
+    return `<div class="lookcol">${c ? catCard(c) : ""}${o ? ofCard(o) : ""}${uwCard(w)}${wearCard(w)}</div>`; };
+  const slots = `<details style="margin-top:4px" class="wide" data-key="look-slots"><summary>Remembered accessories (${L[0].slots.length} slots, not necessarily worn)</summary><p class="hint">Hats, glasses and similar pieces the game keeps on hand. An item here can be off: Jason's sunglasses stay in slot 2 after he takes them off.</p><div class="cols two">${L.map((c) => `<section class="card"><h3>${esc(titleCase(c.who))}</h3><div class="scroll"><table><thead><tr><th class="num">Slot</th><th>Item</th><th>Layers</th><th>Flags</th></tr></thead><tbody>${c.slots.map((s) => {
     const named = s.layers.filter((l) => !l.startsWith("0x")), other = s.layers.length - named.length, g = s.garment ? parseInt(s.garment, 16) >>> 0 : 0;
-    return `<tr><td class="num">${s.slot + 1}</td><td>${s.garment ? `${cname(g) ? esc(cname(g)) + "<br>" : ""}<span class="mono">${esc(s.garment)}</span>` : '<span class="dim">empty</span>'}</td><td>${named.map((l) => `<span class="chip">${esc(l)}</span>`).join("")}${other ? `<span class="dim">${named.length ? "+" : ""}${other}</span>` : ""}</td><td>${s.tags.map((x) => `<span class="chip t">${esc(x.replace(/_/g, " "))}</span>`).join("")}</td></tr>`;
+    return `<tr><td class="num">${s.slot + 1}</td><td>${s.garment ? `${cname(g) ? esc(cname(g)) + "<br>" : ""}<span class="mono nowrap">${esc(s.garment)}</span>` : '<span class="dim">empty</span>'}</td><td>${named.map((l) => `<span class="chip">${esc(l)}</span>`).join("")}${other ? `<span class="dim">${named.length ? "+" : ""}${other}</span>` : ""}</td><td>${s.tags.map((x) => `<span class="chip t">${esc(x.replace(/_/g, " "))}</span>`).join("")}</td></tr>`;
   }).join("")}</tbody></table></div></section>`).join("")}</div></details>`;
-  return wardrobeCard(js) + wear + slots;
+  return `<div class="hint desc wide"><p>Each character's closet, saved outfits, underwear and what they have on now. Garments are added the way the game adds a bought one.</p><ul><li><b>Outfits:</b> fill a saved slot with a whole outfit from a game-written save; <b>Bare chest</b> takes off tops, jackets, one-pieces and armor</li><li><b>Underwear:</b> a top and a bottom slot, separate from clothes; a shirt or pants never replaces them</li><li><b>Wearing now:</b> Take off removes that piece from the outfit being worn, as the game does</li></ul><p class="foot">Catalog: ${total.toLocaleString("en-US")} garments from 25 story saves (Neon Tide's research). Changing the worn outfit, underwear and unidentified pieces isn't confirmed in game yet; Jason's everyday underwear is probably part of his body pieces. Experimental: keep your original zip.</p></div>
+<div class="lookgrid">${col("jason")}${col("lucia")}</div>${slots}`;
 }
 
 function stOpts() { const L = G6.standouts().filter((x) => x.ok); return `<optgroup label="Standout vehicles (${L.length} of 280; ★ = real parts known, others may look stock)">${L.map((x) => `<option value="${x.model}|${x.parts ? "special" : "preset"}:${x.preset}" title="${esc(x.about)}">${esc(x.name)}${x.parts ? " ★ real look" : ""} · ${esc((G6.car(G6.joaat(x.model)) || { name: x.model }).name)}</option>`).join("")}</optgroup>`; }
@@ -3862,7 +3941,7 @@ function addCarCard(js, G, V, O) {
   const places = [`<option value="outside">Outside, for Jason (My Vehicles)</option>`].concat(G.map((g) => `<option value="${g.hash}"${taken.has(g.hash) ? " disabled" : ""}>${esc(g.name)}${taken.has(g.hash) ? " (occupied)" : ""}</option>`));
   const copy = cars.filter((c) => c.source === "copy"), built = cars.filter((c) => c.source === "build");
   const opt = (c) => `<option value="${c.id}">${esc(c.name)}${c.source === "build" ? (c.air ? " (aircraft)" : "") + (c.tested ? "" : " (untested)") : ""}</option>`;
-  return `<section class="card" style="margin-top:18px"><h3><img class="badge" src="${CAR_BADGE}" alt="">Add a vehicle</h3><div class="hint desc"><p>${cars.length} vehicles to pick from. This save has ${V.length} vehicle${V.length === 1 ? "" : "s"} and ${G.length} garage${G.length === 1 ? "" : "s"} (one car each).</p><ul><li><b>Copied:</b> real records from game-written saves, plate and look included</li><li><b>Built:</b> made from the model's stock configuration, with a fresh VC plate and a full tank</li><li><b>Untested</b> (heavy, military, emergency, aircraft): not confirmed on a PS5</li><li>Aircraft show in the phone as "Flying ...": order them somewhere wide open, one at a time</li></ul><p class="foot">Garlic notes the phone lists up to 40${V.length >= 40 ? ", so more may not show up in game" : ""}. Built specs from SaveRift and the HTOS-web native catalogue. Experimental: keep your original zip.</p></div><div class="row"><select id="addcar" aria-label="Vehicle to add"><optgroup label="Copied from real saves (${copy.length})">${copy.map(opt).join("")}</optgroup><optgroup label="Built from stock configuration (${built.length})">${built.map(opt).join("")}</optgroup>${stOpts()}</select><select id="addver" aria-label="Version">${verOpts(cars[0])}</select><select id="addcarto" aria-label="Where to put it">${places.join("")}</select><button class="btn primary" type="button" data-act="addcar">Add vehicle</button></div></section>`;
+  return `<section class="card" style="margin-top:18px"><h3><img class="badge" src="${CAR_BADGE}" alt="">Add a vehicle</h3><div class="hint desc"><p>${cars.length} vehicles to pick from. This save has ${V.length} vehicle${V.length === 1 ? "" : "s"} and ${G.length} garage${G.length === 1 ? "" : "s"} (one car each).</p><ul><li><b>Copied:</b> real records from game-written saves, plate and look included</li><li><b>Built:</b> made from the model's stock configuration, with a fresh VC plate and a full tank</li><li><b>Untested</b> (heavy, military, emergency, aircraft): not confirmed on a PS5</li><li>Aircraft show in the phone as "Flying ...": order them somewhere wide open, one at a time</li></ul><p class="foot">Garlic notes the phone lists up to 40${V.length >= 40 ? ", so more may not show up in game" : ""}. Built specs from SaveRift and the HTOS-web native catalog. Experimental: keep your original zip.</p></div><div class="row"><select id="addcar" aria-label="Vehicle to add"><optgroup label="Copied from real saves (${copy.length})">${copy.map(opt).join("")}</optgroup><optgroup label="Built from stock configuration (${built.length})">${built.map(opt).join("")}</optgroup>${stOpts()}</select><select id="addver" aria-label="Version">${verOpts(cars[0])}</select><select id="addcarto" aria-label="Where to put it">${places.join("")}</select><button class="btn primary" type="button" data-act="addcar">Add vehicle</button></div></section>`;
 }
 /* What players call a car: the real car each model is based on (Supercar Blondie's GTA VI list, GTABase, guides) and
    nicknames for one-off versions. Shown next to names and searchable in the vehicle menus. */
@@ -4009,8 +4088,11 @@ function accessCard(js) {
 /* The game's per-vehicle Progress stats (top speed, distance, time driven), shown as the game shows them. */
 let VST = {};
 const fmtDur = (ms) => { const t = Math.round(ms / 1000), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s2 = t % 60; return h ? `${h} h ${m} min` : m ? `${m} min${s2 ? ` ${s2} s` : ""}` : `${s2} s`; };
-function vstatLine(id) { const x = id && VST[id]; if (!x) return "";
-  return [x.top ? `${(x.top / 1.609344).toFixed(2)} mph top` : "", x.dist ? `${(x.dist / 1609.344).toFixed(2)} mi` : "", x.time ? fmtDur(x.time) : ""].filter(Boolean).join(" · "); }
+function vstatLine(id) { const x = id && VST[id]; if (!x || !(x.dist >= 161)) return "";
+  return [x.top ? `${(x.top / 1.609344).toFixed(1)} mph top speed` : "", `${(x.dist / 1609.344).toFixed(1)} mi driven`, x.time ? `${fmtDur(x.time)} behind the wheel` : ""].filter(Boolean).join(" · "); }
+/* The game's Progress › Vehicles figures. They're kept per base model, so every car of a model shows the same ones. */
+function vstatBox(v) { const x = v.car && VST[v.car.id]; if (!x || !(x.dist >= 161)) return "<span></span>";
+  return `<div class="vstats" title="From the game's Progress › Vehicles screen. The game keeps these per model, not per car."><small>Progress stats, all ${esc(v.car.name)}s</small>${x.top ? `<span><b>${(x.top / 1.609344).toFixed(1)} mph</b> top speed</span>` : ""}<span><b>${(x.dist / 1609.344).toFixed(1)} mi</b> driven${x.time ? ` · <b>${fmtDur(x.time)}</b>` : ""}</span></div>`; }
 function pVehicles(js) {
   try { VST = G6.vehicleStats(js); } catch (e) { VST = {}; }
   const V = G6.vehicles(js), GL = G6.garageList(js), G = GL.filter((g) => g.owned), O = G6.ownedWithoutRecord(js), plates = {};
@@ -4019,19 +4101,19 @@ function pVehicles(js) {
   const dup = V.some((v) => v.plate && plates[v.plate] > 1), guess = V.some((v) => v.car && !v.car.sure);
   const slots = G6.stats(js).filter((s) => BRANDS.has(s.field)), act = {};
   slots.forEach((s) => { if (s.value) act[s.field] = Math.max(act[s.field] || 0, Number(s.value)); });
-  const who = (v) => (!v.owned ? "" : v.whoHash === 0xffffffff ? "garage" : v.who ? esc(v.who.replace("player_", "").replace(/^./, (x) => x.toUpperCase())) : "anyone");
+  const who = (v) => (!v.owned ? "" : v.whoHash === 0xffffffff ? "garage" : v.who ? esc(v.who.replace("player_", "").replace(/^./, (x) => x.toUpperCase())) : "either character");
   const carName = (c, h) => (c ? `${esc(c.name)}${c.sure ? "" : '<span class="dim" title="Name from the SaveRift catalog">*</span>'}${AKA[c.id] ? ` <span class="dim" style="font-weight:400">${esc(AKA[c.id])}</span>` : ""}` : `<span class="mono">${h ? G6.hex8(h) : "unknown"}</span>`);
   const isP = (v) => P && P.n === v.n;
   const lookCache = new Map(), look = (v) => lookCache.get(v.n) || (lookCache.set(v.n, lookRaw(v)), lookCache.get(v.n));
   const lookRaw = (v) => { if (!v.owned) return { chip: v.special ? `<span class="chip t">custom: ${esc(v.special.name)}${AKA_VERSION[v.special.name] ? ` · ${esc(AKA_VERSION[v.special.name])}` : ""}</span>` : "", n: 0 };
     let c = { rows: [], inv: null }; try { c = G6.carParts(js, v.n); } catch (e) {}
     const n = c.rows.length, own = v.car ? v.car.id : "", foreign = c.inv ? c.rows.filter((r) => { const sl = G6.name(c.inv.slot(r)) || ""; return sl.startsWith("slotid_vmod_") && own && !sl.includes(`_${own}_`); }).length : 0;
-    const chip = foreign ? `<span class="chip warn" title="Mod-shop parts that belong to a different model, left over from a swap: the game may paint or fit this car with them">${foreign} parts from another model</span>`
+    const chip = foreign ? `<span class="chip warn" title="Mod-shop parts that belong to a different model, left over from a swap: the game may paint or fit this car with them">${plural(foreign, "part")} from another model</span>`
       : v.special ? `<span class="chip t" title="${esc(v.special.about)}">custom: ${esc(v.special.name)}${AKA_VERSION[v.special.name] ? ` · ${esc(AKA_VERSION[v.special.name])}` : ""}</span>${n ? ` <span class="chip">${n} mod-shop parts</span>` : ""}` : n ? `<span class="chip t">custom: ${n} mod-shop parts</span>` : '<span class="chip">stock</span>';
     return { chip, n, foreign }; };
   const row = (v) => `<div class="vcar${isP(v) ? " prim" : ""}">
 <button type="button" class="star${isP(v) ? " on" : ""}" data-act="primary" data-n="${v.n}"${isP(v) || !P || P.n < 0 ? " disabled" : ""} title="${isP(v) ? "The story's primary car" : !P || P.n < 0 ? "No story car in this save" : "Copy this car into the story car's place"}" aria-label="${isP(v) ? "Primary story car" : "Make primary story car"}">${isP(v) ? "★" : "☆"}</button>
-<div class="vname">${carIcon(v)}<b>${carName(v.car, v.modelHash)}</b> ${look(v).chip}${v.owned ? "" : ' <span class="chip">not registered: won\'t stay</span>'}${v.damage ? ' <span class="chip">damaged</span>' : ""}${plates[v.plate] > 1 ? ' <span class="chip t">duplicate</span>' : ""}<br><span class="dim">${esc(v.car ? v.car.cls : "")}${who(v) ? ` · ${who(v)}` : ""}</span>${vstatLine(v.car && v.car.id) ? `<br><span class="vstat" title="This model's Progress stats: top speed, distance and time driven">🏁 ${esc(vstatLine(v.car.id))}</span>` : ""}</div>
+<div class="vname">${carIcon(v)}<b>${carName(v.car, v.modelHash)}</b> ${look(v).chip}${v.owned ? "" : ' <span class="chip">not registered: won\'t stay</span>'}${v.damage ? ' <span class="chip">damaged</span>' : ""}${plates[v.plate] > 1 ? ' <span class="chip t">duplicate</span>' : ""}<br><span class="dim">${esc(v.car ? v.car.cls : "")}${who(v) ? ` · ${who(v)}` : ""}</span></div>${vstatBox(v)}
 <label class="vplate"><span class="dim">Plate</span><span class="mono">${esc(v.plate.replace(/\s+/g, " ").trim() || "—")}</span><button type="button" class="btn small" data-tab="plates" style="margin-top:2px">Edit in Plates</button></label>
 <details class="vact"><summary>Actions</summary>
 ${v.owned ? `<div class="row">${vcat("swap", `sw-${v.n}`)}<select id="sw-${v.n}" class="lazy" data-opts="swap" aria-label="Swap this car for"><option>Loading…</option></select><button class="btn small" type="button" data-act="swapcar" data-n="${v.n}">Swap in</button></div><p class="hint">Turns this car into another model or a standout, keeping its plate, spot and registration.</p>` : ""}
@@ -4066,7 +4148,7 @@ ${O.length ? `<p><b>Owned, without a saved record:</b> ${O.map((o) => `${o.car ?
 }
 
 function plateNotes(v) {
-  return v.special ? "In game this standout shows its own plate; the game rewrites this one." : v.owned ? "Edits on registered cars haven't shown in game yet." : G6.plateReverts(v.plate) ? "Shows its registered plate in game." : "";
+  return v.special ? "Game rewrites it" : v.owned ? "Untested in game" : G6.plateReverts(v.plate) ? "Shows registered plate" : "";
 }
 /* What a typed plate will be written as (the engine splits 6 characters into 3 + 3), for showing in the field. */
 function plateShown(t) { const u = String(t).toUpperCase().replace(/\s+/g, " ").trim(); try { return G6.plateLayout(u).replace(/\s+/g, " ").trim(); } catch (e) { return u; } }
@@ -4074,14 +4156,17 @@ function plateCheck(t) { if (!t.trim()) return "Empty"; try { G6.plateLayout(t);
 function pPlates(js) {
   const V = G6.vehicles(js), st = S.plates || (S.plates = {}), staged = Object.keys(st).length;
   const bad = Object.entries(st).filter(([, t]) => plateCheck(t)).length;
-  const row = (v) => { const cur = v.plate.replace(/\s+/g, " ").trim(), want = st[v.n], err = want != null ? plateCheck(want) : "";
-    return `<tr><td>${carIcon(v)}<b>${v.car ? esc(v.car.name) : "Unknown model"}</b><span class="pnote">${esc(v.where || "")}</span></td><td class="mono">${esc(cur || "—")}</td>
-<td><input class="q plate${want != null ? " staged" : ""}" maxlength="8" data-act="pstage" data-n="${v.n}" aria-label="New plate for vehicle ${v.n + 1}" value="${esc(want != null ? want : cur)}">${err ? `<span class="perr">${esc(err)}</span>` : ""}</td><td><span class="pnote">${esc(plateNotes(v))}</span></td></tr>`; };
-  return `<section class="card"><h3>Plates</h3><div class="hint desc"><p>Type new plates below, or fill every car at once, then press Apply. Nothing is written until you apply.</p><p class="foot">A plate is up to 3 characters, a space, then exactly 3 (like LUC 123); the game drops anything else.</p></div>
-<div class="row"><input class="q plate" id="pall" maxlength="8" placeholder="ABC 123" aria-label="Plate for every car"><button class="btn" type="button" data-act="pallstage">Fill every car</button><button class="btn" type="button" data-act="pclear"${staged ? "" : " disabled"}>Clear changes</button><button class="btn primary" type="button" data-act="papply"${staged && !bad ? "" : " disabled"}>Apply ${staged} plate change${staged === 1 ? "" : "s"}</button></div>
+  const nat = (a, b) => String(a).localeCompare(String(b), "en", { numeric: true });
+  const order = V.slice().sort((a, b) => (!a.garage === !b.garage ? nat(a.where || "", b.where || "") : a.garage ? 1 : -1));
+  const row = (v) => { const cur = v.plate.replace(/\s+/g, " ").trim(), want = st[v.n], err = want != null ? plateCheck(want) : "", nt = plateNotes(v);
+    return `<tr><td>${carIcon(v)}<b>${v.car ? esc(v.car.name) : "Unknown model"}</b></td><td class="ploc">${esc(v.where || "")}</td>
+<td><input class="q plate${want != null ? " staged" : ""}" maxlength="8" data-act="pstage" data-n="${v.n}" aria-label="New plate for ${esc(v.car ? v.car.name : "vehicle " + (v.n + 1))}" value="${esc(want != null ? want : cur)}">${want != null && want !== cur ? `<span class="pwas">was ${esc(cur || "—")}</span>` : ""}${err ? `<span class="perr">${esc(err)}</span>` : ""}</td><td>${nt ? `<span class="tag">${esc(nt)}</span>` : ""}</td></tr>`; };
+  return `<div class="split"><div class="sidecol"><section class="card"><h3>Plates</h3><div class="hint desc"><p>Type new plates in the table, or fill every car at once, then press Apply. Nothing is written until you apply.</p><ul><li><b>Game rewrites it:</b> a standout shows its own plate in game</li><li><b>Untested in game:</b> edits on registered cars haven't shown yet</li><li><b>Shows registered plate:</b> the game shows the car's registered plate instead</li></ul><p class="foot">A plate is up to 3 characters, a space, then exactly 3 (like LUC 123); the game drops anything else.</p></div>
+<div class="row"><input class="q plate" id="pall" maxlength="8" placeholder="ABC 123" aria-label="Plate for every car"><button class="btn" type="button" data-act="pallstage">Fill every car</button></div>
+<div class="row"><button class="btn" type="button" data-act="pclear"${staged ? "" : " disabled"}>Clear changes</button><button class="btn primary" type="button" data-act="papply"${staged && !bad ? "" : " disabled"}>Apply ${staged} plate change${staged === 1 ? "" : "s"}</button></div>
 ${bad ? `<p class="hint" style="color:var(--bad)">${bad} plate${bad === 1 ? " doesn't" : "s don't"} fit the layout; fix ${bad === 1 ? "it" : "them"} to apply.</p>` : ""}
-<div class="plog" id="plog"${S.plateLog ? "" : " hidden"}>${S.plateLog || ""}</div></section>
-<section class="card" style="margin-top:18px"><div class="scroll"><table class="ptable"><thead><tr><th>Vehicle</th><th>Now</th><th>New plate</th><th>Note</th></tr></thead><tbody>${V.map(row).join("")}</tbody></table></div></section>`;
+<div class="plog" id="plog"${S.plateLog ? "" : " hidden"}>${S.plateLog || ""}</div></section></div>
+<div class="maincol"><section class="card"><div class="scroll"><table class="ptable"><thead><tr><th>Vehicle</th><th>Location</th><th>Plate</th><th>Note</th></tr></thead><tbody>${order.map(row).join("")}</tbody></table></div></section></div></div>`;
 }
 /* Updates the Plates tab in place after one field changes, so typing through the list keeps focus. */
 function refreshPlates(inp) {
@@ -4143,7 +4228,7 @@ function hits() {
 function pSettings() {
   const en = S.entries.find((e) => e.kind === "settings");
   if (!en) return '<p class="hint">No SettingsProfileSettings file in what you opened.</p>';
-  const o = work(en.name).obj, d = o.doc();
+  const o = work(en.name).obj, d = o.doc(); const warn = '<div class="advwarn"><b>Raw game settings.</b> Most names are still hashed, so what each one does isn\'t known. Change one at a time, and only if you know what it is.</div>';
   const lab = (k) => (k.startsWith("$0x") ? G6.name(parseInt(k.slice(1), 16)) || k : k);
   const node = (x, p) => Object.entries(x).map(([k, v]) => {
     const path = p.concat(k);
@@ -4151,7 +4236,7 @@ function pSettings() {
     if (typeof v === "boolean" || typeof v === "number") return `<div class="kv"><span class="mono">${esc(lab(k))}</span><input class="q" aria-label="${esc(lab(k))}" data-act="set" data-path="${esc(JSON.stringify(path))}" value="${esc(String(v))}"></div>`;
     return "";
   }).join("");
-  return `<p class="hint">Option names are hashed; change values here (true/false or numbers). These are menu settings, separate from the game save.</p><div class="tree">${node(d, [])}</div>`;
+  return `${warn}<p class="hint">These are menu settings, separate from the game save. Values are true/false or numbers.</p><div class="tree">${node(d, [])}</div>`;
 }
 
 /* Everything "Max both characters" would change, as [label, write] pairs; empty when both are already maxed. */
@@ -4174,6 +4259,7 @@ const maxCatBtn = (js, who, cat) => { const n = maxCharsPlan(js).filter((x) => x
 const sectionChanges = () => S.log.filter((l) => l.file === S.file && (l.cat || "Other") === catOf());
 function editingBar() {
   const i = S.info[folder(S.file)] || {}, n = S.entries.filter((e) => e.kind === "jsav").length;
+  if (n < 2 && !isAuto(S.file) && !(S.view !== "all" && sectionChanges().length)) return "";
   return `<div class="editing${isAuto(S.file) ? " auto" : ""}"><span>${isAuto(S.file) && !DANGER() ? "Viewing" : "Editing"} <b>${esc(isAuto(S.file) ? "the autosave" : i.SUBTITLE || short(S.file))}</b> <span class="dim mono">${esc(short(S.file))}</span>${isAuto(S.file) ? ` <span class="chip">${DANGER() ? "danger mode" : "read-only"}</span>` : ""}</span><span class="row" style="margin:0;gap:8px">${(() => { const L = sectionChanges(); return L.length ? `<button type="button" class="btn small" data-act="resetsec" title="Undo every ${esc(catOf())} change to this save; changes in other sections stay">Reset this section (${L.length})</button>` : ""; })()}${n > 1 ? '<button type="button" class="btn small" data-tab="files">Change save</button>' : ""}</span></div>`;
 }
 /* When a slot was saved: the time in its chives.dat header (what the load menu sorts by), else the save's own
@@ -4213,7 +4299,7 @@ function saveTable(saves) {
 <td class="num">${cars ?? "—"}</td>
 <td class="sp"></td><td class="num">${d ? d.toLocaleDateString([], { dateStyle: "medium" }) : "—"}</td>
 <td class="num">${d ? d.toLocaleTimeString([], { timeStyle: "short" }) : "—"}</td>
-<td class="slotcell"><small class="mono dim">${esc(short(e.name))}</small>${auto && ok ? `<button type="button" class="btn small${DANGER() ? " autobtn" : ""}" data-autopick="${esc(e.name)}"${on ? " disabled" : ""}>${on ? (DANGER() ? "Editing" : "Viewing") : DANGER() ? "Edit the autosave" : "View (read-only)"}</button>` : can ? `<button type="button" class="btn small${on ? "" : " primary"}" data-file="${esc(e.name)}"${on ? " disabled" : ""}>${on ? "Editing" : "Edit this save"}</button>` : ""}</td></tr>`; };
+<td class="slotcell"><small class="mono dim">${esc(short(e.name))}</small>${auto && ok ? `<button type="button" class="btn small${DANGER() ? " autobtn" : ""}" data-autopick="${esc(e.name)}"${on ? " disabled" : ""}>${on ? (DANGER() ? "Editing" : "Viewing") : DANGER() ? "Edit the autosave" : "View (read-only)"}</button>` : can ? `<button type="button" class="btn small" data-file="${esc(e.name)}"${on ? " disabled" : ""}>${on ? "Editing" : "Edit this save"}</button>` : ""}</td></tr>`; };
   const notes = [];
   if (saves.some((e) => e.kind === "locked")) notes.push("<b>Some saves are still locked.</b> They still have GTA 6's second layer on: run them through Garlic's Decrypt again first.");
   return `${notes.map((n) => `<div class="warnbox savenote">${n}</div>`).join("")}<div class="scroll savetable"><table><thead><tr><th class="c1">Completion</th><th class="num">Chapter</th><th class="cm">Last mission</th><th class="sp"></th><th class="num">BuckMe</th><th class="num">Family Savings</th><th class="num">Vehicles</th><th class="sp"></th><th class="num">Date</th><th class="num">Time</th><th class="slotcell">Slot</th></tr></thead><tbody>${(() => { const all = saves.slice().sort(byNewest), main = all.filter((e) => !isAuto(e.name)), auto = all.filter((e) => isAuto(e.name));
@@ -4225,50 +4311,85 @@ function pFiles() {
   const saves = S.entries.filter((e) => e.kind === "jsav" || e.kind === "locked");
   const card = saveCard;
   const mine = S.log.filter((l) => l.file === S.file && l.fn), others = saves.filter((e) => e.kind === "jsav" && e.name !== S.file && (!isAuto(e.name) || DANGER()));
-  const copy = mine.length && others.length ? `<section class="card" style="margin:14px 0"><h3>Copy edits</h3><div class="hint desc"><p>Repeats the ${mine.length} change${mine.length === 1 ? "" : "s"} you made to ${esc(short(S.file))} on the other save${others.length === 1 ? "" : "s"} in this zip (${others.map((e) => esc(short(e.name))).join(", ")}), in the same order.</p><p class="foot">A change that doesn't fit a save is skipped and noted in the change log. Changes that pick a car or row by position can land on a different one: check the result.</p></div>${others.some((e) => isAuto(e.name)) ? '<label class="check" style="margin:0 0 10px"><input type="checkbox" id="copyauto"> Also change the autosave (memory.dat). Off by default: an oversized or edited autosave is a known cause of crashes.</label>' : ""}<button class="btn primary" type="button" data-act="copyedits">Copy ${mine.length} change${mine.length === 1 ? "" : "s"}</button></section>` : "";
-  const chk = !S.file ? `<section class="card" style="margin:0 0 14px"><h3>Pick the save to edit</h3><p class="hint">Choose the slot you play on below; every change goes into that slot only.</p></section>` : `<section class="card" style="margin:0 0 14px"><h3>Save check</h3><div class="hint desc"><p>Looks for things seen crashing or misbehaving on a PS5:</p><ul><li>broken car records</li><li>a damaged stats table</li><li>an oversized autosave slot</li><li>IDs shared between Jason and Lucia</li><li>and more</li></ul><p class="foot">Runs automatically before you download your edited save.</p></div><div class="row"><button class="btn" type="button" data-act="runcheck">Check ${esc(short(S.file || ""))}</button></div>${S.checkOut ? findingsHtml(S.checkOut) : ""}</section>`;
-  return `${chk}${copy}${saves.length ? `<h3>Saves in this zip</h3>${saveTable(saves)}<p class="hint" style="margin-top:8px">The download keeps every save; only the ones you change are different. If the account isn't yours, Resign the encrypted result in Garlic before loading it.</p>` : ""}
-<details style="margin-top:14px"><summary>All files</summary><div class="scroll"><table><thead><tr><th>File</th><th class="num">Size</th><th>What it is</th><th>Edited</th></tr></thead><tbody>${S.entries.map((e) => `<tr><td class="mono">${esc(e.name)}</td><td class="num">${e.data.length.toLocaleString()}</td><td>${kinds[e.kind] || ""}</td><td>${S.work[e.name] && S.work[e.name].dirty ? '<span class="chip t">yes</span>' : ""}</td></tr>`).join("")}</tbody></table></div></details><p class="hint" style="margin-top:14px">Credits and licences are in the Credits section.</p>`;
+  const copy = mine.length && others.length ? `<section class="card"><h3>Copy edits</h3><div class="hint desc"><p>Repeats the ${mine.length} change${mine.length === 1 ? "" : "s"} you made to ${esc(short(S.file))} on the other save${others.length === 1 ? "" : "s"} in this zip (${others.map((e) => esc(short(e.name))).join(", ")}), in the same order.</p><p class="foot">A change that doesn't fit a save is skipped and noted in the change log. Changes that pick a car or row by position can land on a different one: check the result.</p></div>${others.some((e) => isAuto(e.name)) ? '<label class="check" style="margin:0 0 10px"><input type="checkbox" id="copyauto"> Also change the autosave (memory.dat). Off by default: an oversized or edited autosave is a known cause of crashes.</label>' : ""}<button class="btn primary" type="button" data-act="copyedits">Copy ${mine.length} change${mine.length === 1 ? "" : "s"}</button></section>` : "";
+  const chk = !S.file ? `<section class="card"><h3>Pick the save to edit</h3><p class="hint">Choose the slot you play on below; every change goes into that slot only.</p></section>` : `<section class="card"><h3>Save check</h3><div class="hint desc"><p>Looks for things seen crashing or misbehaving on a PS5:</p><ul><li>broken car records</li><li>a damaged stats table</li><li>an oversized autosave slot</li><li>IDs shared between Jason and Lucia</li><li>and more</li></ul><p class="foot">Runs automatically before you download your edited save.</p></div><div class="row"><button class="btn" type="button" data-act="runcheck">Check ${esc(short(S.file || ""))}</button></div>${S.checkOut ? findingsHtml(S.checkOut) : ""}</section>`;
+  return `<div class="split"><div class="sidecol">${chk}${copy}</div><div class="maincol"><section class="card"><h3>Saves in this zip</h3>${saves.length ? `${saveTable(saves)}<p class="hint" style="margin-top:8px">The download keeps every save; only the ones you change are different. If the account isn't yours, Resign the encrypted result in Garlic before loading it.</p>` : ""}
+<details style="margin-top:14px"><summary>All files</summary><div class="scroll"><table><thead><tr><th>File</th><th class="num">Size</th><th>What it is</th><th>Edited</th></tr></thead><tbody>${S.entries.map((e) => `<tr><td class="mono">${esc(e.name)}</td><td class="num">${e.data.length.toLocaleString()}</td><td>${kinds[e.kind] || ""}</td><td>${S.work[e.name] && S.work[e.name].dirty ? '<span class="chip t">yes</span>' : ""}</td></tr>`).join("")}</tbody></table></div></details><p class="hint" style="margin-top:14px">Credits and licenses are in the Credits section.</p></section></div></div>`;
 }
 function pCredits() {
   return `<section class="card"><h3>Save Editor for GTA VI</h3>
 <p style="font-size:18px;font-weight:600;margin:6px 0 4px">Created by StarOcean101</p>
 <p class="hint">github.com/Starocean101/Grand-theft-auto-6-game-save-editor- · free and open source under the GNU GPL v3. Unofficial: not affiliated with Rockstar Games, Take-Two or Sony. Grand Theft Auto and related marks belong to their owners.</p></section>
 <section class="card wide"><h3>Built with work from</h3><div class="hint credcols">
-<p><b>Save Garage</b> by NotHGM (GPL-3.0): the 100% completion features, map reveal and places, Jason & Lucia (capacities, levels, skills, profile, relationship, vest), time, health, armour, gyms, collectibles, adding guns, copy edits, PS5-tested money rules. This editor's versions are JavaScript ports of its modules and data tables.</p>
+<p><b>Save Garage</b> by NotHGM (GPL-3.0): the 100% completion features, map reveal and places, Jason & Lucia (capacities, levels, skills, profile, relationship, vest), time, health, armor, gyms, collectibles, adding guns, copy edits, PS5-tested money rules. This editor's versions are JavaScript ports of its modules and data tables.</p>
 <p><b>gta6-save-editor</b> by CoreyLyu76 (GPL-3.0): the first published money-box and Items registration findings.</p>
 <p><b>GTA-VI-61-CheatCodes-Unlocker</b> by EizoVoid: the story-cheat list, as used by Save Garage.</p>
 <p><b>GTA VI Story Workbench</b> by Twiggy4K (MIT): 4,500 decoded stat, item and key names in Find & set and the tables.</p>
 <p><b>SaveRift</b> GTA VI catalog (Apache-2.0): car names, makers and classes. Notice: “SaveRift GTA VI game connector and public catalog scaffold. Copyright 2026 SaveRift contributors. Licensed under the Apache License, Version 2.0.” Malygos of SaveRift also shared the vehicle research behind Garlic Saves' car generator.</p>
 <p><b>Garlic Saves</b>: decrypting and encrypting saves, and the car list and vehicle records our 105 copied vehicles come from (built in Garlic's generator and sent in by StarOcean101).</p>
 <p><b>Basic Menu</b> by XeMo (github.com/OnlyMoisties/basic-menu-src), used with the author's permission: seven more vehicle model names (Annihilator, Jetmax, Dump, Journey, Guardian TX2 and two bus variants) and a check of the car list against the game's 254 spawnable models.</p>
-<p><b>Neon Tide</b> by NeonTideVI (GPL-3.0): research gathered there and used here with our own code: the vehicle build table (spec, configuration, row item and stock parts for 194 models, police and aircraft included), the stock kit and parts of 66 weapons, the garment catalogue (2,699 garments read from 25 story saves), the outfits copied from a game-written save, the weapon attachment lists (572 parts for 41 weapons), the '19 Buffalo's police markings, special-version builds and the names of 280 special versions (from SixStarMods' vehicle list).</p>
+<p><b>Neon Tide</b> by NeonTideVI (GPL-3.0): research gathered there and used here with our own code: the vehicle build table (spec, configuration, row item and stock parts for 194 models, police and aircraft included), the stock kit and parts of 66 weapons, the garment catalog (2,699 garments read from 25 story saves), the outfits copied from a game-written save, the weapon attachment lists (572 parts for 41 weapons), the '19 Buffalo's police markings, special-version builds and the names of 280 special versions (from SixStarMods' vehicle list).</p>
 <p><b>Save Garage 1.42</b> by NotHGM (GPL-3.0): the full base-model vehicle list (271 models on 17 compendium pages, with page caps), the gun finishes and extra parts table, the plate rule (the right half must be a full 3 or the game shows the registered plate), and the missed-event re-offer, found by eversi1ver on a GTA forum and written up by Kumima.</p>
 <p><b>Vice Editor</b> by iforgottosave: item names and stack limits (pocket items like Adrenaline 3 and Zombix 5, tools, storage and ammo, including launcher and thrown-weapon limits), the mod-shop option lists (1,047 lists of the game's vehicle parts, 66 mod types) and how a car's parts hang under it, used for the Mod shop with our own code; also the repair-bill column.</p>
 <p><b>StarOcean101's saves</b>: the Seafoam Gloss and Skydive Blue Gloss repaints and the Comshot 12 suppressor that confirmed how paint and attachments are written.</p>
 <p><b>ViceHex</b> by spk-c (GPL-3.0): the second saved position (the spawn point) and moving both together safely.</p>
-<p><b>SaveRift vehicle generator</b> by Malygos and the <b>native vehicle catalogue</b> in Joshhooger/HTOS-web: the original source of the vehicle builds, tested on a PS5.</p>
+<p><b>SaveRift vehicle generator</b> by Malygos and the <b>native vehicle catalog</b> in Joshhooger/HTOS-web: the original source of the vehicle builds, tested on a PS5.</p>
 <p><b>Vice Editor</b> by iforgottosave and <b>ViceHex</b> by spk-c: where the house stash is kept (box f03af3b9).</p>
 <p><b>ztrx-ps5-save-import</b> by LilBigJP (GPL-3.0): its Chapter 4 example save (shared on NextGenUpdate) showed how the game stores the key cloner and other tools.</p>
 <p>Wallet and car badges: designs by @achagamestudio, used with permission.</p>
 <p>Thanks to everyone who tests edits on a real PS5 and reports back.</p></div></section>`;
 }
 
-function panel() {
-  const p = $("#panel"), js = cur();
-  $("#editbar").innerHTML = "";
-  if (!S.entries.length) { $(".cash").hidden = S.tab !== "money"; p.dataset.tab = S.tab;
-    $("#editbar").innerHTML = S.tab === "overview" || S.tab === "credits" ? "" : `<div class="pvbar"><span><b>Preview.</b> This is what the ${esc((TABS.find(([k]) => k === S.tab) || [, S.tab])[1])} section offers. Open your save zip to see your figures and make changes.</span><label class="btn primary small" for="file" tabindex="0">Open save zip</label></div>`; p.innerHTML = S.tab === "overview" ? intro() : S.tab === "credits" ? pCredits() : previewTab(S.tab); return; }
-  if (!js && S.tab !== "files" && S.tab !== "settings" && S.tab !== "credits") { p.innerHTML = S.entries.some((e) => e.kind === "jsav") ? `<section class="card wide"><h3>Pick the save to edit</h3><p class="hint">This zip has more than one save. Choose the slot you play on; every change goes into that slot only. The names are the last mission of each save.</p></section>${pickList()}` : '<p class="hint">No editable game save in what you opened. See Files.</p>'; return; }
-  const eb = js && S.tab !== "credits" && S.tab !== "files" && S.tab !== "overview" ? editingBar() : "";
-  $(".cash").hidden = S.tab !== "money";
-  const f = { overview: () => pOverview(js), money: () => (G6.stash(js).length > 1 ? stashCard(js) : ""), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles, plates: () => pPlates(js), advanced: () => pAdvanced(js) }[S.tab];
-  const keyOf = (d, i) => d.dataset.key || `${S.tab}:${(d.querySelector("summary") || {}).textContent || i}`;
-  const open = new Set([...p.querySelectorAll("details[open]")].map(keyOf));
-  $("#editbar").innerHTML = eb; p.dataset.tab = S.tab;
-  try { p.innerHTML = f(); p.querySelectorAll("details").forEach((d, i) => { if (open.has(keyOf(d, i))) d.open = true; }); if ($("#statwrap") && (S.tab === "stats" || ($("#statsec") && $("#statsec").open))) fillStats(); }
-  catch (e) { p.innerHTML = `<p class="hint">Couldn't read this section: ${esc(e.message)}</p>`; }
+const secList = () => TABS.filter(([k]) => tabShown(k)).map(([k]) => k);
+function secHead(k) {
+  return `<div class="sechead"><h2>${icon(k)}<span>${esc(tabLabel(k))}</span></h2>${S.view === "all" ? `<a class="seclink" href="#${k}">Open on its own page</a>` : `<a class="seclink" href="#all/${k}">See it with all sections</a>`}</div>`;
 }
+const MONEYBOX = '<section class="cash" aria-label="Money"><div class="wrap" id="moneyview"></div></section>';
+function secBody(tab, js) {
+  if (!S.entries.length) return tab === "overview" ? intro() : tab === "credits" ? pCredits() : tab === "money" ? MONEYBOX : previewTab(tab);
+  if (!js && tab !== "files" && tab !== "settings" && tab !== "credits") {
+    if (S.view === "all" && tab !== "overview") return '<p class="hint">Pick a save to edit first (Overview or Files).</p>';
+    return S.entries.some((e) => e.kind === "jsav") ? `<section class="card wide"><h3>Pick the save to edit</h3><p class="hint">This zip has more than one save. Choose the slot you play on; every change goes into that slot only. The names are the last mission of each save.</p></section>${pickList()}` : '<p class="hint">No editable game save in what you opened. See Files.</p>';
+  }
+  const f = { overview: () => pOverview(js), money: () => MONEYBOX + (G6.stash(js).length > 1 ? stashCard(js) : ""), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles, plates: () => pPlates(js), advanced: () => pAdvanced(js) }[tab];
+  return f ? f() : "";
+}
+function fillSec(el, js) {
+  const tab = el.dataset.sec, body = el.querySelector(".secbody");
+  const keyOf = (d, i) => d.dataset.key || `${tab}:${(d.querySelector("summary") || {}).textContent || i}`;
+  const open = new Set([...body.querySelectorAll("details[open]")].map(keyOf));
+  try { body.innerHTML = secBody(tab, js); body.querySelectorAll("details").forEach((d, i) => { if (open.has(keyOf(d, i))) d.open = true; });
+    if (tab === "money") band();
+    const st = body.querySelector("#statwrap"), ss = body.querySelector("#statsec"); if (st && (tab === "stats" || (ss && ss.open))) fillStats(); }
+  catch (e) { body.innerHTML = `<p class="hint">Couldn't read this section: ${esc(e.message)}</p>`; }
+  body.querySelectorAll("button:disabled").forEach((b) => { if (/^\s*✓/.test(b.textContent)) b.classList.add("done"); });
+  el.dataset.fresh = "1"; el.style.minHeight = "";
+}
+let SKEY = "", IO = null;
+function panel() {
+  const p = $("#panel"), js = cur(), all = S.view === "all";
+  const pv = `<div class="pvbar"><span><b>Preview.</b> ${all ? "This is what each section offers." : `This is what the ${esc(tabLabel(S.tab))} section offers.`} Open your save zip to see your figures and make changes.</span><label class="btn primary small" for="file" tabindex="0">Open save zip</label></div>`;
+  $("#editbar").innerHTML = !S.entries.length ? (all || (S.tab !== "overview" && S.tab !== "credits") ? pv : "") : js && (all || !["credits", "files", "overview"].includes(S.tab)) ? editingBar() : "";
+  const secs = all ? secList() : [S.tab], key = [S.view, secs.join(","), S.file, S.entries.length, S.zip].join("|");
+  if (key !== SKEY) { SKEY = key; p.dataset.view = S.view;
+    p.innerHTML = secs.map((k) => `<section class="sec" id="sec-${k}" data-sec="${k}"${all ? ' style="min-height:360px"' : ""}>${!all && k === "overview" ? "" : secHead(k)}<div class="secbody" data-tab="${k}"></div></section>`).join(""); }
+  const els = [...p.querySelectorAll(".sec")];
+  if (!all) { fillSec(els[0], js); return; }
+  els.forEach((el) => { el.dataset.fresh = ""; const r = el.getBoundingClientRect(); if (r.bottom > -200 && r.top < innerHeight + 200) fillSec(el, js); });
+  if (!IO) IO = new IntersectionObserver((E) => E.forEach((x) => { if (x.isIntersecting && S.view === "all" && x.target.dataset.fresh !== "1") fillSec(x.target, cur()); }), { rootMargin: "700px 0px" });
+  IO.disconnect(); els.forEach((el) => IO.observe(el));
+}
+/* All page: render every section above the target (so the page doesn't jump later), then scroll to it. */
+function jumpTo(k) {
+  const els = [...document.querySelectorAll("#panel .sec")], js = cur();
+  for (const el of els) { if (el.dataset.fresh !== "1") fillSec(el, js); if (el.dataset.sec === k) break; }
+  const el = document.getElementById("sec-" + k); if (el) el.scrollIntoView({ block: "start" });
+}
+let spyRaf = 0;
+addEventListener("scroll", () => { if (S.view !== "all" || spyRaf) return; spyRaf = requestAnimationFrame(() => { spyRaf = 0; let k = null;
+  for (const el of document.querySelectorAll("#panel .sec")) { if (el.getBoundingClientRect().top < 170) k = el.dataset.sec; else break; }
+  k = k || (document.querySelector("#panel .sec") || { dataset: {} }).dataset.sec; if (k && k !== S.tab) { S.tab = k; markNav(); history.replaceState(null, "", "#all/" + k); } }); }, { passive: true });
+addEventListener("hashchange", () => { route(); render(); if (S.view === "all" && S.jump) jumpTo(S.jump); else scrollTo(0, 0); });
 
 function bar() {
   const n = S.log.length, last = S.log[n - 1];
@@ -4304,7 +4425,7 @@ function renderLog() {
     return `<section class="lgroup"><div class="lghead"><b>${esc(c)}</b> <span class="dim">${L.length} change${L.length === 1 ? "" : "s"}</span><button type="button" class="btn small" data-act="undocat" data-cat="${esc(c)}"${u ? "" : ' disabled title="Only the last 40 changes can be undone"'}>${u === L.length ? `Undo all ${u}` : `Undo ${u} of ${L.length}`}</button></div><ol class="llist">${L.map(item).join("")}</ol></section>`; }).join("");
 }
 
-function render() { header(); band(); tabs(); panel(); bar(); if (typeof fitNav === "function") fitNav(); }
+function render() { header(); tabs(); panel(); bar(); if (typeof fitNav === "function") fitNav(); }
 
 function runChecks(names) {
   if (typeof G6Checks === "undefined") return [];
@@ -4352,16 +4473,20 @@ const OPTS = {}; // big vehicle lists are filled in when their menu opens
 document.addEventListener("toggle", (ev) => { const d = ev.target; if (d.id === "statsec" && d.open) fillStats();
   if (d.open && d.querySelector && d.querySelector(':scope > [data-lazy="mods"]')) { const box = d.querySelector(':scope > [data-lazy="mods"]'); try { box.innerHTML = modsCard(cur()) || '<p class="dim">No car with mod-shop parts in this save.</p>'; } catch (e) { box.innerHTML = `<p class="hint">Couldn't read the mod shop: ${esc(e.message)}</p>`; } box.removeAttribute("data-lazy"); } if (!d.open || !d.querySelectorAll) return;
   d.querySelectorAll("select.lazy").forEach((sel) => { const k = sel.dataset.opts; OPTS[k] = OPTS[k] || vehOpts(k); sel.innerHTML = OPTS[k]; sel.classList.remove("lazy"); }); }, true);
+/* On the All page, a change belongs to the section its control sits in. */
+for (const type of ["click", "submit", "change", "input", "keydown"]) document.addEventListener(type, (ev) => { const sec = ev.target.closest && ev.target.closest("#panel .sec"); if (sec && S.view === "all") S.tab = sec.dataset.sec; }, true);
 document.addEventListener("click", (ev) => {
+  const nav = ev.target.closest("a[data-nav]");
+  if (nav && S.view === "all") { ev.preventDefault(); const k = nav.dataset.nav; if (k === "all") scrollTo(0, 0); else go(k); return; }
   const t = ev.target.closest("button,[data-rec]");
   if (!t) return;
   if (!$("#busy").hidden) { ev.preventDefault(); return; } // keyboard "clicks" while an edit is running
   if (t.closest(".vpick") && /^(vpick|vtab|vtile|vveh)$/.test(t.dataset.act || "")) { vpickAct(t); return; }
-  if (t.dataset.tab) { S.tab = t.dataset.tab; tabs(); panel(); }
+  if (t.dataset.tab && t.tagName === "BUTTON") go(t.dataset.tab);
   else if (t.dataset.mset !== undefined) { moneySet(Number(t.dataset.rec), t.dataset.acct, Number(t.dataset.mset)); }
-  else if (t.dataset.autopick) { S.file = t.dataset.autopick; S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; S.tab = "overview"; render();
+  else if (t.dataset.autopick) { S.file = t.dataset.autopick; S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; setTab(S.view === "all" ? S.tab : "overview"); render();
     note(DANGER() ? "Editing the autosave (danger mode)." : "Viewing the autosave, read-only. Turn on danger mode (under Advanced) to edit it.", DANGER() ? "bad" : ""); }
-  else if (t.dataset.file) { S.file = t.dataset.file; if (S.tab === "files") S.tab = "overview"; S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; S.findQ = ""; note(`Editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.`, "good"); render(); }
+  else if (t.dataset.file) { S.file = t.dataset.file; if (S.tab === "files" && S.view !== "all") setTab("overview"); S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; S.findQ = ""; note(`Editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.`, "good"); render(); }
 
   else if (t.dataset.act === "runcheck") { S.checkOut = runChecks([S.file]); panel(); }
   else if (t.dataset.act === "completeall" || t.dataset.act === "complete1") {
@@ -4422,7 +4547,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "tools") { const who = t.dataset.who; edit(S.file, (js) => { const a = G6.addTools(js, who); return `${who === "lucia" ? "Lucia" : "Jason"}: tools ${a.length ? "added: " + a.join(", ") : "flags set"}`; }); }
   else if (t.dataset.act === "vest") { const who = t.dataset.who; edit(S.file, (js) => { G6.addVest(js, who); return `${who}: vest on (150 armour)`; }); }
   else if (t.dataset.act === "gyms") edit(S.file, (js) => `Gym memberships: added ${G6.addGyms(js)}`);
-  else if (t.dataset.act === "armour") edit(S.file, (js) => `Armour filled on ${G6.fillArmour(js)} part(s)`);
+  else if (t.dataset.act === "armour") edit(S.file, (js) => `Armor filled on ${G6.fillArmour(js)} part(s)`);
   else if (t.dataset.act === "health250") edit(S.file, (js) => { const was = G6.world(js).health; G6.setHealth(js, 250); return `Health ${Math.round(Number(was) || 0)} → 250`; });
   else if (t.dataset.act === "cheatsall") { const story = !!($("#cheatstory") && $("#cheatstory").checked); edit(S.file, (js) => `Unlocked ${G6.unlockCheats(js, "all", story)} cheats${story ? ", usable before the story ends" : ""}`); }
   else if (t.dataset.act === "cheat") { const id = t.dataset.id, story = $("#cheatstory").checked; edit(S.file, (js) => { G6.unlockCheats(js, [id], story); return `Unlocked cheat: ${G6.cheats(js).list.find((x) => x.id === id).name}`; }); }
@@ -4456,7 +4581,7 @@ document.addEventListener("click", (ev) => {
   else if (t.id === "logclose") { logOpen(false); }
   else if (t.dataset.logview) { S.logView = t.dataset.logview; renderLog(); }
   else if (t.dataset.mode) { setMode(t.dataset.mode); render(); }
-  else if (t.id === "dangerbtn") { setDanger(!S.danger); render(); }
+  else if (t.id === "dangerbtn") { if (!ADV()) return; setDanger(!S.danger); render(); }
   else if (t.id === "dangeroff") { setDanger(false); render(); }
   else if (t.id === "themebtn") { setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light"); }
   else if (t.id === "reset") { if (!confirm("Discard all " + S.log.length + " change(s)?")) return; S.work = {}; S.log = []; S.preview = null; S.plates = {}; S.plateLog = ""; S.checkOut = null; note("All changes discarded."); render(); }
@@ -4466,7 +4591,7 @@ document.addEventListener("change", (ev) => {
   const t = ev.target, a = t.dataset.act;
   if (t.tagName === "SELECT" && t.id) { const box = document.querySelector(`.vpick[data-for="${t.id}"]`); if (box) vchosen(box, t); }
   if (t.id === "file") { if (t.files.length) load(t.files); t.value = ""; }
-  else if (t.id === "target") { if (!t.value) return; S.file = t.value; S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; S.findQ = ""; render(); }
+  else if (t.id === "target") { if (!t.value) return; S.file = t.value; S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; S.findQ = ""; note(`Editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.`, "good"); render(); }
   else if (/^addammo\d$/.test(t.id)) { const q = $(`#addammoq${t.id.slice(-1)}`); if (q) q.value = t.selectedOptions[0].dataset.q; }
   else if (t.id === "addcar") { const c = G6.addableCars().find((x) => x.id === t.value.split("|")[0]); $("#addver").innerHTML = t.value.includes("|") ? '<option value="">(standout picked)</option>' : verOpts(c); }
   else if (a === "pocketset") { const { who, item } = t.dataset, q = Math.floor(Number(t.value)); if (!(q >= 1)) { note("An amount is at least 1."); return; } edit(S.file, (js) => { const r = G6.addPocketItem(js, who, Number(item), q); return `${who === "lucia" ? "Lucia" : "Jason"}: ${r.name} ${r.qty}${r.qty < q ? " (the game's limit)" : ""}`; }); }
@@ -4513,7 +4638,7 @@ document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.b
 document.addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.remove("drop"); if (e.dataTransfer.files.length) load(e.dataTransfer.files); });
 
 /* Keep the whole section list visible above the bottom bar, wherever the page is scrolled. */
-function fitNav() { const n = $("#tabs"); if (innerWidth <= 900) { n.style.maxHeight = ""; return; } const top = Math.max(12, n.getBoundingClientRect().top); n.style.maxHeight = Math.max(160, innerHeight - $("#bar").offsetHeight - top - 12) + "px"; }
+function fitNav() { const n = $("#tabs"); if (innerWidth <= 900) { n.style.maxHeight = n.style.height = ""; return; } const top = Math.max(12, n.getBoundingClientRect().top); n.style.maxHeight = n.style.height = Math.max(160, innerHeight - $("#bar").offsetHeight - top - 12) + "px"; }
 new ResizeObserver(() => { document.documentElement.style.setProperty("--barh", $("#bar").offsetHeight + "px"); fitNav(); }).observe($("#bar"));
 addEventListener("scroll", fitNav, { passive: true }); addEventListener("resize", fitNav);
 document.addEventListener("keydown", (e) => {
@@ -4522,8 +4647,8 @@ document.addEventListener("keydown", (e) => {
 });
 window.addEventListener("beforeunload", (e) => { if (S.log.length) { e.preventDefault(); e.returnValue = ""; } });
 { let m = "simple"; try { m = localStorage.getItem(MODE_KEY) || "simple"; } catch (e) {} setMode(m); setDanger(false, true); }
-window.__g6 = { load, S, editNow, undoChange, undoMany, work, render, carRef, carAt }; // test hook (tests/ and the browser checks use it)
-render();
+window.__g6 = { load, S, editNow, undoChange, undoMany, work, render, carRef, carAt, go }; // test hook (tests/ and the browser checks use it)
+route(); render(); if (S.view === "all" && S.jump) jumpTo(S.jump);
 }
 </script>
 </body>
