@@ -683,7 +683,10 @@ function pCheats(js) {
 <div class="row"><button class="btn primary" type="button" data-act="cheatsall">Unlock all ${c.list.length}</button>${ADV() ? `<label style="margin-left:12px"><input type="checkbox" id="cheatstory"${c.storyFlag ? " checked disabled" : ""}> Also let cheats work before the story ends${c.storyFlag ? " (already on)" : ""}</label>` : ""}</div>
 <div class="scroll"><table><thead><tr><th>Cheat</th><th>Buttons</th><th></th></tr></thead><tbody>${c.list.map((x) => `<tr><td>${esc(x.name)}</td><td class="mono">${x.buttons.split(" ").map((b) => arrows[b] || b).join(" ")}</td><td>${x.unlocked && x.trackerDone ? '<span class="dim">unlocked</span>' : x.known ? `<button class="btn" type="button" data-act="cheat" data-id="${x.id}">Unlock</button>` : '<span class="dim">not in this save</span>'}</td></tr>`).join("")}</tbody></table></div></section>`;
 }
-const SOON = new Set([]), PARTIAL = { magazines: "the 9 known magazines", styles: "the 34 luxury watches", cardsets: "the 480 cards; the line fills when every card is found" };
+const SOON = new Set([]), PARTIAL = {};
+/* Lines whose Complete writes the checklist's own counters and collectible flags rather than playing the content (no
+   loot, gangs still show on the map). A save completed this way showed 100% on a PS5 and kept it after saving. */
+const COUNTER_NOTE = { gangs: "counts the 39 gang operations as cleared; no loot, and they still show on the map", kenton: "marks Kenton's treasures returned; no payment", waink: "marks every scan target found", underwater: "marks every scan target found", flamingos1: "marks every flamingo and playlist found", flamingos2: "marks every flamingo and playlist found" };
 const SECTIONS = [["Story & tasks", 0, 12], ["Exploration & activities", 12, 32], ["Discovery", 32, 35]];
 function pComplete(js) {
   const c = G6.completion(js), can = c.lines.filter((l) => l.can);
@@ -696,7 +699,7 @@ ${r.pickable && done < r.items.length ? `<div class="row" style="margin-top:8px"
   const line = (l) => `<div class="cline"><div class="ctop"><span class="cl">${esc(l.label)}</span><span class="num">${l.of ? `${fmt(l, l.shown)} / ${fmt(l, l.of)}` : l.percent != null ? l.percent.toFixed(1) + "%" : "—"}</span>
 <div class="meter"><i style="width:${Math.max(0, Math.min(100, l.percent || 0))}%"></i></div>
 <span>${l.done ? '<span class="dim">done</span>' : l.can ? `<button class="btn small" type="button" data-act="complete1" data-key="${l.key}">Complete</button>` : SOON.has(l.key) ? '<span class="dim">coming soon</span>' : '<span class="dim">play it in game</span>'}</span></div>
-${PARTIAL[l.key] && !l.done ? `<span class="dim" style="display:block;font-size:13px">only ${PARTIAL[l.key]}</span>` : ""}${items(l)}</div>`;
+${COUNTER_NOTE[l.key] && !l.done ? `<span class="dim" style="display:block;font-size:13px">${COUNTER_NOTE[l.key]}</span>` : ""}${items(l)}</div>`;
   return `<section class="card"><h3>100% completion: ${c.overall == null ? "—" : c.overall.toFixed(2) + "%"}</h3>
 <p class="hint">The game's own 100% checklist, line by line. Complete writes the same stat rows, counters and percentages the game writes when you finish that activity for real, then refreshes the overall figure (ported from Save Garage). Open a line to see each item and what this save says about it; where a line can be done item by item, tick the ones you want and press Complete ticked. Rewards, trophies and prize money aren't given. Experimental: keep your original zip.</p>
 <div class="row"><button class="btn primary" type="button" data-act="completeall"${can.length ? "" : " disabled"}>Complete all ${can.length} available</button>
