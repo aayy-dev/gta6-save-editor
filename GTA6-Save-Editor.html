@@ -236,7 +236,10 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 .ovtop{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px}
 .ovpct{display:flex;flex-direction:column;align-items:flex-end}
 .ovpct b{font-size:30px;font-variant-numeric:tabular-nums}
-.ovgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:18px}
+.ovgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+@media (max-width:1500px){.ovgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:900px){.ovgrid{grid-template-columns:1fr}}
+.ovgrid>.ovwide{grid-column:1/-1}
 .ovh{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .ovh h3{margin:0 0 8px}
 .ovh .btn{margin:0}
@@ -3497,7 +3500,7 @@ function pOverview(js) {
   const now = summary(js), was = baseSummary(), i = S.info[folder(S.file)] || {};
   const w = (a, b, f = (x) => x) => (b != null && a != null && JSON.stringify(a) !== JSON.stringify(b) ? `<span class="was">was ${esc(String(f(b)))}</span>` : "");
   const pct = (x) => `${Number(x).toFixed(2)}%`, of = (x) => (x ? `${x[0]} of ${x[1]}` : "—");
-  const card = (tab, title, body) => `<section class="card ov"><div class="ovh"><h3>${title}</h3>${tab ? `<button type="button" class="btn small" data-tab="${tab}">Open</button>` : ""}</div>${body}</section>`;
+  const card = (tab, title, body, cls = "") => `<section class="card ov${cls ? " " + cls : ""}"><div class="ovh"><h3>${title}</h3>${tab ? `<button type="button" class="btn small" data-tab="${tab}">Open</button>` : ""}</div>${body}</section>`;
   const line = (label, v, b, f) => `<div class="ovl"><span>${label}</span><b>${v}</b>${w(v, b, f)}</div>`;
   const money = (() => { const m = now.money, b = was.money || []; if (!m) return '<p class="dim">Can\'t be read.</p>';
     const rows = recOrder(m.length).map((r) => [m[r], r]).map(([x, r]) => x && x.wallet ? line(`${recName(r)}'s cash`, usd(x.wallet.amount), b[r] && b[r].wallet ? usd(b[r].wallet.amount) : null) : "").join("");
@@ -3509,15 +3512,15 @@ function pOverview(js) {
   const inv = jl(now.inv || [], (z) => recName(z.rec)).map((z) => { const b = (was.inv || []).find((y) => y.rec === z.rec); return z.error ? "" : line(`${recName(z.rec)}'s items`, `${z.items.toLocaleString("en-US")} of ${G6.ITEM_CAP.toLocaleString("en-US")}`, b && !b.error ? `${b.items.toLocaleString("en-US")} of ${G6.ITEM_CAP.toLocaleString("en-US")}` : null); }).join("");
   const guns = jl(now.guns || [], (x) => x[0]).map(([who, n, t]) => { const b = (was.guns || []).find((y) => y[0] === who); return line(`${who === "lucia" ? "Lucia" : "Jason"}'s guns`, `${n} of ${t}`, b ? `${b[1]} of ${b[2]}` : null); }).join("");
   const mine = S.log.filter((l) => l.file === S.file), cats = [...new Set(mine.map((l) => l.cat || "Other"))];
-  return `<section class="card ovtop"><div><h2 style="margin:0">${esc(isAuto(S.file) ? "Autosave" : i.SUBTITLE || short(S.file))}</h2><p class="dim" style="margin:4px 0 0">${esc(short(S.file))}${i.ACCOUNT_ID ? ` · account ${esc(i.ACCOUNT_ID)}` : ""} · ${esc(S.zip)}</p></div>
-${S.entries.filter((e) => e.kind === "jsav").length > 1 ? '<button type="button" class="btn small" data-tab="files">Change save</button>' : ""}<div class="ovpct"><span class="dim">100% completion</span><b>${now.pct == null ? "—" : pct(now.pct)}</b>${w(now.pct, was.pct, pct)}</div></section>
+  return `<section class="card ovtop"><div><h2 style="margin:0;display:flex;align-items:center;gap:12px;flex-wrap:wrap">${esc(isAuto(S.file) ? "Autosave" : i.SUBTITLE || short(S.file))}${S.entries.filter((e) => e.kind === "jsav").length > 1 ? '<button type="button" class="btn small" data-tab="files" style="margin:0">Change save</button>' : ""}</h2><p class="dim" style="margin:4px 0 0">${esc(short(S.file))}${i.ACCOUNT_ID ? ` · account ${esc(i.ACCOUNT_ID)}` : ""} · ${esc(S.zip)}</p></div>
+<div class="ovpct"><span class="dim">100% completion</span><b>${now.pct == null ? "—" : pct(now.pct)}</b>${w(now.pct, was.pct, pct)}</div></section>
 <div class="ovgrid">
 ${card("money", "Money", money)}
 ${card("people", "Jason &amp; Lucia", lv || '<p class="dim">Can\'t be read.</p>')}
 ${card("ammo", "Weapons", guns + line("Weapon variants", of(now.variants), was.variants ? of(was.variants) : null))}
 ${card("complete", "Progress", line("Map areas uncovered", of(now.map), was.map ? of(was.map) : null) + line("Cheats unlocked", of(now.cheats), was.cheats ? of(was.cheats) : null))}
 ${card("vehicles", "Vehicles &amp; inventory", line("Vehicles", now.cars ?? "—", was.cars) + inv)}
-${card("", "Your changes", mine.length ? `<p><b>${mine.length}</b> change${mine.length === 1 ? "" : "s"} to this save: ${cats.map((c) => `${esc(c)} (${mine.filter((l) => (l.cat || "Other") === c).length})`).join(", ")}.</p><div class="row"><button type="button" class="btn small" data-openlog="1">See or undo changes</button></div>` : '<p class="dim">No changes yet. Figures that change show what they were when you opened the save.</p>')}
+${card("", "Your changes", ( mine.length ? `<p><b>${mine.length}</b> change${mine.length === 1 ? "" : "s"} to this save: ${cats.map((c) => `${esc(c)} (${mine.filter((l) => (l.cat || "Other") === c).length})`).join(", ")}.</p><div class="row"><button type="button" class="btn small" data-openlog="1">See or undo changes</button></div>` : '<p class="dim">No changes yet. Figures that change show what they were when you opened the save.</p>'), "ovwide")}
 </div>`;
 }
 
