@@ -829,6 +829,9 @@ const G6 = (() => {
   }
   let TEMPLATES = {};
   const JASON_CARS = 0x9d966c16;
+  /* The radio station of the first car parked in the street (no garage), as Neon Tide copies it; RADIO_CIRCOLOCO if none. */
+  function streetRadio(js) { try { const O = js.block(K.PED_BLOCK)[K.PEDS][0][OWNED], sp = arr(O.$0xb4ca9f4d), rad = arr(O.$0x6a775761), key = arr(O.$0xd65b1f97);
+    const i = sp.findIndex((x, r) => Number(x) === 0 && Number(key[r]) !== 0); const r = i >= 0 ? Number(rad[i]) >>> 0 : 0; return r || 0xe3d4f136; } catch (e) { return 0xe3d4f136; } }
   function addOwnedRow(js, v, mid, place, seed, ex = {}) {
     const k = js.codeIndex(K.PED_BLOCK), base = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, 0];
     const ped = js.block(K.PED_BLOCK)[K.PEDS][0], O = ped[OWNED];
@@ -858,8 +861,8 @@ const G6 = (() => {
     let serial = joaat(`serial:${v.id}:${seed}`) >>> 0; while (!serial || serials.has(serial)) serial = (serial + 0x9e3779b9) >>> 0; // ex.cfg: a serial the game already gave this car (Register keeps it)
     const vals = { [K.ID]: g.toString(), [K.CAT]: String(pidx), [K.ITEM]: String(ex.item !== undefined ? ex.item >>> 0 : ITEM_OF_MODEL[mid]), [K.OWNER]: "576059957", [K.QTY]: "1",
       [K.FLAGS]: out ? "true" : "false", $0x3ac987de: "0", $0xc63eb2eb: "0", $0x851442d9: String(ex.cfg !== undefined ? ex.cfg : serial | 0), $0xb3d46c50: String(ex.nick1 || 0), $0xa5a2cfed: String(ex.nick2 || 0),
-      $0xd65b1f97: String(v.id | 0), $0x28ce0fff: out ? "2080" : "32", $0xfb1eff6a: out ? String(JASON | 0) : "0", $0xb4ca9f4d: out ? "0" : String(place | 0),
-      $0xa0481ea1: "0", $0xcba9e511: String(ex.preset || 0), $0x953769aa: "true", $0x6a775761: "0" };
+      $0xd65b1f97: String(v.id | 0), $0x28ce0fff: ex.nt ? "48" : out ? "2080" : "32", $0xfb1eff6a: !ex.nt && out ? String(JASON | 0) : "0", $0xb4ca9f4d: out ? "0" : String(place | 0),
+      $0xa0481ea1: "0", $0xcba9e511: String(ex.preset || 0), $0x953769aa: "true", $0x6a775761: String(ex.nt ? streetRadio(js) | 0 : 0) };
     for (const key of Object.keys(O)) if (!(key in vals)) throw new Error(`owned list has an unexpected column ${key}`);
     for (const key of Object.keys(O)) {
       const path = O[key] && O[key].$data ? [...base, OWNED, key, "$data"] : [...base, OWNED, key];
@@ -876,8 +879,9 @@ const G6 = (() => {
      registration row (reg) is written only when asked: Save Garage 1.44.2 found it under the three edition cars only. */
   const REG_ITEM = 0x1b0f3a0e, REG_SLOT = 0x7c8b37cc, WEAR_ROWS = [["bodywork", 0x7521f812], ["engine", 0xf976a238], ["interior", 0xd43ad209], ["wheels", 0x9b13bceb], ["tires", 0x7e417c7c]];
   function addCarChildRows(js, guid, mid, air, reg = true) {
-    const c = car(joaat(mid) >>> 0), cls = ((c && c.cls) || "").toLowerCase();
+    const c = car(joaat(mid) >>> 0), cls = ((c && c.cls) || "").toLowerCase(), B = BUILDS.builds[mid];
     if (air || /plane|helicopter|aircraft|boat|trailer|train|bicycle|cycle/.test(cls)) return 0;
+    if (isSpecialBuild(mid) || (B && !CIVIL_CLS.test(B.cls || "")) || (!B && /watercraft|military|emergency|service|industrial|commercial|utility/.test(cls))) return 0;
     const inv = invRaw(js, 0), pi = inv.parentIndex(String(guid)); let n = 0;
     if (reg && !inv.kidsOfGuid(String(guid)).some((r) => inv.slot(r) === REG_SLOT)) { inv.addRow(pi, REG_ITEM, REG_SLOT, 1, true); n++; }
     if (!/motorcycle|bike/.test(cls)) for (const [kind, item] of WEAR_ROWS) { const sl = joaat(`slotid_vmod_${mid}_base_wear_${kind}`) >>> 0;
@@ -921,7 +925,18 @@ const G6 = (() => {
     put(0, b.length);
     return b;
   }
+  /* Special vehicles (military, emergency, police, aircraft, the Marshall monster truck, and every build not yet seen
+     working on a PS5) are written exactly as Neon Tide writes them, the one editor whose added tanks, jets, police cars,
+     helicopters and Marshall the user found working in game (5 Dec 2026; side-by-side runs of both editors on the same
+     save showed the same record and parts, and these owned-row differences): serial = the build's configuration hash,
+     VehicleBitSets 48, no owner, the street car's radio, record number 0, and no wear rows under the car. Normal cars keep
+     the game-style values below, which passed PS5 tests. */
+  const isSpecialKind = (mid) => { const B = BUILDS.builds[mid]; return !!B && (B.air || mid === "marshall" || /^(military|emergency|police|service)$/i.test(B.cls || "")); };
+  const isSpecialBuild = (mid) => { const B = BUILDS.builds[mid]; return !!B && (!B.sure || isSpecialKind(mid)); };
+  /* Wear rows (slotid_vmod_<model>_base_wear_*) only for civilian road classes: game-written saves only hold them there. */
+  const CIVIL_CLS = /^(sedan|pickup|suv|muscle|coupe|sports|van|super|off-?road|compact)/i;
   function vehicleSource(mid) {
+    if (isSpecialKind(mid) && !(BUILDS.modrows || {})[mid]) return "build"; // a special vehicle is always built the Neon Tide way, never copied (a normal car keeps a player's copied record when there is one)
     const T = TEMPLATES[mid];
     if (T && T.b && ITEM_OF_MODEL[mid] && CONFIG_OF_MODEL[mid] !== undefined) return "copy";
     const B = BUILDS.builds[mid];
@@ -987,12 +1002,13 @@ const G6 = (() => {
     do { let t = ""; for (let i = 0, v = n; i < 4; i++, v = Math.floor(v / 36)) t = A[v % 36] + t; plate = `VC${t[0]}  ${t.slice(1)}`; n = (n + 1) >>> 0; } while (plates.has(plate));
     const last = list.length ? Uint8Array.from(arr(list[list.length - 1].$0x08ccb621), (x) => x & 255) : null;
     const footer = last && last.length >= 12 ? new DataView(last.buffer).getUint32(last.length - 8, true) : 0;
-    const bytes = buildRecord(B.spec, B.hash, B.parts.filter((p) => p >>> 0 !== BUILDS.omit >>> 0), plate, footer, recordNumber(id));
+    const nt = isSpecialBuild(mid) && !(look || "").startsWith("police:");
+    const bytes = buildRecord(B.spec, B.hash, B.parts.filter((p) => p >>> 0 !== BUILDS.omit >>> 0), plate, footer, nt ? 0 : recordNumber(id));
     const text = `{"$0x1b60404d":${id},"$0x68c27e33":1,"$0x5405a4f4":${crc32(bytes)},"$0x08ccb621":{"$content":"char_array","$data":[${Array.from(bytes).join(",")}]}}`;
     appendToList(js, ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3"], text);
     const at = js.block(K.VEH_BLOCK).$0x74b31be3.length - 1, v = vehicles(js)[at];
-    addOwnedRow(js, v, mid, place, seed, { item, preset: preset ? preset | 0 : 0, nick1, nick2, air: B.air });
-    return { n: at, model: B.name, where: vehicles(js)[at].where, plate, built: true, tested: B.sure, air: B.air };
+    addOwnedRow(js, v, mid, place, seed, { item, preset: preset ? preset | 0 : 0, nick1, nick2, air: B.air, ...(nt ? { nt: true, cfg: B.config | 0 } : {}) });
+    return { n: at, model: B.name, where: vehicles(js)[at].where, plate, built: true, tested: B.sure, air: B.air, special: nt };
   }
   function addVehicle(js, mid, place, seed = Date.now(), look = "") {
     const copyPreset = look && look.startsWith("preset:") && !(BUILDS.builds[mid] && !(BUILDS.modrows || {})[mid]) && vehicleSource(mid) === "copy";
@@ -1002,6 +1018,7 @@ const G6 = (() => {
     if (!b0 || !Array.isArray(b0.$0x74b31be3)) throw new Error("no vehicle list in this save");
     if (place !== "outside") { const g = garages(js).find((x) => x.hash === place >>> 0); if (!g || g.box < 0) throw new Error("that garage isn't in this save");
       if (ownedLinks(js).some((o) => o.spot === g.hash)) throw new Error(`${g.name} already has a car in it`); }
+    if (!DANGER && ownedLinks(js).length >= 40) throw new Error("this save already has 40 vehicles, the most the phone lists (danger mode allows more)");
     if (src === "build") return buildVehicle(js, mid, place, seed, look);
     const T = TEMPLATES[mid];
     if (!T || !ITEM_OF_MODEL[mid] || CONFIG_OF_MODEL[mid] === undefined) throw new Error("no template for that car yet");
@@ -1017,7 +1034,13 @@ const G6 = (() => {
     appendToList(js, ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3"], text);
     const n = js.block(K.VEH_BLOCK).$0x74b31be3.length - 1, v = vehicles(js)[n];
     addOwnedRow(js, v, mid, place, seed, copyPreset ? { preset: Number(look.slice(7)) | 0 } : {});
-    return { n, model: v.car ? v.car.name : mid, where: vehicles(js)[n].where, plate: T.plate };
+    /* A copied record keeps the plate of the save it came from, which can match a car already here (a Coast Guard came out
+       as the save's own Ganado's plate): give it a fresh one in the game's layout. */
+    let plate = T.plate; const others = vehicles(js).filter((x, i) => i !== n).map((x) => x.plate);
+    if (others.includes(vehicles(js)[n].plate)) { const A = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"; let k = id;
+      do { let t = ""; for (let i = 0, x = k; i < 4; i++, x = Math.floor(x / 36)) t = A[x % 36] + t; plate = `VC${t[0]}  ${t.slice(1)}`; k = (k + 1) >>> 0; } while (others.includes(plate));
+      try { setPlateRaw(js, n, plate); } catch (e) { plate = T.plate; } }
+    return { n, model: v.car ? v.car.name : mid, where: vehicles(js)[n].where, plate };
   }
   /* Items: every main-list row of a character's inventory (pocket, tools, ammo, safehouse storage, documents...) with the
      game's stack limit for its slot. Names and limits are Vice Editor's research (iforgottosave). Our code. */
