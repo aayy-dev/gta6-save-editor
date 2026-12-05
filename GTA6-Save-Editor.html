@@ -169,8 +169,9 @@ td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 .star{font-size:22px;line-height:1;background:none;border:0;color:var(--dim);cursor:pointer;padding:2px 4px;min-width:32px;min-height:32px}
 .star.on{color:#e3a008}.star:disabled{cursor:default}.star:not(.on):disabled{opacity:.45}
 .primcard{border-width:1px}
-.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-items:start}
-@media(min-width:1500px){.ggrid{grid-template-columns:repeat(auto-fill,minmax(360px,1fr))}}
+.ggrid{column-width:330px;column-gap:12px}
+.ggrid>.card{display:inline-block;width:100%;break-inside:avoid;margin:0 0 12px}
+@media(min-width:1500px){.ggrid{column-width:360px}}
 .garage.locked{opacity:.6}
 .caricon{vertical-align:middle;border-radius:6px;margin-right:6px}
 .vstat{display:block;font-size:12px;color:var(--good);margin-top:2px}
@@ -289,10 +290,13 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 .split{grid-column:1/-1;display:grid;gap:18px;align-items:start}
 .sidecol,.maincol{display:flex;flex-direction:column;gap:18px;min-width:0}
 .sidecol>*,.maincol>*{margin:0!important}
-@container sec (min-width:1100px){.split{grid-template-columns:minmax(300px,360px) minmax(0,1fr)}.sidecol{position:sticky;top:14px}}
+@container sec (min-width:1100px){.split{grid-template-columns:minmax(300px,360px) minmax(0,1fr)}.sidecol{position:sticky;top:14px}.split.right{grid-template-columns:minmax(0,1fr) minmax(300px,360px)}}
+.split.right>.sidecol{order:1}
 .places{columns:210px;column-gap:28px;margin-top:10px}
 .places .ovl{break-inside:avoid}
-.lookgrid{grid-column:1/-1;display:grid;gap:18px;align-items:start}
+.lookgrid{grid-column:1/-1;display:grid;gap:18px;align-items:stretch}
+.lookgrid>*{margin:0!important;min-width:0}
+@media(max-width:759px){.lookgrid>.lucia{order:1}}
 @media(min-width:760px){.lookgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .lookcol{display:flex;flex-direction:column;gap:18px;min-width:0}
 .lookcol>*{margin:0!important}
@@ -3607,7 +3611,7 @@ function previewTab(tab) {
       + pvCard("Weapon variants", "Marks all 130 special versions (character, reward, shop and Ex-Con guns) as unlocked on Progress › Weapons, and adds each gun's missing variants.", pvBtns("Unlock variants"))
       + pvCard("Gun finishes &amp; extra parts", "Every finish (camos and kits) and extra part seen under each gun in game-written saves.", pvBtns("Add seen", "Add seen + named")),
     items: () => `<div class="lookgrid">${who.map((w) => pvCard(w, "", pvRows(["Inventory"]) + pvBtns(`Max ${w}'s pocket items`, `Max ${w}'s other items`) + `<h4 class="gh">Tools</h4>${pvChips(tools)}`)).join("")}</div>`,
-    look: () => `<div class="hint desc wide"><p>Each character's closet, saved outfits, underwear and what they have on now.</p></div><div class="lookgrid">${who.map((w) => `<div class="lookcol">${pvCard(`${w}: catalog garments`, "Adds garments the way the game adds a bought one, group by group.", pvBtns("Add all"))}${pvCard(`${w}: outfits`, "Fills a saved outfit slot with a whole outfit from a game-written save.", pvBtns("Set outfit", "Bare chest"))}${pvCard(`${w}: underwear`, "", pvBtns("Wear this", "Take it off"))}${pvCard(`${w}: wearing now`, "", pvRows(["Top", "Bottoms", "Shoes"]))}</div>`).join("")}</div>`,
+    look: () => `<div class="hint desc wide"><p>Each character's closet, saved outfits, underwear and what they have on now.</p></div><div class="lookgrid">${[["catalog garments", "Adds garments the way the game adds a bought one, group by group.", pvBtns("Add all")], ["outfits", "Fills a saved outfit slot with a whole outfit from a game-written save.", pvBtns("Set outfit", "Bare chest")], ["underwear", "", pvBtns("Wear this", "Take it off")], ["wearing now", "", pvRows(["Top", "Bottoms", "Shoes"])]].map(([t, h, b]) => who.map((w) => pvCard(`${w}: ${t}`, h, b, w.toLowerCase())).join("")).join("")}</div>`,
     vehicles: () => pvCard("Primary story car", "The car the story treats as yours. Swap in replaces it in place, so the story keeps it.", pvBtns("Swap in", "Reset to stock"), "wide")
       + pvCard("Garages and outside", "Every car you own, where it's parked, its plate and mod-shop parts. Park a car in an empty spot or add one outside, from 400+ vehicles grouped like the game's menu.", pvBtns("Park a car here", "Add a car outside"), "wide")
       + pvCard("Mod shop", "Swap a car's paint, rims, spoilers and other parts for another option from the same list.", pvBtns("Set part")),
@@ -3912,14 +3916,14 @@ ${(() => { const n = G6.upperWorn(js, o.who); return `<div class="row" style="ma
   const uwCard = (w) => { let u = null; try { u = G6.underwear(js, w); } catch (e) {} return u ? `<section class="card"><h3>${nm(w)}: underwear</h3>${piece(w, "top", u.top, "Top")}${piece(w, "bottom", u.bottom, "Bottom")}</section>` : ""; };
   const wearCard = (w) => { const c = W.find((x) => String(x.who).toLowerCase().includes(w)); if (!c) return "";
     return `<section class="card"><h3>${nm(w)}: wearing now</h3>${c.items.length ? `<div class="scroll"><table><thead><tr><th>Item</th><th>Kind</th>${ADV() ? "<th>ID</th>" : ""}<th></th></tr></thead><tbody>${c.items.map((i) => `<tr><td>${i.label || cname(i.garment) ? esc(i.label || cname(i.garment)) : '<span class="dim">not identified yet</span>'}</td><td>${esc(i.group)}</td>${ADV() ? `<td class="mono nowrap">${G6.hex8(i.garment)}</td>` : ""}<td>${c.id ? `<button class="btn small" type="button" data-act="takeoff" data-who="${c.id}" data-item="${i.garment}">Take off</button>` : ""}</td></tr>`).join("")}</tbody></table></div>` : '<p class="hint">Nothing listed.</p>'}</section>`; };
-  const col = (w) => { const c = C.find((x) => x.who === w && x.readable), o = O.find((x) => x.who === w && x.readable);
-    return `<div class="lookcol">${c ? catCard(c) : ""}${o ? ofCard(o) : ""}${uwCard(w)}${wearCard(w)}</div>`; };
+  const cards = (w) => { const c = C.find((x) => x.who === w && x.readable), o = O.find((x) => x.who === w && x.readable); return [c ? catCard(c) : "", o ? ofCard(o) : "", uwCard(w), wearCard(w)]; };
+  const pairs = (J, Lc) => J.map((j, k) => (j || Lc[k] ? `${j ? j.replace('class="card', 'class="card jason') : '<div class="jason"></div>'}${Lc[k] ? Lc[k].replace('class="card', 'class="card lucia') : '<div class="lucia"></div>'}` : "")).join("");
   const slots = `<details style="margin-top:4px" class="wide" data-key="look-slots"><summary>Remembered accessories (${L[0].slots.length} slots, not necessarily worn)</summary><p class="hint">Hats, glasses and similar pieces the game keeps on hand. An item here can be off: Jason's sunglasses stay in slot 2 after he takes them off.</p><div class="cols two">${L.map((c) => `<section class="card"><h3>${esc(titleCase(c.who))}</h3><div class="scroll"><table><thead><tr><th class="num">Slot</th><th>Item</th><th>Layers</th><th>Flags</th></tr></thead><tbody>${c.slots.map((s) => {
     const named = s.layers.filter((l) => !l.startsWith("0x")), other = s.layers.length - named.length, g = s.garment ? parseInt(s.garment, 16) >>> 0 : 0;
     return `<tr><td class="num">${s.slot + 1}</td><td>${s.garment ? `${cname(g) ? esc(cname(g)) + "<br>" : ""}<span class="mono nowrap">${esc(s.garment)}</span>` : '<span class="dim">empty</span>'}</td><td>${named.map((l) => `<span class="chip">${esc(l)}</span>`).join("")}${other ? `<span class="dim">${named.length ? "+" : ""}${other}</span>` : ""}</td><td>${s.tags.map((x) => `<span class="chip t">${esc(x.replace(/_/g, " "))}</span>`).join("")}</td></tr>`;
   }).join("")}</tbody></table></div></section>`).join("")}</div></details>`;
   return `<div class="hint desc wide"><p>Each character's closet, saved outfits, underwear and what they have on now. Garments are added the way the game adds a bought one.</p><ul><li><b>Outfits:</b> fill a saved slot with a whole outfit from a game-written save; <b>Bare chest</b> takes off tops, jackets, one-pieces and armor</li><li><b>Underwear:</b> a top and a bottom slot, separate from clothes; a shirt or pants never replaces them</li><li><b>Wearing now:</b> Take off removes that piece from the outfit being worn, as the game does</li></ul><p class="foot">Catalog: ${total.toLocaleString("en-US")} garments from 25 story saves (Neon Tide's research). Changing the worn outfit, underwear and unidentified pieces isn't confirmed in game yet; Jason's everyday underwear is probably part of his body pieces. Experimental: keep your original zip.</p></div>
-<div class="lookgrid">${col("jason")}${col("lucia")}</div>${slots}`;
+<div class="lookgrid">${pairs(cards("jason"), cards("lucia"))}</div>${slots}`;
 }
 
 function stOpts() { const L = G6.standouts().filter((x) => x.ok); return `<optgroup label="Standout vehicles (${L.length} of 280; ★ = real parts known, others may look stock)">${L.map((x) => `<option value="${x.model}|${x.parts ? "special" : "preset"}:${x.preset}" title="${esc(x.about)}">${esc(x.name)}${x.parts ? " ★ real look" : ""} · ${esc((G6.car(G6.joaat(x.model)) || { name: x.model }).name)}</option>`).join("")}</optgroup>`; }
@@ -4313,7 +4317,7 @@ function pFiles() {
   const mine = S.log.filter((l) => l.file === S.file && l.fn), others = saves.filter((e) => e.kind === "jsav" && e.name !== S.file && (!isAuto(e.name) || DANGER()));
   const copy = mine.length && others.length ? `<section class="card"><h3>Copy edits</h3><div class="hint desc"><p>Repeats the ${mine.length} change${mine.length === 1 ? "" : "s"} you made to ${esc(short(S.file))} on the other save${others.length === 1 ? "" : "s"} in this zip (${others.map((e) => esc(short(e.name))).join(", ")}), in the same order.</p><p class="foot">A change that doesn't fit a save is skipped and noted in the change log. Changes that pick a car or row by position can land on a different one: check the result.</p></div>${others.some((e) => isAuto(e.name)) ? '<label class="check" style="margin:0 0 10px"><input type="checkbox" id="copyauto"> Also change the autosave (memory.dat). Off by default: an oversized or edited autosave is a known cause of crashes.</label>' : ""}<button class="btn primary" type="button" data-act="copyedits">Copy ${mine.length} change${mine.length === 1 ? "" : "s"}</button></section>` : "";
   const chk = !S.file ? `<section class="card"><h3>Pick the save to edit</h3><p class="hint">Choose the slot you play on below; every change goes into that slot only.</p></section>` : `<section class="card"><h3>Save check</h3><div class="hint desc"><p>Looks for things seen crashing or misbehaving on a PS5:</p><ul><li>broken car records</li><li>a damaged stats table</li><li>an oversized autosave slot</li><li>IDs shared between Jason and Lucia</li><li>and more</li></ul><p class="foot">Runs automatically before you download your edited save.</p></div><div class="row"><button class="btn" type="button" data-act="runcheck">Check ${esc(short(S.file || ""))}</button></div>${S.checkOut ? findingsHtml(S.checkOut) : ""}</section>`;
-  return `<div class="split"><div class="sidecol">${chk}${copy}</div><div class="maincol"><section class="card"><h3>Saves in this zip</h3>${saves.length ? `${saveTable(saves)}<p class="hint" style="margin-top:8px">The download keeps every save; only the ones you change are different. If the account isn't yours, Resign the encrypted result in Garlic before loading it.</p>` : ""}
+  return `<div class="split right"><div class="sidecol">${chk}${copy}</div><div class="maincol"><section class="card"><h3>Saves in this zip</h3>${saves.length ? `${saveTable(saves)}<p class="hint" style="margin-top:8px">The download keeps every save; only the ones you change are different. If the account isn't yours, Resign the encrypted result in Garlic before loading it.</p>` : ""}
 <details style="margin-top:14px"><summary>All files</summary><div class="scroll"><table><thead><tr><th>File</th><th class="num">Size</th><th>What it is</th><th>Edited</th></tr></thead><tbody>${S.entries.map((e) => `<tr><td class="mono">${esc(e.name)}</td><td class="num">${e.data.length.toLocaleString()}</td><td>${kinds[e.kind] || ""}</td><td>${S.work[e.name] && S.work[e.name].dirty ? '<span class="chip t">yes</span>' : ""}</td></tr>`).join("")}</tbody></table></div></details><p class="hint" style="margin-top:14px">Credits and licenses are in the Credits section.</p></section></div></div>`;
 }
 function pCredits() {
