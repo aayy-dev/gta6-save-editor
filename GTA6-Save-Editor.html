@@ -283,12 +283,15 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 .pvbar .btn{margin:0}
 .maxall{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
 .maxall .btn{margin:0}
-.savetable{grid-column:1/-1}
+.savetable,.savenote{grid-column:1/-1}
+.savenote{margin:0 0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .savetable table{width:100%}
 .savetable td,.savetable th{vertical-align:middle;padding:10px 12px;width:1%;white-space:nowrap}
 .savetable .sp{width:33%;padding:0}
 .savetable .c1{text-align:left}
-.savetable .cm{text-align:center}
+.savetable .cm{text-align:left}
+.savetable td.cm b{display:inline}
+.savetable .sp{width:50%}
 .savetable td.cm small{white-space:normal;width:300px;margin:2px auto 0}
 .savetable td b{display:block}
 .savetable td small{display:block;font-size:12px}
@@ -4185,14 +4188,17 @@ function saveTable(saves) {
     const t = savedAt(e), d = t ? new Date(t * 1000) : null;
     return `<tr class="${on ? "on" : ""}${auto ? " auto" : ""}">
 <td class="c1"><span class="pcttag">${pct == null ? "—" : pct >= 99.995 ? "100%" : pct.toFixed(1) + "%"}</span></td>
-<td class="sp"></td><td class="cm"><b>${esc(auto ? "Autosave" : i.SUBTITLE || short(e.name))}</b>${!ok ? '<small class="dim">Second layer still on: decrypt again in Garlic</small>' : auto && !DANGER() ? '<small class="dim">Read-only: edited autosaves have crashed PS5s (danger mode allows it)</small>' : ""}</td>
+<td class="cm"><b>${esc(auto ? "Autosave" : i.SUBTITLE || short(e.name))}</b>${!ok ? ' <span class="chip">locked</span>' : auto && !DANGER() ? ' <span class="chip">read-only</span>' : ""}</td>
 <td class="sp"></td><td class="num">${ck == null ? "—" : usd(ck)}</td>
 <td class="num">${sv == null ? "—" : usd(sv)}</td>
 <td class="num">${cars ?? "—"}</td>
 <td class="sp"></td><td class="num">${d ? d.toLocaleDateString([], { dateStyle: "medium" }) : "—"}</td>
 <td class="num">${d ? d.toLocaleTimeString([], { timeStyle: "short" }) : "—"}</td>
 <td class="slotcell"><small class="mono dim">${esc(short(e.name))}</small>${can ? `<button type="button" class="btn small${on ? "" : " primary"}" data-file="${esc(e.name)}"${on ? " disabled" : ""}>${on ? "Editing" : "Edit this save"}</button>` : ""}</td></tr>`; };
-  return `<div class="scroll savetable"><table><thead><tr><th class="c1">Completion</th><th class="sp"></th><th class="cm">Last mission</th><th class="sp"></th><th class="num">BuckMe</th><th class="num">Family Savings</th><th class="num">Vehicles</th><th class="sp"></th><th class="num">Date</th><th class="num">Time</th><th class="slotcell">Slot</th></tr></thead><tbody>${saves.slice().sort(byNewest).map(row).join("")}</tbody></table></div>`;
+  const notes = [];
+  if (saves.some((e) => isAuto(e.name) && e.kind === "jsav") && !DANGER()) notes.push("<b>The autosave is read-only.</b> Edited autosaves have crashed PS5s, so it can't be edited unless danger mode is on (under Advanced).");
+  if (saves.some((e) => e.kind === "locked")) notes.push("<b>Some saves are still locked.</b> They still have GTA 6's second layer on: run them through Garlic's Decrypt again first.");
+  return `${notes.map((n) => `<div class="warnbox savenote">${n}</div>`).join("")}<div class="scroll savetable"><table><thead><tr><th class="c1">Completion</th><th class="cm">Last mission</th><th class="sp"></th><th class="num">BuckMe</th><th class="num">Family Savings</th><th class="num">Vehicles</th><th class="sp"></th><th class="num">Date</th><th class="num">Time</th><th class="slotcell">Slot</th></tr></thead><tbody>${saves.slice().sort(byNewest).map(row).join("")}</tbody></table></div>`;
 }
 const pickList = () => saveTable(S.entries.filter((e) => e.kind === "jsav" || e.kind === "locked"));
 function pFiles() {
