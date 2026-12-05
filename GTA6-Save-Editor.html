@@ -2596,7 +2596,10 @@ const G6 = (() => {
   }
   function unlockVariants(js) {
     let rows = 0; for (const who of ["jason", "lucia"]) rows += addFinishes(js, who, true).finishes || 0;
-    const listed = compListed(js, 5), miss = [...ownedVariantKits(js)].filter((h) => !listed.has(h));
+    /* every known variant goes on the Progress > Weapons page, owned or not: another editor listed all 130 and the
+       user's PS5 showed them as seen (4 Dec 2026); ownership and equipping are separate (rows and unlock states) */
+    const listed = compListed(js, 5), known = Object.entries(NAMES).filter(([, n]) => isVariantKit(n)).map(([h]) => parseInt(h, 16) >>> 0);
+    const miss = [...new Set([...ownedVariantKits(js), ...known])].filter((h) => !listed.has(h));
     if (miss.length) {
       compAppend(js, 5, miss, 1);
       const kind = new Map(COMP_WEAPONS.map(([h, c]) => [parseInt(h, 16) >>> 0, c])), counted = miss.filter((h) => (kind.get(h) ?? 0) >= 1);
