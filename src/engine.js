@@ -999,14 +999,54 @@ const G6 = (() => {
     for (let r = 0; r < v.n(); r++) { if (v.kids(r).length) continue; const it = v.item(r), sl = v.slot(r), known = ITEMDATA.names[hex8(it).slice(2)], sn = SLOT_NAMES[hex8(sl).slice(2)] || (known ? "Other" : null);
       if (!sn) continue;
       const lim = itemLimit(it, sl);
-      out.push({ row: r, item: it, slot: sl, group: sn, name: itemName(it) || hex8(it), qty: v.qty(r), limit: lim, editable: lim !== 0 && lim !== 1 }); }
+      out.push({ row: r, guid: v.guid(r), item: it, slot: sl, group: sn, name: itemName(it) || hex8(it), qty: v.qty(r), limit: lim, editable: lim !== 0 && lim !== 1 }); }
     return out.sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name));
   }
-  function setItemQty(js, who, row, q) {
-    const nth = WHO_INV[who], v = invRaw(js, nth); q = Math.floor(Number(q));
+  /* A row reference: its position, or its GUID as a string. Replayed edits use the GUID, because positions shift when
+     rows before it are added or removed. */
+  function rowOf(v, ref) {
+    if (typeof ref === "string" && /^-?\d{6,}$/.test(ref)) { for (let r = 0; r < v.n(); r++) if (v.guid(r) === ref) return r; throw new Error("that item is no longer in the inventory"); }
+    const r = Number(ref); if (!(r >= 0 && r < v.n())) throw new Error("that row is out of range"); return r;
+  }
+  function setItemQty(js, who, ref, q) {
+    const nth = WHO_INV[who], v = invRaw(js, nth), row = rowOf(v, ref); q = Math.floor(Number(q));
     if (!(q >= 1)) throw new Error("an amount is at least 1"); const lim = itemLimit(v.item(row), v.slot(row));
     if (lim > 0 && q > lim) q = lim; if (q > 999999) q = 999999;
     v.setQty(row, q); v.save(); return q;
+  }
+  /* Deletes one leaf item row (pocket item, tool, ammo, storage...) from a character's main list. Only rows itemsOf
+     lists can go: a row other rows hang under, money, cars and anything unrecognised are refused. */
+  function removeItemRow(js, who, ref) {
+    const row = rowOf(invRaw(js, WHO_INV[who]), ref), it = itemsOf(js, who).find((x) => x.row === row);
+    if (!it) throw new Error("that row can't be removed here");
+    const v = invRaw(js, WHO_INV[who]);
+    if (v.isParent(row)) throw new Error("other rows hang under that row");
+    if (v.item(row) === MONEY.CASH) throw new Error("money rows are changed from the money controls");
+    v.removeRows([row]); v.save();
+    return it.name;
+  }
+  /* The money rows after the first under each bank box. The game spends only from the first row of a box (Save Garage
+     money.py notes), so the extra rows only inflate the balance shown, take inventory slots, and with enough of them
+     broke phone deliveries on a PS5 (slot T8, 4 Dec 2026). Removing them was PS5-tested on 4 Dec 2026 (slots A, D, E). */
+  function extraMoneyRows(js, rec) {
+    const m = money(js, rec), out = [];
+    for (const [kind, a] of Object.entries(m.accounts)) if (a) for (const b of a.boxes) b.rows.slice(1).forEach((r) => out.push({ kind, row: r }));
+    return out;
+  }
+  function removeExtraMoneyRows(js, rec) {
+    const extra = extraMoneyRows(js, rec); if (!extra.length) return { removed: 0 };
+    const m0 = money(js, rec), before = Object.fromEntries(Object.entries(m0.accounts).map(([k, a]) => [k, a ? a.total : null]));
+    const v = invRaw(js, rec), n = v.removeRows(extra.map((x) => x.row)); v.save();
+    const m1 = money(js, rec), after = Object.fromEntries(Object.entries(m1.accounts).map(([k, a]) => [k, a ? a.total : null]));
+    const mirrors = [];
+    for (const k of Object.keys(after)) if (after[k] != null && after[k] !== before[k]) { const A = ACCOUNTS[k]; mirrors.push(...ledgerMirror(js, A.ledger, A.perChar ? LEDGER_OWNER0 + rec : null, after[k])); }
+    return { removed: n, before, after, mirrors };
+  }
+  /* Inventory size per playable character: rows in the main list and entries in the Items index (all five lists). */
+  function inventorySizes(js) {
+    const out = [];
+    for (let rec = 0; rec < playerRecords(js); rec++) { try { const v = invRaw(js, rec); out.push({ rec, rows: v.n(), items: v.itemCount(), extraMoney: extraMoneyRows(js, rec).length }); } catch (e) { out.push({ rec, error: e.message }); } }
+    return out;
   }
   function addPocketItem(js, who, item, qty) {
     const P = ITEMDATA.pocket.find((x) => parseInt(x[0], 16) >>> 0 === item >>> 0); if (!P) throw new Error("not a pocket item");
@@ -2567,7 +2607,7 @@ const G6 = (() => {
 
   return { K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();

@@ -324,6 +324,7 @@ dialog.modal::backdrop{background:rgba(0,0,0,.6)}
       <span id="note" role="status"></span>
       <details id="logwrap" hidden><summary>Change log</summary><ol id="loglist"></ol></details>
     </div>
+    <button class="btn" id="undolast" type="button" disabled title="Undo the most recent change">Undo</button>
     <button class="btn" id="reset" type="button" disabled>Reset</button>
     <button class="btn primary" id="dl" type="button" disabled>Download edited zip</button>
   </div>
@@ -432,6 +433,27 @@ function busy(text, sub) { const b = $("#busy"); if (text === false) { b.hidden 
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 /* Runs an edit after the busy overlay has painted, so a slow edit shows "Working…" instead of a frozen page. */
 function edit(name, fn) { busy("Working…"); nextFrame().then(() => { try { editNow(name, fn); } finally { busy(false); } }); }
+const UNDO_KEEP = 40;
+/* Undoes one change: the save goes back to just before it, and every later change to the same save is applied
+   again in order. A later change that no longer fits is dropped and named. */
+function undoChange(i) {
+  const L = S.log[i];
+  if (!L) return;
+  if (!L.before) { note("That change is too old to undo; Reset discards everything.", "bad"); return; }
+  const name = L.file, w = work(name), o = w.obj, later = S.log.filter((l, j) => j > i && l.file === name), failed = [];
+  const copy = () => ({ buf: o.buf, entries: o.entries ? o.entries.map((e) => e.slice()) : null });
+  const restore = (x) => { o.buf = x.buf; if (x.entries) o.entries = x.entries.map((e) => e.slice()); o._doc = null; };
+  restore(L.before);
+  S.log.splice(i, 1);
+  for (const l of later) {
+    const before = copy();
+    try { if (!l.fn) throw new Error("can't be repeated"); const t = l.fn(o); if (w.type === "jsav") G6.verify(o.toBytes()); l.before = before; if (typeof t === "string") l.text = t; }
+    catch (e) { restore(before); failed.push(l.text); S.log.splice(S.log.indexOf(l), 1); }
+  }
+  w.dirty = S.log.some((l) => l.file === name);
+  render();
+  note(`Undid: ${L.text}${failed.length ? `. ${failed.length} later change${failed.length === 1 ? "" : "s"} no longer fit and ${failed.length === 1 ? "was" : "were"} dropped: ${failed.join("; ")}` : ""}`, failed.length ? "bad" : "good");
+}
 function editNow(name, fn, opts = {}) {
   const w = work(name), o = w.obj;
   const snap = { buf: o.buf, entries: o.entries ? o.entries.map((e) => e.slice()) : null };
@@ -440,7 +462,8 @@ function editNow(name, fn, opts = {}) {
     if (o.buf === snap.buf) { note(text, ""); if (opts.render !== false) render(); return; } // nothing changed: say so, but it isn't an edit
     if (w.type === "jsav") G6.verify(o.toBytes());
     w.dirty = true;
-    S.log.push({ file: name, text, fn });
+    S.log.push({ file: name, text, fn, before: snap });
+    S.log.slice(0, -UNDO_KEEP).forEach((l) => { l.before = null; }); // older changes can't be undone (memory)
     note(text, "good");
   } catch (e) {
     o.buf = snap.buf; if (snap.entries) o.entries = snap.entries; o._doc = null;
@@ -608,6 +631,14 @@ function fillStats() {
 const CLOTHES = { 0x711ebc42: "Shorts", 0x6a658c14: "Flip-flops", 0x0211d64c: "Swim shorts", 0x14d06dca: "Sunglasses", 0xc338e233: "Black headwear" };
 const cname = (h) => CLOTHES[h] || "";
 const titleCase = (w) => (w || "").replace("player_", "").replace(/^./, (x) => x.toUpperCase());
+function invCard(js) {
+  let Z = []; try { Z = G6.inventorySizes(js); } catch (e) { return ""; }
+  const cap = G6.ITEM_CAP, row = (z) => { if (z.error) return `<p class="hint">Record ${z.rec}: can't be read.</p>`;
+    const pct = Math.min(100, (z.items / cap) * 100), warn = z.items > 5000;
+    return `<div class="cline"><div class="ctop"><span><b>Record ${z.rec}</b>: ${z.items.toLocaleString("en-US")} of ${cap.toLocaleString("en-US")} item entries${warn ? ' <span class="chip warn">near the limit</span>' : ""}</span><span></span><div class="meter"><i style="width:${pct.toFixed(1)}%"></i></div><span></span></div>
+${z.extraMoney ? `<div class="row"><button class="btn small primary" type="button" data-act="moneyrows" data-rec="${z.rec}">Remove ${z.extraMoney} extra money rows</button></div><p class="hint">Rows after the first in each bank box: the game never spends from them, they only inflate the balance shown and fill the inventory. With hundreds of them, phone deliveries failed on a PS5; removing them was tested on a PS5 on 4 Dec 2026. The bank drops to what the game can actually spend.</p>` : ""}</div>`; };
+  return `<section class="card" style="margin-bottom:18px"><h3>Inventory size</h3><p class="hint">How full each character's inventory is. The most loaded on a PS5 so far is ${cap.toLocaleString("en-US")} entries; near that, deliveries and other actions that need a free row can fail. To make room, remove extra money rows here or single item rows under Advanced › Every item row.</p>${Z.map(row).join("")}</section>`;
+}
 function pItems(js, adv = false) {
   const nm = (w) => (w === "lucia" ? "Lucia" : "Jason"), P = G6.pocketList();
   let TL = []; try { TL = G6.tools(js); } catch (e) {}
@@ -620,10 +651,10 @@ ${adv ? `<h3 style="font-size:20px">Pocket counters</h3><div class="scroll"><tab
 <div class="row" style="margin-top:8px"><select id="pocket-${who}" aria-label="Other pocket item for ${nm(who)}">${P.filter(([h]) => !C.some((c) => c.item === parseInt(h, 16) >>> 0)).map(([h, n, l]) => `<option value="${parseInt(h, 16)}">${esc(n)} (max ${l})</option>`).join("")}</select><button class="btn small" type="button" data-act="pocketadd" data-who="${who}">Add to pocket</button></div>` : ""}
 ${T ? `<h3 style="font-size:20px;margin-top:14px">Tools</h3><div class="toolgrid">${T.tools.map((x) => x.owned ? `<span class="chip t">✓ ${esc(x.label)}</span>` : `<button class="btn small" type="button" data-act="tool1" data-who="${who}" data-id="${x.id}"${T.ok ? "" : " disabled"}>+ ${esc(x.label)}</button>`).join("")}</div>${T.tools.some((x) => !x.owned) && T.ok ? `<div class="row" style="margin-top:6px"><button class="btn small" type="button" data-act="tools" data-who="${who}">Give all tools</button></div>` : ""}` : ""}
 ${adv ? groups.map((g) => `<details style="margin-top:12px" data-key="items-${who}-${esc(g)}"><summary>${esc(g)} (${I.filter((x) => x.group === g).length})</summary><div class="scroll"><table><thead><tr><th>Item</th><th class="num">Amount</th><th class="num">Limit</th><th></th></tr></thead><tbody>${I.filter((x) => x.group === g).map((x) => `<tr><td>${esc(x.name)}</td>
-<td class="num">${x.editable ? `<input class="q" data-act="itemqty" data-who="${who}" data-row="${x.row}" value="${x.qty}" inputmode="numeric" aria-label="${esc(x.name)} amount">` : x.qty}</td><td class="num">${x.limit == null ? "?" : x.limit < 0 ? "no limit" : x.limit}</td>
-<td>${x.editable && x.limit > 0 && x.qty < x.limit ? `<button class="btn small" type="button" data-act="itemmax" data-who="${who}" data-row="${x.row}" data-q="${x.limit}">Max</button>` : ""}</td></tr>`).join("")}</tbody></table></div></details>`).join("") : ""}</section>`; };
+<td class="num">${x.editable ? `<input class="q" data-act="itemqty" data-who="${who}" data-row="${x.guid}" value="${x.qty}" inputmode="numeric" aria-label="${esc(x.name)} amount">` : x.qty}</td><td class="num">${x.limit == null ? "?" : x.limit < 0 ? "no limit" : x.limit}</td>
+<td>${x.editable && x.limit > 0 && x.qty < x.limit ? `<button class="btn small" type="button" data-act="itemmax" data-who="${who}" data-row="${x.guid}" data-q="${x.limit}">Max</button>` : ""}${adv ? ` <button class="btn small" type="button" data-act="itemdel" data-who="${who}" data-row="${x.guid}" data-name="${esc(x.name)}" title="Remove this row from the inventory">Remove</button>` : ""}</td></tr>`).join("")}</tbody></table></div></details>`).join("") : ""}</section>`; };
   if (adv) return `<div class="cols two">${["jason", "lucia"].map(card).join("")}</div>`;
-  return dupBanner(js) + `<section class="card"><h3>Items</h3><p class="hint">What each character carries. Max fills every pocket item (Adrenaline, Zombix, first aid...) to the game's stack limit; the second button raises every other item that has a known limit. Tap a tool to give it (Slim Jim, Key cloner...). To set exact amounts, or to see every item row, use Advanced. Experimental: keep your original zip.</p></section>
+  return dupBanner(js) + invCard(js) + `<section class="card"><h3>Items</h3><p class="hint">What each character carries. Max fills every pocket item (Adrenaline, Zombix, first aid...) to the game's stack limit; the second button raises every other item that has a known limit. Tap a tool to give it (Slim Jim, Key cloner...). To set exact amounts, or to see every item row, use Advanced. Experimental: keep your original zip.</p></section>
 <div class="cols" style="margin-top:18px">${["jason", "lucia"].map(card).join("")}</div>`;
 }
 function pCheats(js) {
@@ -1018,7 +1049,7 @@ async function applyPlates() {
     }
     busy("Checking the save…"); await nextFrame();
     G6.verify(o.toBytes());
-    if (done.length) { w.dirty = true; S.log.push({ file: name, text: `Plates: ${done.length} changed`, fn: (js) => { done.forEach(([n, t]) => G6.setPlate(js, n, t)); return `Plates: ${done.length} changed`; } }); }
+    if (done.length) { w.dirty = true; S.log.push({ file: name, before: snap, text: `Plates: ${done.length} changed`, fn: (js) => { done.forEach(([n, t]) => G6.setPlate(js, n, t)); return `Plates: ${done.length} changed`; } }); }
     log(`Done: ${done.length} of ${todo.length} written.`, done.length === todo.length ? "good" : "bad");
     note(`Plates: ${done.length} of ${todo.length} written`, done.length === todo.length ? "good" : "bad");
     S.plates = {};
@@ -1029,7 +1060,7 @@ async function applyPlates() {
 }
 function pAdvanced(js) {
   return `<div class="advwarn"><b>Advanced.</b> Direct edits to single values: exact ammo per type, every item row, weapon attachments, the raw stats and any number in the save. They skip the safety rules the other tabs follow. Change one thing at a time and keep your original zip.</div>
-<details data-key="adv-ammo"><summary>Ammo amounts by type</summary>${pAmmoTable(js)}</details>
+${invCard(js)}<details data-key="adv-ammo"><summary>Ammo amounts by type</summary>${pAmmoTable(js)}</details>
 <details data-key="adv-items"><summary>Every item row, with exact amounts</summary>${pItems(js, true)}</details>
 <details data-key="adv-attach"><summary>Weapon attachments</summary>${attachCard(js) || '<p class="hint">No guns with attachment slots in this save.</p>'}</details>
 <details data-key="adv-stats" id="statsec"><summary>Stats</summary>${pStats()}</details>
@@ -1122,7 +1153,8 @@ function bar() {
   $("#dl").disabled = !S.entries.length || dlState === "pending" || dlState === "none";
   $("#dl").textContent = dlState === "none" ? "Open in a browser to save" : "Download edited zip";
   $("#logwrap").hidden = !n;
-  $("#loglist").innerHTML = S.log.map((l) => `<li><span class="mono">${esc(short(l.file))}</span> ${esc(l.text)}</li>`).join("");
+  $("#loglist").innerHTML = S.log.map((l, i) => `<li><span class="mono">${esc(short(l.file))}</span> ${esc(l.text)} ${l.before ? `<button type="button" class="btn small" data-act="undo" data-i="${i}" style="margin:0 0 0 6px">Undo</button>` : '<span class="dim">(too old to undo)</span>'}</li>`).join("");
+  $("#undolast").disabled = !n || !S.log[n - 1].before;
 }
 
 function render() { header(); band(); tabs(); panel(); bar(); if (typeof fitNav === "function") fitNav(); }
@@ -1190,7 +1222,7 @@ document.addEventListener("click", (ev) => {
       if (!ids.length) { note("Tick at least one item first"); return; } only = { [t.dataset.key]: ids }; S.compOpen = new Set([t.dataset.key]); }
     edit(S.file, (js) => { const r = G6.complete(js, keys, { character, only }), o = G6.completion(js).overall; return `100%: completed ${keys.length === 1 ? G6.completion(js).lines.find((l) => l.key === keys[0]).label : keys.length + " lines"} (${r.rows} rows${r.trackers ? `, ${r.trackers} tracker${r.trackers === 1 ? "" : "s"}` : ""}); overall now ${o.toFixed(2)}%`; });
   }
-  else if (t.dataset.act === "itemmax") { const { who, row, q } = t.dataset; edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: amount set to ${G6.setItemQty(js, who, Number(row), q)}`); }
+  else if (t.dataset.act === "itemmax") { const { who, row, q } = t.dataset; edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: amount set to ${G6.setItemQty(js, who, row, q)}`); }
   else if (t.dataset.act === "pocketmax") { const who = t.dataset.who, it = Number(t.dataset.item); edit(S.file, (js) => { const r = G6.addPocketItem(js, who, it); return `${who === "lucia" ? "Lucia" : "Jason"}: ${r.name} ${r.qty}`; }); }
   else if (t.dataset.act === "tool1") { const who = t.dataset.who, id = t.dataset.id; edit(S.file, (js) => { const a = G6.addTools(js, who, [id]); return `${who === "lucia" ? "Lucia" : "Jason"}: ${a.length ? a.join(", ") + " added" : "flag set"}`; }); }
   else if (t.dataset.act === "pocketadd") { const who = t.dataset.who, it = Number($(`#pocket-${who}`).value); edit(S.file, (js) => { const r = G6.addPocketItem(js, who, it); return `${who === "lucia" ? "Lucia" : "Jason"}: ${r.name} ${r.added ? "added" : "topped up"} (${r.qty})`; }); }
@@ -1245,9 +1277,11 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "ammoall") { edit(S.file, (js) => { const out = []; for (let r = 0; r < G6.playerRecords(js); r++) { try { const d = G6.fillAmmo(js, r); if (d.length) out.push(`${d.length} types filled on record ${r}`); } catch (e) {} }
       for (const who of ["jason", "lucia"]) { try { const a = G6.addMissingAmmo(js, who); if (a.length) out.push(`${who === "lucia" ? "Lucia" : "Jason"}: added ${a.join(", ")}`); } catch (e) {} }
       return out.length ? `Ammo: ${out.join("; ")}` : "Ammo: already full"; }); }
+  else if (t.dataset.act === "moneyrows") { const r = Number(t.dataset.rec); edit(S.file, (js) => { const x = G6.removeExtraMoneyRows(js, r); return x.removed ? `Record ${r}: removed ${x.removed} extra money rows (${Object.keys(x.after).filter((k) => x.after[k] !== x.before[k]).map((k) => `${k === "checking" ? "BuckMe" : "Family Savings"} ${usd(x.before[k])} → ${usd(x.after[k])}`).join(", ")})` : `Record ${r}: no extra money rows`; }); }
+  else if (t.dataset.act === "itemdel") { const { who, row, name } = t.dataset; if (!confirm(`Remove ${name} from ${who === "lucia" ? "Lucia" : "Jason"}'s inventory? You can undo it from the change log.`)) return; edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: removed ${G6.removeItemRow(js, who, row)}`); }
   else if (t.dataset.act === "pocketall") { const who = t.dataset.who; edit(S.file, (js) => { const out = []; for (const c of G6.pocketCounters(js, who)) if (c.qty < c.limit) { const r = G6.addPocketItem(js, who, c.item); out.push(`${r.name} ${r.qty}`); }
       return `${who === "lucia" ? "Lucia" : "Jason"}: ${out.length ? out.join(", ") : "pocket items already full"}`; }); }
-  else if (t.dataset.act === "itemsall") { const who = t.dataset.who; edit(S.file, (js) => { const todo = G6.itemsOf(js, who).filter((x) => x.editable && x.limit > 0 && x.qty < x.limit); todo.forEach((x) => G6.setItemQty(js, who, x.row, x.limit));
+  else if (t.dataset.act === "itemsall") { const who = t.dataset.who; edit(S.file, (js) => { const todo = G6.itemsOf(js, who).filter((x) => x.editable && x.limit > 0 && x.qty < x.limit); todo.forEach((x) => G6.setItemQty(js, who, x.guid, x.limit));
       return `${who === "lucia" ? "Lucia" : "Jason"}: ${todo.length} item${todo.length === 1 ? "" : "s"} raised to their limit`; }); }
   else if (t.dataset.act === "pallstage") { const v = plateShown($("#pall").value), err = plateCheck(v); if (err) { note(`Plate: ${err}`, "bad"); return; } S.plates = {}; G6.vehicles(cur()).forEach((x) => { S.plates[x.n] = v; }); panel(); note(`${Object.keys(S.plates).length} plates set to ${v}; press Apply to write them`, "good"); }
   else if (t.dataset.act === "pclear") { S.plates = {}; panel(); note("Plate changes cleared"); }
@@ -1255,7 +1289,9 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "ammomax") {
     const r = Number(t.dataset.rec);
     edit(S.file, (js) => { const done = G6.fillAmmo(js, r); return done.length ? `Record ${r}: filled to a full load (${done.join(", ")})` : `Record ${r}: already full`; });
-  } else if (t.id === "reset") { if (!confirm("Discard all " + S.log.length + " change(s)?")) return; S.work = {}; S.log = []; S.preview = null; S.plates = {}; S.plateLog = ""; S.checkOut = null; $("#amount").value = ""; note("All changes discarded."); render(); }
+  } else if (t.id === "undolast") { undoChange(S.log.length - 1); }
+  else if (t.dataset.act === "undo") { undoChange(Number(t.dataset.i)); }
+  else if (t.id === "reset") { if (!confirm("Discard all " + S.log.length + " change(s)?")) return; S.work = {}; S.log = []; S.preview = null; S.plates = {}; S.plateLog = ""; S.checkOut = null; $("#amount").value = ""; note("All changes discarded."); render(); }
   else if (t.id === "dl") { download(); }
 });
 document.addEventListener("change", (ev) => {
@@ -1266,7 +1302,7 @@ document.addEventListener("change", (ev) => {
   else if (/^addammo\d$/.test(t.id)) { const q = $(`#addammoq${t.id.slice(-1)}`); if (q) q.value = t.selectedOptions[0].dataset.q; }
   else if (t.id === "addcar") { const c = G6.addableCars().find((x) => x.id === t.value.split("|")[0]); $("#addver").innerHTML = t.value.includes("|") ? '<option value="">(standout picked)</option>' : verOpts(c); }
   else if (a === "pocketset") { const { who, item } = t.dataset, q = Math.floor(Number(t.value)); if (!(q >= 1)) { note("An amount is at least 1."); return; } edit(S.file, (js) => { const r = G6.addPocketItem(js, who, Number(item), q); return `${who === "lucia" ? "Lucia" : "Jason"}: ${r.name} ${r.qty}${r.qty < q ? " (the game's limit)" : ""}`; }); }
-  else if (a === "itemqty") { const { who, row } = t.dataset; edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: amount set to ${G6.setItemQty(js, who, Number(row), t.value)}`); }
+  else if (a === "itemqty") { const { who, row } = t.dataset; edit(S.file, (js) => `${who === "lucia" ? "Lucia" : "Jason"}: amount set to ${G6.setItemQty(js, who, row, t.value)}`); }
   else if (t.id === "statnamed") { S.statNamed = t.checked; fillStats(); }
   else if (a === "level") { const { who, key } = t.dataset; edit(S.file, (js) => { G6.setLevel(js, who, key, t.value); return `${who}: ${key} level → ${t.value}`; }); }
   else if (a === "profile") { const who = t.dataset.who; edit(S.file, (js) => { G6.setProfile(js, who, t.value); return `${who}: criminal profile → ${t.value}`; }); }
