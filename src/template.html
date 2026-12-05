@@ -224,13 +224,22 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 /* prominent undo */
 .btn.undo{border-color:var(--accent);color:var(--accent);font-weight:600}
 .btn.undo:disabled{border-color:var(--line);color:var(--dim)}
+/* money */
+.mgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media (max-width:900px){.mgrid{grid-template-columns:1fr}}
+.mform{padding:10px 0;border-top:1px solid var(--line)}
+.mform:first-of-type{border-top:0}
+.mhead{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.mhead b{font-size:22px;font-variant-numeric:tabular-nums}
+.mform .row{margin-top:6px}
+.mamt{flex:1 1 140px;min-width:0}
 /* modes */
 #modesw .seg.on,.segs .seg.on{background:var(--accentbg);border-color:var(--accent);color:var(--accent)}
 .btn.danger.on{background:var(--bad);border-color:var(--bad);color:#fff}
 .dangerbar{background:var(--bad);color:#fff;padding:8px 16px;font-size:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .dangerbar[hidden]{display:none}
 .dangerbar .btn{margin:0;background:#fff;color:#000;border-color:#fff}
-.editing{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 12px;margin:0 0 14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface2);font-size:14px}
+.editing{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 12px;margin:0;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface2);font-size:14px}
 .editing .btn{margin:0}
 .editing.auto{border-color:var(--bad)}
 /* change-log panel */
@@ -273,26 +282,8 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 <div class="layout">
 <nav class="tabs" id="tabs" role="tablist" aria-label="Sections"></nav>
 <div class="col">
-<section class="cash" aria-label="Money">
-  <div class="wrap cashgrid">
-    <div>
-      <div id="recs" class="recs" role="tablist" aria-label="Character record"></div>
-      <p class="total" id="total">$0</p>
-      <p class="sub" id="sub"></p>
-    </div>
-    <div id="pic" class="pic" aria-hidden="true"></div>
-    <form id="moneyform" class="money" autocomplete="off">
-      <div class="accts" id="accts" role="group" aria-label="Which money to change"></div>
-      <label for="amount" id="amountlabel">New amount</label>
-      <div class="row">
-        <input id="amount" inputmode="numeric" placeholder="e.g. 1,000,000">
-        <button class="btn primary" id="applymoney" type="submit">Apply</button>
-      </div>
-      <div class="row presets" id="presets"></div>
-      <p id="moneymsg" class="msg" role="status"></p>
-    </form>
-  </div>
-</section>
+<div id="editbar"></div>
+<section class="cash" aria-label="Money"><div class="wrap" id="moneyview"></div></section>
 <main class="band"><div class="wrap" id="panel"></div></main>
 </div>
 </div>
@@ -416,7 +407,7 @@ async function load(files) {
     if (!S.file && js.length) S.tab = "files";
     if (js.length) note(slots.length > 1 ? `${slots.length} saves in ${S.zip}. Pick the one to edit.` : slots.length ? `Loaded ${S.zip}: editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.` : "This zip only has the autosave (memory.dat). Editing it has crashed PS5s: export a manual save slot with Garlic instead (or use danger mode under Advanced).", slots.length ? "good" : "bad");
     else note(locked ? "These saves still have GTA 6's second layer on. Run them through Garlic's Decrypt again first." : entries.some((e) => /^sdimg_/i.test(folder(e.name)) || /^sdimg_/i.test(e.name)) ? "This zip is still encrypted. Open it in Garlic Saves (the PS5 save tool), choose Decrypt, then open the zip it gives you here." : "That isn't a GTA 6 save zip. Open the zip Garlic Saves (the PS5 save tool) gave you after Decrypt: it has folders named sdimg_SAVEDATASARC0000 and so on.", "bad");
-    $("#amount").value = "";
+    
     render();
   } catch (e) { note(e.message, "bad"); }
 }
@@ -433,7 +424,7 @@ const cur = () => (S.file ? work(S.file).obj : null);
 function busy(text, sub) { const b = $("#busy"); if (text === false) { b.hidden = true; return; } $("#busytext").textContent = text || "Working…"; $("#busysub").textContent = sub || ""; b.hidden = false; }
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 /* Runs an edit after the busy overlay has painted, so a slow edit shows "Working…" instead of a frozen page. */
-function edit(name, fn) { busy("Working…"); nextFrame().then(() => { try { editNow(name, fn); } finally { busy(false); } }); }
+function edit(name, fn, opts) { busy("Working…"); nextFrame().then(() => { try { editNow(name, fn, opts); } finally { busy(false); } }); }
 const UNDO_KEEP = 40;
 /* A snapshot of one save's edit state: its bytes, its file list, and its item-ID counter (so a replayed "add" gets the
    same ID as the first time). */
@@ -472,6 +463,18 @@ function undoMany(list, label) {
 }
 function undoChange(i) { const L = S.log[i]; if (L) undoMany([L]); }
 const catOf = () => (TABS.find(([k]) => k === S.tab) || [, "Other"])[1];
+/* Sets one character's cash or one bank account, after checking the amount against what the save allows. */
+function moneySet(r, k, v) {
+  const m = S.money[r]; if (!cur() || !m) return;
+  const lim = k === "cash" ? { min: 0, max: m.wallet.cap } : { min: m.accounts[k].min, max: m.accounts[k].max };
+  if (v < lim.min || v > lim.max) { note(`${k === "cash" ? recName(r) + "'s cash" : k === "checking" ? "BuckMe" : "Family Savings"} takes ${usd(lim.min)} to ${usd(lim.max)}${k === "cash" ? " at this point in the story; the game cuts anything above it" : ""}.`, "bad"); return; }
+  const also = (x) => (x.mirrors.length ? `; also updated ${[...new Set(x.mirrors)].map((y) => (y === "stat" ? "the matching stats" : "the last bank-history entry")).join(" and ")}` : "");
+  edit(S.file, (js) => {
+    if (k === "cash") { const x = G6.setCash(js, r, v); return `${recName(r)} cash: ${usd(x.before)} → ${usd(x.after)}${also(x)}`; }
+    const x = G6.setAccount(js, r, k, v);
+    return `${k === "checking" ? "BuckMe" : "Family Savings"}: ${usd(x.before)} → ${usd(x.after)}${x.added ? `, ${x.added} money box${x.added > 1 ? "es" : ""} added` : ""}${also(x)}`;
+  }, { cat: "Money" });
+}
 function editNow(name, fn, opts = {}) {
   const w = work(name), o = w.obj;
   const snap = snapOf(o), isJ = w.type === "jsav";
@@ -507,98 +510,27 @@ function band() {
   S.money = [];
   if (js) for (let r = 0; r < G6.playerRecords(js); r++) { try { S.money.push(G6.money(js, r)); } catch (e) { S.money.push(null); } }
   else S.money = [EXAMPLE];
-  if (S.rec >= S.money.length) S.rec = 0;
-  $("#recs").innerHTML = S.money.map((m, r) => `<button type="button" role="tab" class="rec${r === S.rec ? " on" : ""}" data-rec="${r}" aria-selected="${r === S.rec}">${js ? recName(r) : "Example"}<b>${m ? usd(m.total) : "?"}</b></button>`).join("");
-  const m = S.money[S.rec], parts = [];
-  $("#total").textContent = m ? usd(m.total) : "$0";
-  if (m) { if (m.wallet) parts.push(`Cash ${usd(m.wallet.amount)}`); for (const [k, a] of Object.entries(m.accounts)) if (a) parts.push(`${k === "checking" ? "BuckMe" : "Family Savings"} ${usd(a.total)}`); }
-  $("#sub").textContent = (parts.join(" · ") || "No money on this record") + (js ? "" : ". Example: open your save to see yours.");
-  const has = (k) => !!m && (k === "cash" ? !!m.wallet : !!m.accounts[k]);
-  if (!has(S.acct)) S.acct = (ACCT.find(([k]) => has(k)) || ["cash"])[0];
-  $("#accts").innerHTML = ACCT.map(([k, l]) => `<button type="button" class="seg${k === S.acct ? " on" : ""}" data-acct="${k}" aria-pressed="${k === S.acct}"${has(k) ? "" : " disabled"}>${l}</button>`).join("");
-  const r = range();
-  $("#amountlabel").textContent = r ? `New ${S.acct === "cash" ? "cash" : ACCT.find(([k]) => k === S.acct)[1]} amount, ${usd(r.min)} to ${usd(r.max)}` : "No money of this kind on this record";
-  const pre = js && r ? [["Max", r.max], r.min ? ["Min", r.min] : ["Empty", 0]].filter(([, v]) => v !== r.now) : [];
-  $("#presets").innerHTML = pre.map(([l, v]) => `<button type="button" data-v="${v}">${l} ${usd(v)}</button>`).join("");
-  $("#amount").disabled = $("#applymoney").disabled = !js || !r;
-  preview();
-}
-function range() {
-  const m = S.money[S.rec];
-  if (!m) return null;
-  if (S.acct === "cash") return m.wallet ? { min: 0, max: m.wallet.cap, now: m.wallet.amount } : null;
-  const a = m.accounts[S.acct];
-  return a ? { min: a.min, max: a.max, now: a.total } : null;
+  const live = !!js, dis = live ? "" : " disabled";
+  const btns = (r, k, now, min, max) => [["Max", max], [min ? "Min" : "Empty", min || 0]].filter(([, v]) => v !== now).map(([l, v]) => `<button type="button" class="btn small" data-mset="${v}" data-rec="${r}" data-acct="${k}"${dis}>${l} ${usd(v)}</button>`).join("");
+  const field = (r, k, label, now, min, max, hint) => `<form class="mform" data-rec="${r}" data-acct="${k}" autocomplete="off">
+<div class="mhead"><span>${label}</span><b>${usd(now)}</b></div>
+<div class="row"><input class="mamt" inputmode="numeric" aria-label="New ${esc(label)} amount" placeholder="${usd(min)} to ${usd(max)}"${dis}><button class="btn primary" type="submit"${dis}>Set</button>${btns(r, k, now, min, max)}</div>
+${hint ? `<p class="hint">${hint}</p>` : ""}<p class="msg" role="status"></p></form>`;
+  const cash = S.money.map((m, r) => m && m.wallet ? field(r, "cash", live ? recName(r) : "Example", m.wallet.amount, 0, m.wallet.cap, "") : `<div class="mform"><div class="mhead"><span>${live ? recName(r) : "Example"}</span><b>—</b></div><p class="hint">No cash slot on this character yet.</p></div>`).join("");
+  const banks = S.money.map((m, r) => [m, r]).filter(([m]) => m && Object.values(m.accounts).some(Boolean));
+  const bank = banks.map(([m, r]) => Object.entries(m.accounts).filter(([, a]) => a).map(([k, a]) => field(r, k, `${k === "checking" ? "BuckMe" : "Family Savings"}${banks.length > 1 ? ` (${recName(r)}'s record)` : ""}`, a.total, a.min, a.max, k === "checking" ? extraNote(m) : "")).join("")).join("");
+  $("#moneyview").innerHTML = `<div class="mgrid">
+<section class="card"><h3>Cash</h3><p class="hint">Each character carries their own cash, up to ${usd((S.money.find((m) => m && m.wallet) || { wallet: { cap: 20000 } }).wallet.cap)} at this point in the story.</p><div class="cols two">${cash}</div></section>
+<section class="card"><h3>Bank</h3><p class="hint">BuckMe and Family Savings are shared: Jason and Lucia spend from the same account.</p>${bank || '<p class="dim">No bank account in this save yet.</p>'}</section>
+</div>${live ? "" : '<p class="hint">Example figures: open your save to see yours.</p>'}`;
 }
 
-function target() { const v = $("#amount").value.replace(/[$,_\s]/g, ""); return /^\d+$/.test(v) ? Number(v) : null; }
 function extraNote(m) {
   const b = m && Object.values(m.accounts).flatMap((a) => (a ? a.boxes : [])).find((x) => x.stack);
-  return b && b.stack ? `BuckMe uses the big box (${(b.extra + 1).toLocaleString()} cash rows of up to $1.5M). Every row counts. Hundreds of rows can make paying slow in game; the editor adds at most 100.` : "";
-}
-function preview() {
-  const msg = $("#moneymsg"), v = target(), m = S.money[S.rec];
-  S.preview = null; msg.className = "msg";
-  if (!cur()) { msg.textContent = "Your characters' money appears here once a save is open."; return draw(); }
-  if (v === null) { msg.textContent = $("#amount").value ? "Enter a whole dollar amount." : extraNote(m); return draw(); }
-  try {
-    if (S.acct === "cash") {
-      if (!m || !m.wallet) throw new Error("No wallet cash on this record.");
-      if (v > m.wallet.cap) throw new Error(`The wallet holds at most ${usd(m.wallet.cap)} at this point in the story; the game cuts anything above it.`);
-      S.preview = { kind: "cash", amount: v };
-      msg.textContent = `Preview: cash ${usd(m.wallet.amount)} → ${usd(v)}. Apply to write it.`;
-    } else {
-      const a = m.accounts[S.acct], plan = G6.planAccount(a, G6.ACCOUNTS[S.acct], v), adds = plan.filter((p) => p.adds).length;
-      S.preview = { kind: S.acct, amount: v, plan };
-      msg.textContent = `Preview: ${a.label} ${usd(a.total)} → ${usd(v)}${adds ? `, adding ${adds} money box${adds > 1 ? "es" : ""} (pink)` : ""}. Apply to write it.`;
-    }
-  } catch (e) { msg.textContent = e.message.replace(/^./, (c) => c.toUpperCase()); msg.className = "msg bad"; }
-  draw();
+  return b && b.stack && b.extra > 0 ? `BuckMe uses the big box (${(b.extra + 1).toLocaleString()} cash rows of up to $1.5M). Every row counts. Hundreds of rows can make paying slow in game; the editor adds at most 100.` : "";
 }
 
-function groups() {
-  const m = S.money[S.rec], P = S.preview, out = [];
-  if (!m) return out;
-  if (m.wallet) {
-    const amt = P && P.kind === "cash" ? P.amount : m.wallet.amount;
-    out.push({ key: "cash", label: "Cash", total: amt, boxes: [{ amount: amt, cap: m.wallet.cap, state: amt !== m.wallet.amount ? "chg" : "" }] });
-  }
-  for (const [k, a] of Object.entries(m.accounts)) {
-    if (!a) continue;
-    const plan = P && P.kind === k ? P.plan : null;
-    const byRow = new Map((plan || []).filter((p) => p.cur).map((p) => [p.cur.row, p])), adds = new Map((plan || []).filter((p) => !p.cur).map((p) => [p.box, p]));
-    const boxes = a.boxes.map((b) => { const p = byRow.get(b.row), amt = p ? p.amount : b.amount; return { amount: amt, cap: b.cap, extra: b.extra, state: amt !== b.amount ? "chg" : "" }; });
-    (a.missing || []).forEach((x) => { const p = adds.get(x.item); boxes.push(p && p.amount ? { amount: p.amount, cap: x.cap, state: "new" } : { amount: 0, cap: x.cap, ghost: true }); });
-    out.push({ key: k, label: k === "savings" ? "Savings" : "BuckMe", total: plan ? P.amount : a.total, boxes });
-  }
-  return out;
-}
-function draw() {
-  const el = $("#pic"), W = el.clientWidth, H = el.clientHeight;
-  if (!W || !H) return;
-  const G = groups(), n = G.reduce((s, g) => s + g.boxes.length, 0);
-  if (!n) { el.innerHTML = `<svg viewBox="0 0 ${W} ${H}"><text x="${W / 2}" y="${H / 2}" text-anchor="middle" class="none">No money on this record</text></svg>`; return; }
-  const gap = Math.max(10, Math.min(28, W * 0.04)), slot = (W - gap * (G.length - 1)) / n, bw = Math.min(70, slot * 0.74);
-  const top = 18, bh = Math.max(30, H - top - 52), y0 = top + bh;
-  let x = 0, s = "";
-  for (const g of G) {
-    const gx = x, gw = slot * g.boxes.length, on = g.key === S.acct;
-    for (const b of g.boxes) {
-      const cx = (x + (slot - bw) / 2).toFixed(1), fill = b.cap ? Math.min(1, b.amount / b.cap) : b.amount ? 1 : 0, h = b.amount ? bh * Math.max(0.03, fill) : 0;
-      s += `<rect x="${cx}" y="${top}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" class="slot${b.cap ? "" : " unk"}${b.ghost ? " ghost" : ""}"/>`;
-      if (h) s += `<rect x="${cx}" y="${(y0 - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="4" class="bill${b.state ? " " + b.state : ""}"/>`;
-      if (h > 16 && bw > 12) s += `<rect x="${cx}" y="${(y0 - h * 0.58).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(2, h * 0.12).toFixed(1)}" class="strap"/>`;
-      if (slot >= 30) s += `<text x="${(x + slot / 2).toFixed(1)}" y="${y0 + 15}" text-anchor="middle" class="cap">${b.cap ? kfmt(b.cap).slice(1) : "?"}</text>`;
-      if (b.extra) s += `<text x="${(x + slot / 2).toFixed(1)}" y="${top - 5}" text-anchor="middle" class="xtra">+${b.extra}</text>`;
-      x += slot;
-    }
-    const lab = `${g.label} ${kfmt(g.total)}`, short = gw >= lab.length * 7.2 ? lab : gw >= g.label.length * 7.2 ? g.label : g.label[0];
-    s += `<line x1="${(gx + 2).toFixed(1)}" x2="${(gx + gw - 2).toFixed(1)}" y1="${y0 + 24}" y2="${y0 + 24}" class="gline${on ? " on" : ""}"/>`;
-    s += `<text x="${(gx + 2).toFixed(1)}" y="${y0 + 42}" class="glab${on ? " on" : ""}">${esc(short)}</text>`;
-    x += gap;
-  }
-  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}">${s}</svg>`;
-}
+
 
 function tabs() {
   $("#tabs").innerHTML = `<div class="wrap" style="display:flex;gap:4px">${TABS.filter(([k]) => tabShown(k)).map(([k, l]) => `<button type="button" role="tab" class="tab${k === S.tab ? " on" : ""}" data-tab="${k}" aria-selected="${k === S.tab}">${k === "vehicles" ? `<img class="badge" src="${CAR_BADGE}" alt="">` : ""}${l}</button>`).join("")}</div>`;
@@ -1164,6 +1096,7 @@ function pCredits() {
 
 function panel() {
   const p = $("#panel"), js = cur();
+  $("#editbar").innerHTML = "";
   if (!S.entries.length) { $(".cash").hidden = true; p.innerHTML = intro(); return; }
   if (!js && S.tab !== "files" && S.tab !== "settings" && S.tab !== "credits") { p.innerHTML = S.entries.some((e) => e.kind === "jsav") ? `<section class="card"><h3>Pick the save to edit</h3><p class="hint">This zip has more than one save. Choose the slot you play on; every change goes into that slot only. The names are the last mission of each save.</p></section>${pickList()}` : '<p class="hint">No editable game save in what you opened. See Files.</p>'; return; }
   const eb = js && S.tab !== "credits" && S.tab !== "files" ? editingBar() : "";
@@ -1171,7 +1104,8 @@ function panel() {
   const f = { money: () => stashCard(js), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles, plates: () => pPlates(js), advanced: () => pAdvanced(js) }[S.tab];
   const keyOf = (d, i) => d.dataset.key || `${S.tab}:${(d.querySelector("summary") || {}).textContent || i}`;
   const open = new Set([...p.querySelectorAll("details[open]")].map(keyOf));
-  try { p.innerHTML = eb + f(); p.querySelectorAll("details").forEach((d, i) => { if (open.has(keyOf(d, i))) d.open = true; }); if ($("#statwrap") && (S.tab === "stats" || ($("#statsec") && $("#statsec").open))) fillStats(); }
+  $("#editbar").innerHTML = eb;
+  try { p.innerHTML = f(); p.querySelectorAll("details").forEach((d, i) => { if (open.has(keyOf(d, i))) d.open = true; }); if ($("#statwrap") && (S.tab === "stats" || ($("#statsec") && $("#statsec").open))) fillStats(); }
   catch (e) { p.innerHTML = `<p class="hint">Couldn't read this section: ${esc(e.message)}</p>`; }
 }
 
@@ -1262,11 +1196,10 @@ document.addEventListener("click", (ev) => {
   if (!t) return;
   if (!$("#busy").hidden) { ev.preventDefault(); return; } // keyboard "clicks" while an edit is running
   if (t.closest(".vpick") && /^(vpick|vtab|vtile|vveh)$/.test(t.dataset.act || "")) { vpickAct(t); return; }
-  if (t.matches(".rec")) { S.rec = Number(t.dataset.rec); S.preview = null; render(); }
-  else if (t.dataset.tab) { S.tab = t.dataset.tab; tabs(); panel(); }
-  else if (t.dataset.v) { $("#amount").value = Number(t.dataset.v).toLocaleString("en-US"); preview(); }
-  else if (t.dataset.file) { if (isAuto(t.dataset.file) && !DANGER()) return; S.file = t.dataset.file; if (S.tab === "files" && S.log.every((l) => l.file !== S.file)) S.tab = "money"; S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; S.findQ = ""; $("#amount").value = ""; note(`Editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.`, "good"); render(); }
-  else if (t.dataset.acct) { S.acct = t.dataset.acct; $("#amount").value = ""; band(); }
+  if (t.dataset.tab) { S.tab = t.dataset.tab; tabs(); panel(); }
+  else if (t.dataset.mset !== undefined) { moneySet(Number(t.dataset.rec), t.dataset.acct, Number(t.dataset.mset)); }
+  else if (t.dataset.file) { if (isAuto(t.dataset.file) && !DANGER()) return; S.file = t.dataset.file; if (S.tab === "files" && S.log.every((l) => l.file !== S.file)) S.tab = "money"; S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; S.findQ = ""; note(`Editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.`, "good"); render(); }
+
   else if (t.dataset.act === "runcheck") { S.checkOut = runChecks([S.file]); panel(); }
   else if (t.dataset.act === "completeall" || t.dataset.act === "complete1") {
     const character = $("#compchar").value, keys = t.dataset.act === "complete1" ? [t.dataset.key] : G6.completion(cur()).lines.filter((l) => l.can).map((l) => l.key);
@@ -1354,7 +1287,7 @@ document.addEventListener("click", (ev) => {
   else if (t.id === "dangerbtn") { setDanger(!S.danger); render(); }
   else if (t.id === "dangeroff") { setDanger(false); render(); }
   else if (t.id === "themebtn") { setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light"); }
-  else if (t.id === "reset") { if (!confirm("Discard all " + S.log.length + " change(s)?")) return; S.work = {}; S.log = []; S.preview = null; S.plates = {}; S.plateLog = ""; S.checkOut = null; $("#amount").value = ""; note("All changes discarded."); render(); }
+  else if (t.id === "reset") { if (!confirm("Discard all " + S.log.length + " change(s)?")) return; S.work = {}; S.log = []; S.preview = null; S.plates = {}; S.plateLog = ""; S.checkOut = null; note("All changes discarded."); render(); }
   else if (t.id === "dl") { download(); }
 });
 document.addEventListener("change", (ev) => {
@@ -1380,23 +1313,16 @@ document.addEventListener("change", (ev) => {
   else if (a === "set") { const en = S.entries.find((e) => e.kind === "settings"), path = JSON.parse(t.dataset.path); edit(en.name, (o) => { const x = o.set(path, t.value); return `Setting ${path[path.length - 1]}: ${x.old} → ${x.new}`; }); }
 });
 document.addEventListener("input", (ev) => {
-  if (ev.target.id === "amount") preview();
-  else if (ev.target.id === "statq") { S.statQ = ev.target.value; clearTimeout(S.tq); S.tq = setTimeout(fillStats, 150); }
+
+  if (ev.target.id === "statq") { S.statQ = ev.target.value; clearTimeout(S.tq); S.tq = setTimeout(fillStats, 150); }
 });
 document.addEventListener("submit", (ev) => {
   ev.preventDefault();
   const id = ev.target.id;
-  if (id === "moneyform") {
-    const v = target();
-    if (v === null || !cur()) return preview();
-    const r = S.rec, k = S.acct;
-    const also = (x) => (x.mirrors.length ? `; also updated ${[...new Set(x.mirrors)].map((m) => (m === "stat" ? "the matching stats" : "the last bank-history entry")).join(" and ")}` : "");
-    edit(S.file, (js) => {
-      if (k === "cash") { const x = G6.setCash(js, r, v); return `${recName(r)} cash: ${usd(x.before)} → ${usd(x.after)}${also(x)}`; }
-      const x = G6.setAccount(js, r, k, v);
-      return `${recName(r)} ${G6.ACCOUNTS[k].label}: ${usd(x.before)} → ${usd(x.after)}${x.added ? `, ${x.added} money box${x.added > 1 ? "es" : ""} added` : ""}${also(x)}`;
-    });
-    $("#amount").value = ""; preview();
+  if (ev.target.classList.contains("mform")) {
+    const f = ev.target, v = f.querySelector(".mamt").value.replace(/[$,_\s]/g, "");
+    if (!/^\d+$/.test(v)) { const m = f.querySelector(".msg"); m.textContent = "Enter a whole dollar amount."; m.className = "msg bad"; return; }
+    moneySet(Number(f.dataset.rec), f.dataset.acct, Number(v));
   } else if (id === "findform") {
     S.findQ = $("#findq").value.replace(/[$,\s]/g, "");
     S.hits = /^-?\d+(\.\d+)?$/.test(S.findQ) ? G6.findValue(cur(), Number(S.findQ)) : [];
@@ -1412,7 +1338,7 @@ $("#openbtn").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.ke
 document.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("drop"); });
 document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("drop"); });
 document.addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.remove("drop"); if (e.dataTransfer.files.length) load(e.dataTransfer.files); });
-const ro = new ResizeObserver(() => draw());
+
 /* Keep the whole section list visible above the bottom bar, wherever the page is scrolled. */
 function fitNav() { const n = $("#tabs"); if (innerWidth <= 900) { n.style.maxHeight = ""; return; } const top = Math.max(12, n.getBoundingClientRect().top); n.style.maxHeight = Math.max(160, innerHeight - $("#bar").offsetHeight - top - 12) + "px"; }
 new ResizeObserver(() => { document.documentElement.style.setProperty("--barh", $("#bar").offsetHeight + "px"); fitNav(); }).observe($("#bar"));
@@ -1422,7 +1348,6 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "Escape" && !$("#logpanel").hidden && !document.querySelector("dialog[open]")) logOpen(false);
 });
 window.addEventListener("beforeunload", (e) => { if (S.log.length) { e.preventDefault(); e.returnValue = ""; } });
-ro.observe($("#pic"));
 { let m = "simple"; try { m = localStorage.getItem(MODE_KEY) || "simple"; } catch (e) {} setMode(m); setDanger(false, true); }
 window.__g6 = { load, S, editNow, undoChange, undoMany, work, render, carRef, carAt }; // test hook (tests/ and the browser checks use it)
 render();
