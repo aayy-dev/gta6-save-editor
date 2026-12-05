@@ -272,6 +272,12 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 .cheatrow>:last-child{justify-self:end}
 .credcols{column-width:340px;column-gap:28px}
 .credcols p{break-inside:avoid;margin-top:0}
+.spawngrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:900px){.spawngrid{grid-template-columns:1fr}}
+.spawn{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface2)}
+.spawn img{width:72px;height:44px;object-fit:contain}
+.spawn .vti{font-size:28px;text-align:center}
+.spawn b{display:block;font-size:14px}
 /* money */
 .cash{padding:14px 18px}
 .mtable{display:grid;grid-template-columns:minmax(170px,1.2fr) minmax(120px,auto) minmax(150px,1fr) auto auto auto;align-items:center;column-gap:10px;row-gap:10px}
@@ -726,15 +732,46 @@ ${adv ? groups.map((g) => `<details style="margin-top:12px" data-key="items-${wh
   return dupBanner(js) + `<p class="hint">What each character carries. Max fills every pocket item (Adrenaline, Zombix, first aid...) to the game's stack limit; the second button raises every other item that has a known limit. Tap a tool to give it (Slim Jim, Key cloner...). To set exact amounts, or to see every item row, use Advanced. Experimental: keep your original zip.</p>${invCard(js)}
 <div class="cols" style="margin-top:18px">${["jason", "lucia"].map(card).join("")}</div>`;
 }
+/* The cheats grouped as the game's own menu lists them, in its order. Names are matched loosely; the menu's spelling is shown. */
+const CHEAT_GROUPS = [
+  ["Player", ["$250,000", "Drunk", "Raise Heat Level", "Raise Wanted Level", "Unlimited Focus", "No Fall Damage", "Parachute", "Body Armor", "Repair Vehicle", "Unlimited Nitrous"]],
+  ["Combat", ["Max Ammo", "Infinite Ammo", "No Reload", "All Explosive Weapons", "Incendiary Ammo", "Exploding Bottles", "Exploding Shotgun|Explosive Shotgun", "Hauners H-AT", "Attack Force", "Exploding Balls", "Vehicle Force"]],
+  ["Spawn Vehicle", ["Interstate Ambulance", "Airboat 09", "Bravado Banshee", "Tuff BMX", "Maibatsu Boomazoom", "Nagasaki Carbon RS", "'65 Vapid Dominator", "Progen Emerus", "Inflatable Flamingo", "MTL Pumper", "Vapid Stanier G2 Taxi", "Hauners P-996 Lazer", "HVY Bulldozer", "Lapwing Mallard", "Brimstone Golfer", "Hauners Rhino Tank", "Maibatsu Sanchez", "Nagasaki Sea Sparrow", "Speeder 700 GT", "Truffade Thrax", "Western Zombie Bobber"]],
+  ["Environment", ["Move Time Forward", "Pause Time of Day", "Cycle Weather"]],
+  ["Screen Filters", ["Golden Hour", "Powdered Sugar", "Pinhole", "Neon Jungle", "Yesteryear", "Cataclysm", "Videotape", "Dark Mirror", "Migraine", "Dollhouse", "Bubblegum", "Fast Forward", "Fisheye", "Faded Glory", "Pixel Art", "Hellscape"]],
+];
+function cheatGroups(c, arrows) {
+  const N = (x) => String(x).toLowerCase().replace(/[^a-z0-9]/g, ""), byName = new Map(c.list.map((x) => [N(x.name), x])), used = new Set();
+  let cars = []; try { cars = G6.addableCars(); } catch (e) {}
+  const words = (t) => String(t).toLowerCase().replace(/\(.*?\)/g, " ").split(/[^a-z0-9]+/).filter((w) => w.length > 1);
+  const img = (label) => { const k = N(label), want = words(label);
+    let hit = cars.find((x) => N(String(x.name).replace(/\(.*?\)/g, "")) === k) || cars.find((x) => want.every((w) => words(x.name).includes(w)));
+    if (!hit) { let best = 0; for (const x of cars) { const have = words(x.name), n = want.filter((w) => have.includes(w)).length; if (n >= 2 && n > best) { best = n; hit = x; } } }
+    return hit ? itemImg(hit) : ""; };
+  const act = (x) => (x.unlocked && x.trackerDone ? '<span class="dim">✓ unlocked</span>' : x.known ? `<button class="btn small" type="button" data-act="cheat" data-id="${x.id}">Unlock</button>` : '<span class="dim">not in this save</span>');
+  const keys = (x) => `<span class="mono dim">${x.buttons.split(" ").map((b) => arrows[b] || b).join(" ")}</span>`;
+  const out = CHEAT_GROUPS.map(([title, names]) => {
+    const L = names.map((n) => { const alts = n.split("|"), x = alts.map((a) => byName.get(N(a))).find(Boolean); if (x) used.add(x); return x ? [alts[0], x] : null; }).filter(Boolean);
+    if (!L.length) return "";
+    const done = L.filter(([, x]) => x.unlocked && x.trackerDone).length;
+    const body = title === "Spawn Vehicle"
+      ? `<div class="spawngrid">${L.map(([n, x]) => { const im = img(n); return `<div class="spawn">${im ? `<img src="${im}" alt="">` : '<span class="vti">🚘</span>'}<div><b>${esc(n)}</b>${keys(x)}</div>${act(x)}</div>`; }).join("")}</div>`
+      : `<div class="cheatgrid">${L.map(([n, x]) => `<div class="cheatrow"><span>${esc(n)}</span>${keys(x)}${act(x)}</div>`).join("")}</div>`;
+    return `<section class="card wide"><h3>${title} <span class="dim" style="font-weight:400">${done} of ${L.length}</span></h3>${body}</section>`;
+  });
+  const rest = c.list.filter((x) => !used.has(x));
+  if (rest.length) out.push(`<section class="card wide"><h3>Other</h3><div class="cheatgrid">${rest.map((x) => `<div class="cheatrow"><span>${esc(x.name)}</span>${keys(x)}${act(x)}</div>`).join("")}</div></section>`);
+  return out.join("");
+}
 function pCheats(js) {
   const c = G6.cheats(js);
   if (!c) return '<p class="hint">This save has no cheat trackers to unlock.</p>';
   const done = c.list.filter((x) => x.unlocked && x.trackerDone).length, arrows = { UP: "↑", DOWN: "↓", LEFT: "←", RIGHT: "→" };
-  return `<section class="card"><h3>Story cheats: ${done} of ${c.list.length} unlocked</h3><p class="hint">Unlocks a cheat the way the game does when you meet its condition. Cheat list from EizoVoid's GTA-VI-61-CheatCodes-Unlocker (tested by its author on a PS5), as used by Save Garage 1.36. Super Jump, the 62nd, can't be unlocked yet. Unlocked cheats are listed in the pause menu under Progress → Cheats. To use one in gameplay: press D-pad Up for the phone, hold L1 + R1, and press the arrows in order (each arrow is one press). Using a cheat turns off trophies and saving until you restart the game. Experimental: keep your original zip.</p>
+  return `<section class="card wide"><h3>Story cheats: ${done} of ${c.list.length} unlocked</h3><p class="hint">Unlocks a cheat the way the game does when you meet its condition. Cheat list from EizoVoid's GTA-VI-61-CheatCodes-Unlocker (tested by its author on a PS5), as used by Save Garage 1.36. Super Jump, the 62nd, can't be unlocked yet. Unlocked cheats are listed in the pause menu under Progress → Cheats. To use one in gameplay: press D-pad Up for the phone, hold L1 + R1, and press the arrows in order (each arrow is one press). Using a cheat turns off trophies and saving until you restart the game. Experimental: keep your original zip.</p>
 <div class="warnbox" style="margin:0 0 12px">Using a cheat in game turns off trophies and saving until you restart the game. Unlocking one here doesn't.</div>
 <div class="row">${(() => { const left = c.list.filter((x) => x.known && !(x.unlocked && x.trackerDone)).length, flag = ADV() && !c.storyFlag;
   return `<button class="btn${left ? " primary" : ""}" type="button" data-act="cheatsall"${left || flag ? "" : " disabled"}>${left ? `Unlock all ${left}` : flag ? "Apply story setting" : "✓ All cheats unlocked"}</button>`; })()}${ADV() ? `<label style="margin-left:12px"><input type="checkbox" id="cheatstory"${c.storyFlag ? " checked disabled" : ""}> Also let cheats work before the story ends${c.storyFlag ? " (already on)" : ""}</label>` : ""}</div>
-<div class="cheatgrid">${c.list.map((x) => `<div class="cheatrow"><span>${esc(x.name)}</span><span class="mono dim">${x.buttons.split(" ").map((b) => arrows[b] || b).join(" ")}</span>${x.unlocked && x.trackerDone ? '<span class="dim">✓ unlocked</span>' : x.known ? `<button class="btn small" type="button" data-act="cheat" data-id="${x.id}">Unlock</button>` : '<span class="dim">not in this save</span>'}</div>`).join("")}</div></section>`;
+</section>${cheatGroups(c, arrows)}`;
 }
 const SOON = new Set([]), PARTIAL = {};
 /* Lines whose Complete writes the checklist's own counters and collectible flags rather than playing the content (no
