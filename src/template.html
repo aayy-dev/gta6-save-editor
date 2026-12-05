@@ -246,6 +246,27 @@ th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.
 :root[data-motion=subtle] .tab{transition:color .2s,background .2s}
 :root[data-motion=off] *{animation:none!important;transition:none!important}
 .saved{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:9;font:400 clamp(48px,10vw,110px) "Kaushan Script",cursive;color:#ffe36e;text-shadow:0 0 20px #ff2e88,0 0 40px #ff6a3d;animation:savedflash 1.6s ease-out forwards}
+/* QoL pass: use wide screens, keep the section list reachable above the bottom bar, busy overlay, plates, checker */
+.layout{max-width:1800px}
+.barin{max-width:1800px}
+body{padding-bottom:calc(var(--barh,96px) + 18px)}
+@media(min-width:901px){.tabs{position:sticky;top:12px;align-self:flex-start;overflow-y:auto;scrollbar-width:thin}.tab{min-height:42px}}
+@media(min-width:1500px){.cols{grid-template-columns:repeat(3,minmax(0,1fr))}.cols.two{grid-template-columns:repeat(2,minmax(0,1fr))}.ggrid{grid-template-columns:repeat(auto-fill,minmax(360px,1fr))}}
+.busy{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(13,7,22,.6);color:#fff;font:italic 700 30px "Barlow Condensed",sans-serif;text-align:center;padding:20px}
+.busy[hidden]{display:none}
+.busy small{display:block;font:500 16px "IBM Plex Sans",sans-serif;color:var(--dim);margin-top:6px}
+.plog{max-height:260px;overflow:auto;font:13px/1.5 "IBM Plex Mono",monospace;background:#140822;border:1px solid #3a1c58;padding:8px 10px;margin-top:12px;white-space:pre-wrap}
+.plog .bad{color:#ff9cc8}.plog .good{color:var(--good)}
+.ptable td{vertical-align:top}
+.ptable input.plate.staged{border-color:var(--hot);box-shadow:0 0 0 1px var(--hot)}
+.ptable .perr{display:block;color:#ff9cc8;font-size:12px}
+.pnote{display:block;font-size:12px;color:var(--dim);max-width:260px}
+.findings{margin:8px 0 0;padding-left:18px}
+.findings li{margin:4px 0}
+.findings .error b{color:#ff9cc8}.findings .warn b{color:#ffd27a}.findings .info b{color:var(--dim)}
+dialog.modal{max-width:min(720px,92vw);background:#140822;color:var(--ink);border:2px solid #ff2e88;padding:18px 20px}
+dialog.modal::backdrop{background:rgba(0,0,0,.6)}
+.advwarn{border:2px solid #ff9d3c;background:rgba(255,157,60,.08);padding:12px 14px;margin-bottom:16px}
 </style>
 </head>
 <body>
@@ -294,6 +315,8 @@ th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.
 </div>
 </div>
 
+<div class="busy" id="busy" hidden role="status" aria-live="assertive"><div><span id="busytext">Working…</span><small id="busysub"></small></div></div>
+<dialog class="modal" id="checkdlg"><h3 id="checktitle">Save check</h3><div id="checkbody"></div><div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" type="button" id="checkcancel">Cancel</button><button class="btn primary" type="button" id="checkok">Download anyway</button></div></dialog>
 <div class="bar" id="bar">
   <div class="barin">
     <div class="grow">
@@ -321,6 +344,7 @@ th{color:var(--dim);font:700 14px "Barlow Condensed",sans-serif;letter-spacing:.
 <script type="application/json" id="vehicons">/*VEHICONS*/</script>
 <script type="application/json" id="hashlabels">/*HASHLABELS*/</script>
 <script>/*ENGINE*/</script>
+<script>/*CHECKS*/</script>
 <script>
 {
 const $ = (s) => document.querySelector(s);
@@ -358,7 +382,7 @@ const EXAMPLE = { total: 520000, wallet: { rows: [0], amount: 20000, cap: 20000 
   checking: { label: "Checking", total: 400000, min: 0, max: 1985000, boxes: [box(1, 85000, 85000), box(2, 315000, 400000)], missing: [{ item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] },
   savings: { label: "Family Savings", total: 100000, min: 0, max: 2000000, boxes: [box(5, 5000, 5000), box(6, 95000, 95000)], missing: [{ item: 2, cap: 400000 }, { item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] } } };
 const kfmt = (n) => (n >= 1e9 ? `$${+(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${+(n / 1e3).toFixed(1)}K` : `$${n}`);
-const TABS = [["money", "Money"], ["ammo", "Ammo"], ["items", "Items"], ["stats", "Stats"], ["look", "Look"], ["vehicles", "Vehicles"], ["cheats", "Cheats"], ["complete", "100%"], ["map", "Map"], ["people", "Jason & Lucia"], ["find", "Find & set"], ["settings", "Settings"], ["files", "Files"], ["credits", "Credits"]];
+const TABS = [["money", "Money"], ["ammo", "Ammo & guns"], ["items", "Items"], ["look", "Look"], ["vehicles", "Vehicles"], ["plates", "Plates"], ["cheats", "Cheats"], ["complete", "100%"], ["map", "Map"], ["people", "Jason & Lucia"], ["settings", "Settings"], ["files", "Files"], ["advanced", "Advanced"], ["credits", "Credits"]];
 const S = { zip: "", entries: [], info: {}, work: {}, log: [], file: "", rec: 0, money: [], acct: "cash", preview: null, tab: "money", statQ: "", statNamed: true, statRows: [], findQ: "", hits: [] };
 const inClaude = !!(window.claude && window.claude.use);
 let dl = null, dlState = inClaude ? "pending" : "local";
@@ -383,13 +407,13 @@ async function load(files) {
     if (URL.revokeObjectURL) Object.values(S.icons || {}).forEach((u) => URL.revokeObjectURL(u));
     S.icons = {};
     if (URL.createObjectURL) entries.forEach((e) => { if (/icon0\.png$/i.test(e.name)) S.icons[folder(e.name)] = URL.createObjectURL(new Blob([e.data], { type: "image/png" })); });
-    Object.assign(S, { entries, zip: zip || list[0].name, work: {}, log: [], rec: 0, preview: null, hits: [] });
+    Object.assign(S, { entries, zip: zip || (list.length > 1 ? `${list.length} loose files` : list[0].name), work: {}, log: [], rec: 0, preview: null, hits: [], plates: {} });
     const js = entries.filter((e) => e.kind === "jsav");
     S.file = (js.find((e) => /SARC\d+$/.test(e.name)) || js[0] || {}).name || "";
     const locked = entries.some((e) => e.kind === "locked");
     if (js.length > 1) S.tab = "files";
     if (js.length) note(js.length > 1 ? `${js.length} saves in ${S.zip}. Pick one under Files.` : `Loaded ${entries.length} files from ${S.zip}.`, "good");
-    else note(locked ? "These saves still have GTA 6's second layer on. Run them through Garlic's Decrypt again first." : "No GTA 6 game save found in that file.", "bad");
+    else note(locked ? "These saves still have GTA 6's second layer on. Run them through Garlic's Decrypt again first." : entries.some((e) => /^sdimg_/i.test(folder(e.name)) || /^sdimg_/i.test(e.name)) ? "This looks like an encrypted PS5 export. Decrypt it with Garlic first, then open the decrypted zip here." : "No GTA 6 game save found in that file.", "bad");
     $("#amount").value = "";
     render();
   } catch (e) { note(e.message, "bad"); }
@@ -404,11 +428,16 @@ function work(name) {
 }
 const cur = () => (S.file ? work(S.file).obj : null);
 
-function edit(name, fn) {
+function busy(text, sub) { const b = $("#busy"); if (text === false) { b.hidden = true; return; } $("#busytext").textContent = text || "Working…"; $("#busysub").textContent = sub || ""; b.hidden = false; }
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+/* Runs an edit after the busy overlay has painted, so a slow edit shows "Working…" instead of a frozen page. */
+function edit(name, fn) { busy("Working…"); nextFrame().then(() => { try { editNow(name, fn); } finally { busy(false); } }); }
+function editNow(name, fn, opts = {}) {
   const w = work(name), o = w.obj;
   const snap = { buf: o.buf, entries: o.entries ? o.entries.map((e) => e.slice()) : null };
   try {
     const text = fn(o);
+    if (o.buf === snap.buf) { note(text, ""); if (opts.render !== false) render(); return; } // nothing changed: say so, but it isn't an edit
     if (w.type === "jsav") G6.verify(o.toBytes());
     w.dirty = true;
     S.log.push({ file: name, text, fn });
@@ -417,7 +446,7 @@ function edit(name, fn) {
     o.buf = snap.buf; if (snap.entries) o.entries = snap.entries; o._doc = null;
     note(e.message, "bad");
   }
-  render();
+  if (opts.render !== false) render();
 }
 
 function header() {
@@ -533,6 +562,7 @@ function draw() {
 
 function tabs() {
   $("#tabs").innerHTML = `<div class="wrap" style="display:flex;gap:4px">${TABS.map(([k, l]) => `<button type="button" role="tab" class="tab${k === S.tab ? " on" : ""}" data-tab="${k}" aria-selected="${k === S.tab}">${k === "vehicles" ? `<img class="badge" src="${CAR_BADGE}" alt="">` : ""}${l}</button>`).join("")}</div>`;
+  if (innerWidth <= 900) { const w = $("#tabs .wrap"), on = $("#tabs .tab.on"); if (w && on) w.scrollLeft = Math.max(0, on.offsetLeft - 16); }
 }
 
 function intro() {
@@ -544,12 +574,18 @@ function intro() {
 }
 
 function pAmmo(js) {
+  let rows = 0, full = 0;
+  for (let r = 0; r < G6.playerRecords(js); r++) { try { const A = G6.ammo(js, r); rows += A.length; } catch (e) {} }
+  return `<section class="card"><h3>Ammo</h3><p class="hint">One tap fills every ammo type both characters carry to a full load, and adds ammo for launchers and thrown weapons they own but have none for. Exact amounts per type are under Advanced.</p>
+<div class="row"><button class="btn primary" type="button" data-act="ammoall">Max all ammo</button><span class="dim" style="align-self:center">${rows} ammo rows in this save</span></div></section>` + gunsCard(js) + variantCard(js) + finishCard(js);
+}
+function pAmmoTable(js) {
   let h = '<div class="cols">';
   for (let r = 0; r < G6.playerRecords(js); r++) {
     const rows = G6.ammo(js, r), miss = G6.missingAmmo(js, r);
     h += `<section class="card"><h3>Record ${r}</h3><div class="scroll"><table><thead><tr><th>Ammo</th><th class="num">Quantity</th></tr></thead><tbody>${rows.map((a) => `<tr><td${a.named ? "" : ' class="mono"'}>${esc(a.label)}</td><td class="num"><input class="q" inputmode="numeric" aria-label="${esc(a.name)} quantity" data-act="ammo" data-rec="${r}" data-i="${a.i}" data-name="${esc(a.name)}" value="${a.qty}"></td></tr>`).join("")}</tbody></table></div><div class="row"><button class="btn" type="button" data-act="ammomax" data-rec="${r}">Fill bullets to a full load</button></div>${miss.length ? `<div class="row" style="margin-top:10px"><select id="addammo${r}" aria-label="Ammo type to add">${miss.map((a) => `<option value="${a.hash}" data-q="${a.thrown ? 10 : 999}">${esc(a.label)}</option>`).join("")}</select><input class="q" id="addammoq${r}" inputmode="numeric" aria-label="Amount to add" value="${miss[0].thrown ? 10 : 999}"><button class="btn" type="button" data-act="addammo" data-rec="${r}">Add</button></div>` : ""}</section>`;
   }
-  return h + `</div><p class="hint" style="margin-top:12px">Add puts in an ammo type this character doesn't have yet, laid out like the ammo already there. Only types seen in real saves are offered. Rockets and machine-gun ammo aren't listed yet: their IDs haven't turned up in a save. The game cuts ammo back to a full load when it loads (pistol, revolver and shotgun 100, marksman 120, sniper 80, sporting 200, MG 200, rifle and SMG 300), so Fill sets exactly that; more is thrown away. Throwables are safest around 5 to 25.</p>` + gunsCard(js) + attachCard(js) + variantCard(js) + finishCard(js);
+  return h + `</div><p class="hint" style="margin-top:12px">Add puts in an ammo type this character doesn't have yet, laid out like the ammo already there. Only types seen in real saves are offered. Rockets and machine-gun ammo aren't listed yet: their IDs haven't turned up in a save. The game cuts ammo back to a full load when it loads (pistol, revolver and shotgun 100, marksman 120, sniper 80, sporting 200, MG 200, rifle and SMG 300), so Fill sets exactly that; more is thrown away. Throwables are safest around 5 to 25.</p>` ;
 }
 
 function pStats() {
@@ -572,20 +608,22 @@ function fillStats() {
 const CLOTHES = { 0x711ebc42: "Shorts", 0x6a658c14: "Flip-flops", 0x0211d64c: "Swim shorts", 0x14d06dca: "Sunglasses", 0xc338e233: "Black headwear" };
 const cname = (h) => CLOTHES[h] || "";
 const titleCase = (w) => (w || "").replace("player_", "").replace(/^./, (x) => x.toUpperCase());
-function pItems(js) {
+function pItems(js, adv = false) {
   const nm = (w) => (w === "lucia" ? "Lucia" : "Jason"), P = G6.pocketList();
   let TL = []; try { TL = G6.tools(js); } catch (e) {}
   const card = (who) => { let I, M, C = [], T = TL.find((x) => x.who === who); try { I = G6.itemsOf(js, who); M = G6.missingAmmo(js, who); C = G6.pocketCounters(js, who); } catch (e) { return `<section class="card"><h3>${nm(who)}</h3><p class="hint">This inventory can't be read.</p></section>`; }
     const groups = [...new Set(I.map((x) => x.group))];
     return `<section class="card"><h3>${nm(who)}</h3>
 ${M.length ? `<div class="warnbox" style="margin-bottom:12px"><b>${M.length} weapon${M.length === 1 ? "" : "s"} with no ammo row:</b> ${M.map((a) => `${esc(a.weapon)} (${esc(a.name)})`).join(", ")}. The game only arms launchers and thrown weapons through an ammo row, so they show empty without one.<div class="row" style="margin-top:8px"><button class="btn small primary" type="button" data-act="missingammo" data-who="${who}">Add ${M.length} at the game's limit</button></div></div>` : ""}
-<h3 style="font-size:20px">Pocket counters</h3><div class="scroll"><table><thead><tr><th>Item</th><th class="num">Amount</th><th class="num">Max</th><th></th></tr></thead><tbody>${C.map((c) => `<tr><td>${esc(c.name)}</td><td class="num"><input class="q" style="width:64px;min-width:0" data-act="pocketset" data-who="${who}" data-item="${c.item}" value="${c.qty}" inputmode="numeric" aria-label="${esc(c.name)} amount for ${nm(who)}"></td><td class="num">${c.limit}</td><td>${c.qty < c.limit ? `<button class="btn small" type="button" data-act="pocketmax" data-who="${who}" data-item="${c.item}">Max</button>` : '<span class="dim">full</span>'}</td></tr>`).join("")}</tbody></table></div>
-<div class="row" style="margin-top:8px"><select id="pocket-${who}" aria-label="Other pocket item for ${nm(who)}">${P.filter(([h]) => !C.some((c) => c.item === parseInt(h, 16) >>> 0)).map(([h, n, l]) => `<option value="${parseInt(h, 16)}">${esc(n)} (max ${l})</option>`).join("")}</select><button class="btn small" type="button" data-act="pocketadd" data-who="${who}">Add to pocket</button></div>
+${adv ? "" : `<div class="row"><button class="btn primary" type="button" data-act="pocketall" data-who="${who}">Max all pocket items</button><button class="btn" type="button" data-act="itemsall" data-who="${who}">Max every item with a known limit</button></div><p class="hint">${C.filter((c) => c.qty >= c.limit).length} of ${C.length} pocket items full; ${I.filter((x) => x.editable && x.limit > 0 && x.qty < x.limit).length} items below their limit. Exact amounts are under Advanced.</p>`}
+${adv ? `<h3 style="font-size:20px">Pocket counters</h3><div class="scroll"><table><thead><tr><th>Item</th><th class="num">Amount</th><th class="num">Max</th><th></th></tr></thead><tbody>${C.map((c) => `<tr><td>${esc(c.name)}</td><td class="num"><input class="q" style="width:64px;min-width:0" data-act="pocketset" data-who="${who}" data-item="${c.item}" value="${c.qty}" inputmode="numeric" aria-label="${esc(c.name)} amount for ${nm(who)}"></td><td class="num">${c.limit}</td><td>${c.qty < c.limit ? `<button class="btn small" type="button" data-act="pocketmax" data-who="${who}" data-item="${c.item}">Max</button>` : '<span class="dim">full</span>'}</td></tr>`).join("")}</tbody></table></div>
+<div class="row" style="margin-top:8px"><select id="pocket-${who}" aria-label="Other pocket item for ${nm(who)}">${P.filter(([h]) => !C.some((c) => c.item === parseInt(h, 16) >>> 0)).map(([h, n, l]) => `<option value="${parseInt(h, 16)}">${esc(n)} (max ${l})</option>`).join("")}</select><button class="btn small" type="button" data-act="pocketadd" data-who="${who}">Add to pocket</button></div>` : ""}
 ${T ? `<h3 style="font-size:20px;margin-top:14px">Tools</h3><div class="toolgrid">${T.tools.map((x) => x.owned ? `<span class="chip t">✓ ${esc(x.label)}</span>` : `<button class="btn small" type="button" data-act="tool1" data-who="${who}" data-id="${x.id}"${T.ok ? "" : " disabled"}>+ ${esc(x.label)}</button>`).join("")}</div>${T.tools.some((x) => !x.owned) && T.ok ? `<div class="row" style="margin-top:6px"><button class="btn small" type="button" data-act="tools" data-who="${who}">Give all tools</button></div>` : ""}` : ""}
-${groups.map((g) => `<details style="margin-top:12px"><summary>${esc(g)} (${I.filter((x) => x.group === g).length})</summary><div class="scroll"><table><thead><tr><th>Item</th><th class="num">Amount</th><th class="num">Limit</th><th></th></tr></thead><tbody>${I.filter((x) => x.group === g).map((x) => `<tr><td>${esc(x.name)}</td>
+${adv ? groups.map((g) => `<details style="margin-top:12px" data-key="items-${who}-${esc(g)}"><summary>${esc(g)} (${I.filter((x) => x.group === g).length})</summary><div class="scroll"><table><thead><tr><th>Item</th><th class="num">Amount</th><th class="num">Limit</th><th></th></tr></thead><tbody>${I.filter((x) => x.group === g).map((x) => `<tr><td>${esc(x.name)}</td>
 <td class="num">${x.editable ? `<input class="q" data-act="itemqty" data-who="${who}" data-row="${x.row}" value="${x.qty}" inputmode="numeric" aria-label="${esc(x.name)} amount">` : x.qty}</td><td class="num">${x.limit == null ? "?" : x.limit < 0 ? "no limit" : x.limit}</td>
-<td>${x.editable && x.limit > 0 && x.qty < x.limit ? `<button class="btn small" type="button" data-act="itemmax" data-who="${who}" data-row="${x.row}" data-q="${x.limit}">Max</button>` : ""}</td></tr>`).join("")}</tbody></table></div></details>`).join("")}</section>`; };
-  return dupBanner(js) + `<section class="card"><h3>Items</h3><p class="hint">What each character carries. Pocket counters (Adrenaline, Zombix, first aid...) always show, even at 0: type an amount or tap Max (the game's stack limit, so Adrenaline tops out at 3). Tools: tap one to give it (Slim Jim, Key cloner...). Below them, every item row the save has: pocket items, tools, ammo and the safehouse storage, with the game's stack limit for each (from Vice Editor's research). Amounts above a limit are cut to it, as the game does. Add to pocket puts a full stack in, or tops up one already there. Experimental: keep your original zip.</p></section>
+<td>${x.editable && x.limit > 0 && x.qty < x.limit ? `<button class="btn small" type="button" data-act="itemmax" data-who="${who}" data-row="${x.row}" data-q="${x.limit}">Max</button>` : ""}</td></tr>`).join("")}</tbody></table></div></details>`).join("") : ""}</section>`; };
+  if (adv) return `<div class="cols two">${["jason", "lucia"].map(card).join("")}</div>`;
+  return dupBanner(js) + `<section class="card"><h3>Items</h3><p class="hint">What each character carries. Max fills every pocket item (Adrenaline, Zombix, first aid...) to the game's stack limit; the second button raises every other item that has a known limit. Tap a tool to give it (Slim Jim, Key cloner...). To set exact amounts, or to see every item row, use Advanced. Experimental: keep your original zip.</p></section>
 <div class="cols" style="margin-top:18px">${["jason", "lucia"].map(card).join("")}</div>`;
 }
 function pCheats(js) {
@@ -641,8 +679,8 @@ function gunsCard(js) {
   let g; try { g = G6.guns(js); } catch (e) { return ""; }
   return `<section class="card" style="margin-top:18px"><h3>Add guns</h3><p class="hint">Adds a weapon the character doesn't have, written the way the game writes a gun it gives you: the gun, its standard kit and parts, the owned-weapons history and the compendium. Plain chips are kits seen in real saves (Save Garage 1.36.2 and the stock-kit table). Chips marked * are built from part names only and haven't been confirmed in game. Guns come without ammo; the grenade and sticky bomb come with 5 and 4. Experimental: keep your original zip.</p>
 <div class="cols">${g.map((c) => { const can = c.offered.filter((x) => !x.owned), safe = can.filter((x) => x.tested); return `<div><h3 style="font-size:22px">${c.who === "lucia" ? "Lucia" : "Jason"}: ${c.offered.length - can.length} of ${c.offered.length}</h3>
-<p>${c.offered.map((x) => x.owned ? `<span class="chip">${esc(x.label)}${x.tested ? "" : "*"}</span>` : `<button type="button" class="chip t" style="cursor:pointer" data-act="addgun1" data-who="${c.who}" data-spec="${x.spec}" title="Add just this gun">+ ${esc(x.label)}${x.tested ? "" : "*"}</button>`).join(" ")}</p><p class="hint">Tap a <b>+</b> chip to add just that gun (the Coil Shocker is the taser).</p>
-<div class="row">${safe.length ? `<button class="btn" type="button" data-act="addguns" data-who="${c.who}" data-which="seen">Add ${safe.length} seen in saves</button>` : ""}${can.length > safe.length ? `<button class="btn" type="button" data-act="addguns" data-who="${c.who}" data-which="all">Add all ${can.length} missing</button>` : ""}${can.length ? "" : '<span class="dim">Has them all.</span>'}</div></div>`; }).join("")}</div></section>`;
+<p>${c.offered.map((x) => x.owned ? `<span class="chip">${esc(x.label)}${x.tested ? "" : "*"}</span>` : `<span class="chip t" title="Not owned yet">${esc(x.label)}${x.tested ? "" : "*"}</span>`).join(" ")}</p><p class="hint">Pink: not owned yet. * not yet seen in a real save.</p>
+<div class="row">${safe.length ? `<button class="btn primary" type="button" data-act="addguns" data-who="${c.who}" data-which="seen">Add all ${safe.length} tested guns</button>` : ""}${can.length > safe.length ? `<button class="btn" type="button" data-act="addguns" data-who="${c.who}" data-which="all">Add all ${can.length} missing</button>` : ""}${can.length ? "" : '<span class="dim">Has them all.</span>'}</div></div>`; }).join("")}</div></section>`;
 }
 function pMap(js) {
   const m = G6.mapState(js), left = m.places.filter((p) => !p.done);
@@ -894,7 +932,8 @@ function pVehicles(js) {
   const who = (v) => (!v.owned ? "" : v.whoHash === 0xffffffff ? "garage" : v.who ? esc(v.who.replace("player_", "").replace(/^./, (x) => x.toUpperCase())) : "anyone");
   const carName = (c, h) => (c ? `${esc(c.name)}${c.sure ? "" : '<span class="dim" title="Name from the SaveRift catalog">*</span>'}${AKA[c.id] ? ` <span class="dim" style="font-weight:400">${esc(AKA[c.id])}</span>` : ""}` : `<span class="mono">${h ? G6.hex8(h) : "unknown"}</span>`);
   const isP = (v) => P && P.n === v.n;
-  const look = (v) => { if (!v.owned) return { chip: v.special ? `<span class="chip t">custom: ${esc(v.special.name)}${AKA_VERSION[v.special.name] ? ` · ${esc(AKA_VERSION[v.special.name])}` : ""}</span>` : "", n: 0 };
+  const lookCache = new Map(), look = (v) => lookCache.get(v.n) || (lookCache.set(v.n, lookRaw(v)), lookCache.get(v.n));
+  const lookRaw = (v) => { if (!v.owned) return { chip: v.special ? `<span class="chip t">custom: ${esc(v.special.name)}${AKA_VERSION[v.special.name] ? ` · ${esc(AKA_VERSION[v.special.name])}` : ""}</span>` : "", n: 0 };
     let c = { rows: [], inv: null }; try { c = G6.carParts(js, v.n); } catch (e) {}
     const n = c.rows.length, own = v.car ? v.car.id : "", foreign = c.inv ? c.rows.filter((r) => { const sl = G6.name(c.inv.slot(r)) || ""; return sl.startsWith("slotid_vmod_") && own && !sl.includes(`_${own}_`); }).length : 0;
     const chip = foreign ? `<span class="chip warn" title="Mod-shop parts that belong to a different model, left over from a swap: the game may paint or fit this car with them">${foreign} parts from another model</span>`
@@ -903,7 +942,7 @@ function pVehicles(js) {
   const row = (v) => `<div class="vcar${isP(v) ? " prim" : ""}">
 <button type="button" class="star${isP(v) ? " on" : ""}" data-act="primary" data-n="${v.n}"${isP(v) || !P || P.n < 0 ? " disabled" : ""} title="${isP(v) ? "The story's primary car" : !P || P.n < 0 ? "No story car in this save" : "Copy this car into the story car's place"}" aria-label="${isP(v) ? "Primary story car" : "Make primary story car"}">${isP(v) ? "★" : "☆"}</button>
 <div class="vname">${carIcon(v)}<b>${carName(v.car, v.modelHash)}</b> ${look(v).chip}${v.owned ? "" : ' <span class="chip">not registered: won\'t stay</span>'}${v.damage ? ' <span class="chip">damaged</span>' : ""}${plates[v.plate] > 1 ? ' <span class="chip t">duplicate</span>' : ""}<br><span class="dim">${esc(v.car ? v.car.cls : "")}${who(v) ? ` · ${who(v)}` : ""}</span>${vstatLine(v.car && v.car.id) ? `<br><span class="vstat" title="This model's Progress stats: top speed, distance and time driven">🏁 ${esc(vstatLine(v.car.id))}</span>` : ""}</div>
-<label class="vplate"><span class="dim">Plate</span><input class="q plate" maxlength="8" aria-label="Plate of vehicle ${v.n + 1}" data-act="plate" data-n="${v.n}" value="${esc(v.plate.replace(/\s+/g, " ").trim())}" title="Up to 3, a space, then exactly 3 (like LUC 123)">${v.special ? '<span class="dim" style="display:block;font-size:12px;max-width:170px">in game this standout shows its own plate; the game rewrites this one (seen 3 Dec: HAD YOU shown, BOB RU saved)</span>' : ""}${!v.special && v.owned ? '<span class="dim" style="display:block;font-size:12px;max-width:170px">edits on registered cars haven\'t shown in game yet</span>' : G6.plateReverts(v.plate) ? '<span class="dim" style="display:block;font-size:12px">shows its registered plate</span>' : ""}</label>
+<label class="vplate"><span class="dim">Plate</span><span class="mono">${esc(v.plate.replace(/\s+/g, " ").trim() || "—")}</span><button type="button" class="btn small" data-tab="plates" style="margin-top:2px">Edit in Plates</button>${v.special ? '<span class="dim" style="display:block;font-size:12px;max-width:170px">in game this standout shows its own plate; the game rewrites this one (seen 3 Dec: HAD YOU shown, BOB RU saved)</span>' : ""}${!v.special && v.owned ? '<span class="dim" style="display:block;font-size:12px;max-width:170px">edits on registered cars haven\'t shown in game yet</span>' : G6.plateReverts(v.plate) ? '<span class="dim" style="display:block;font-size:12px">shows its registered plate</span>' : ""}</label>
 <details class="vact"><summary>Actions</summary>
 ${v.owned ? `<div class="row">${vcat("swap", `sw-${v.n}`)}<select id="sw-${v.n}" class="lazy" data-opts="swap" aria-label="Swap this car for"><option>Loading…</option></select><button class="btn small" type="button" data-act="swapcar" data-n="${v.n}">Swap in</button></div><p class="hint">Turns this car into another model or a standout, keeping its plate, spot and registration.</p>` : ""}
 ${!v.owned && G6.canRegister(v) ? `<div class="row"><button class="btn small primary" type="button" data-act="register" data-n="${v.n}">Register to Jason</button></div><p class="hint">Adds it to Jason's owned cars, the way Garlic does for a car parked outside. Unconfirmed: in one test the registered car was gone in game. To keep a car you found for sure, use ☆ to copy it into the story car's place.</p>` : ""}
@@ -928,7 +967,7 @@ ${full ? "" : `<p class="dim">Empty</p><details class="vact"><summary>Park a car
 <h2 class="vsec">Garages <span class="dim">${G.length} of ${GL.length} unlocked</span></h2>
 <div class="ggrid">${GL.map(garageCard).join("")}</div>
 ${guess ? '<p class="hint">* Name from the SaveRift catalog; the others match Garlic Saves\' car list.</p>' : ""}${dup ? '<p class="hint">Two records share a plate, model and garage: that vehicle was duplicated in this save.</p>' : ""}
-<details style="margin-top:18px"><summary>Mod shop: paint, rims, parts, repair bills</summary>${modsCard(js) || '<p class="dim">No car with mod-shop parts in this save.</p>'}</details>
+<details style="margin-top:18px" data-key="mods"><summary>Mod shop: paint, rims, parts, repair bills</summary><div data-lazy="mods"><p class="dim">Loading…</p></div></details>
 <details style="margin-top:10px"><summary>More vehicle options: versions, police cars, aircraft</summary>${addCarCard(js, G, V, O)}</details>
 <details style="margin-top:10px"><summary>Advanced</summary><section class="card" style="margin-top:12px">${accessCard(js)}
 <p class="hint" style="margin-top:12px">Plates: the stored text doesn't always match what the game shows (your Ganado reads BOB RU in Donnie's Drop but shows J26 4B7 in game), so plate edits may not stick. ${V.length} saved vehicle records; Garlic notes the phone lists up to 40.</p>
@@ -936,6 +975,66 @@ ${O.length ? `<p><b>Owned, without a saved record:</b> ${O.map((o) => `${o.car ?
 <h3 style="margin-top:22px">Vehicle brands in the stats</h3><p class="hint">The game keeps ${slots.length} slots for this: ${new Set(slots.map((s) => s.field)).size} brands × ${slots.length / Math.max(1, new Set(slots.map((s) => s.field)).size)} scopes, in one stat category whose name is still hashed. Only brands this player used are non-zero.</p>${Object.keys(act).length ? `<div class="row">${Object.entries(act).sort((a, b) => b[1] - a[1]).map(([b, n]) => `<span class="chip t">${esc(b.replace(/^./, (x) => x.toUpperCase()))} × ${n}</span>`).join("")}</div>` : '<p class="hint">No brand activity yet.</p>'}</section></details>`;
 }
 
+function plateNotes(v) {
+  return v.special ? "In game this standout shows its own plate; the game rewrites this one." : v.owned ? "Edits on registered cars haven't shown in game yet." : G6.plateReverts(v.plate) ? "Shows its registered plate in game." : "";
+}
+/* What a typed plate will be written as (the engine splits 6 characters into 3 + 3), for showing in the field. */
+function plateShown(t) { const u = String(t).toUpperCase().replace(/\s+/g, " ").trim(); try { return G6.plateLayout(u).replace(/\s+/g, " ").trim(); } catch (e) { return u; } }
+function plateCheck(t) { if (!t.trim()) return "Empty"; try { G6.plateLayout(t); return ""; } catch (e) { return e.message.replace(/^./, (c) => c.toUpperCase()); } }
+function pPlates(js) {
+  const V = G6.vehicles(js), st = S.plates || (S.plates = {}), staged = Object.keys(st).length;
+  const bad = Object.entries(st).filter(([, t]) => plateCheck(t)).length;
+  const row = (v) => { const cur = v.plate.replace(/\s+/g, " ").trim(), want = st[v.n], err = want != null ? plateCheck(want) : "";
+    return `<tr><td>${carIcon(v)}<b>${v.car ? esc(v.car.name) : "Unknown model"}</b><span class="pnote">${esc(v.where || "")}</span></td><td class="mono">${esc(cur || "—")}</td>
+<td><input class="q plate${want != null ? " staged" : ""}" maxlength="8" data-act="pstage" data-n="${v.n}" aria-label="New plate for vehicle ${v.n + 1}" value="${esc(want != null ? want : cur)}">${err ? `<span class="perr">${esc(err)}</span>` : ""}</td><td><span class="pnote">${esc(plateNotes(v))}</span></td></tr>`; };
+  return `<section class="card"><h3>Plates</h3><p class="hint">Type new plates below, or fill every car at once, then press Apply. Nothing is written to the save until you apply, and all changes are written in one go. A plate is up to 3 characters, a space, then exactly 3 (like LUC 123); the game drops anything else.</p>
+<div class="row"><input class="q plate" id="pall" maxlength="8" placeholder="ABC 123" aria-label="Plate for every car"><button class="btn" type="button" data-act="pallstage">Fill every car</button><button class="btn" type="button" data-act="pclear"${staged ? "" : " disabled"}>Clear changes</button><button class="btn primary" type="button" data-act="papply"${staged && !bad ? "" : " disabled"}>Apply ${staged} plate change${staged === 1 ? "" : "s"}</button></div>
+${bad ? `<p class="hint" style="color:#ff9cc8">${bad} plate${bad === 1 ? " doesn't" : "s don't"} fit the layout; fix ${bad === 1 ? "it" : "them"} to apply.</p>` : ""}
+<div class="plog" id="plog"${S.plateLog ? "" : " hidden"}>${S.plateLog || ""}</div></section>
+<section class="card" style="margin-top:18px"><div class="scroll"><table class="ptable"><thead><tr><th>Vehicle</th><th>Now</th><th>New plate</th><th>Note</th></tr></thead><tbody>${V.map(row).join("")}</tbody></table></div></section>`;
+}
+/* Updates the Plates tab in place after one field changes, so typing through the list keeps focus. */
+function refreshPlates(inp) {
+  const st = S.plates || {}, staged = Object.keys(st).length, bad = Object.values(st).filter((t) => plateCheck(t)).length;
+  if (inp) { const n = Number(inp.dataset.n), err = st[n] != null ? plateCheck(st[n]) : ""; inp.classList.toggle("staged", st[n] != null);
+    let sp = inp.parentNode.querySelector(".perr"); if (err) { if (!sp) { sp = document.createElement("span"); sp.className = "perr"; inp.after(sp); } sp.textContent = err; } else if (sp) sp.remove(); }
+  const ap = document.querySelector('[data-act="papply"]'); if (ap) { ap.disabled = !staged || !!bad; ap.textContent = `Apply ${staged} plate change${staged === 1 ? "" : "s"}`; }
+  const cl = document.querySelector('[data-act="pclear"]'); if (cl) cl.disabled = !staged;
+}
+async function applyPlates() {
+  const name = S.file, w = work(name), o = w.obj, todo = Object.entries(S.plates || {}).map(([n, t]) => [Number(n), t]);
+  if (!todo.length) return;
+  const snap = { buf: o.buf, entries: o.entries.map((e) => e.slice()) }, lines = [], done = [];
+  const log = (t, k) => { lines.push(k ? `<span class="${k}">${esc(t)}</span>` : esc(t)); const el = $("#plog"); if (el) { el.hidden = false; el.innerHTML = lines.join("\n"); el.scrollTop = el.scrollHeight; } };
+  busy("Writing plates…", `0 of ${todo.length}`);
+  await nextFrame();
+  try {
+    for (let i = 0; i < todo.length; i++) {
+      const [n, t] = todo[i];
+      try { const x = G6.setPlate(o, n, t); done.push([n, t]); log(`Vehicle ${n + 1}: ${x.old.trim()} → ${x.new.trim()}`, "good"); }
+      catch (e) { log(`Vehicle ${n + 1}: ${e.message}`, "bad"); }
+      busy("Writing plates…", `${i + 1} of ${todo.length}`);
+      await nextFrame();
+    }
+    busy("Checking the save…"); await nextFrame();
+    G6.verify(o.toBytes());
+    if (done.length) { w.dirty = true; S.log.push({ file: name, text: `Plates: ${done.length} changed`, fn: (js) => { done.forEach(([n, t]) => G6.setPlate(js, n, t)); return `Plates: ${done.length} changed`; } }); }
+    log(`Done: ${done.length} of ${todo.length} written.`, done.length === todo.length ? "good" : "bad");
+    note(`Plates: ${done.length} of ${todo.length} written`, done.length === todo.length ? "good" : "bad");
+    S.plates = {};
+  } catch (e) {
+    o.buf = snap.buf; o.entries = snap.entries; o._doc = null;
+    log(`Stopped, nothing kept: ${e.message}`, "bad"); note(e.message, "bad");
+  } finally { S.plateLog = $("#plog") ? $("#plog").innerHTML : ""; busy(false); render(); }
+}
+function pAdvanced(js) {
+  return `<div class="advwarn"><b>Advanced.</b> Direct edits to single values: exact ammo per type, every item row, weapon attachments, the raw stats and any number in the save. They skip the safety rules the other tabs follow. Change one thing at a time and keep your original zip.</div>
+<details data-key="adv-ammo"><summary>Ammo amounts by type</summary>${pAmmoTable(js)}</details>
+<details data-key="adv-items"><summary>Every item row, with exact amounts</summary>${pItems(js, true)}</details>
+<details data-key="adv-attach"><summary>Weapon attachments</summary>${attachCard(js) || '<p class="hint">No guns with attachment slots in this save.</p>'}</details>
+<details data-key="adv-stats" id="statsec"><summary>Stats</summary>${pStats()}</details>
+<details data-key="adv-find"><summary>Find &amp; set any value</summary>${pFind()}</details>`;
+}
 function pFind() {
   return `<form id="findform" class="tools"><input id="findq" inputmode="numeric" aria-label="Number to find" placeholder="A number you see in-game, e.g. 20000" value="${esc(S.findQ)}"><button class="btn primary">Find</button></form><div id="findout">${hits()}</div>
 <details><summary>Set a value by path</summary><form id="pathform" class="tools" style="margin-top:10px"><input id="pathq" class="mono" aria-label="Path" placeholder="Code/3/$0x7a47cb05/…"><input id="pathv" aria-label="New value" placeholder="New value" style="flex:0 1 160px"><button class="btn">Set</button></form></details>`;
@@ -975,8 +1074,9 @@ function pFiles() {
     return `<div class="save${on ? " on" : ""}">${S.icons[f] ? `<img src="${S.icons[f]}" alt="">` : '<div class="noimg"></div>'}<div class="meta"><b>${esc(i.SUBTITLE || short(e.name))}</b><span class="mono dim">${esc(short(e.name))}${i.ACCOUNT_ID ? " · " + esc(i.ACCOUNT_ID) : ""}</span><span>${esc(facts)}</span></div>${ok ? `<button type="button" class="btn${on ? "" : " primary"}" data-file="${esc(e.name)}"${on ? " disabled" : ""}>${on ? "Editing" : "Edit this save"}</button>` : ""}</div>`;
   };
   const mine = S.log.filter((l) => l.file === S.file && l.fn), others = saves.filter((e) => e.kind === "jsav" && e.name !== S.file);
-  const copy = mine.length && others.length ? `<section class="card" style="margin:14px 0"><h3>Copy edits</h3><p class="hint">Repeat the ${mine.length} change${mine.length === 1 ? "" : "s"} you made to ${esc(short(S.file))} on the other save${others.length === 1 ? "" : "s"} in this zip (${others.map((e) => esc(short(e.name))).join(", ")}), in the same order. A change that doesn't fit a save is skipped and noted in the change log.</p><button class="btn primary" type="button" data-act="copyedits">Copy ${mine.length} change${mine.length === 1 ? "" : "s"}</button></section>` : "";
-  return `${copy}${saves.length ? `<h3>Saves in this zip</h3><div class="saves">${saves.map(card).join("")}</div><p class="hint" style="margin-top:8px">The download keeps every save; only the ones you change are different. If the account isn't yours, Resign the encrypted result in Garlic before loading it.</p>` : ""}
+  const copy = mine.length && others.length ? `<section class="card" style="margin:14px 0"><h3>Copy edits</h3><p class="hint">Repeat the ${mine.length} change${mine.length === 1 ? "" : "s"} you made to ${esc(short(S.file))} on the other save${others.length === 1 ? "" : "s"} in this zip (${others.map((e) => esc(short(e.name))).join(", ")}), in the same order. A change that doesn't fit a save is skipped and noted in the change log. Changes that pick a car or row by its position can land on a different one in another save, so check the result.</p>${others.some((e) => /memory\.dat$/i.test(e.name)) ? '<label class="check" style="margin:0 0 10px"><input type="checkbox" id="copyauto"> Also change the autosave (memory.dat). Off by default: an oversized or edited autosave is a known cause of crashes.</label>' : ""}<button class="btn primary" type="button" data-act="copyedits">Copy ${mine.length} change${mine.length === 1 ? "" : "s"}</button></section>` : "";
+  const chk = `<section class="card" style="margin:0 0 14px"><h3>Save check</h3><p class="hint">Looks for things seen crashing or misbehaving on a PS5 (a broken car record, a damaged stats table, an oversized autosave, IDs shared between Jason and Lucia...). It also runs when you download.</p><div class="row"><button class="btn" type="button" data-act="runcheck">Check ${esc(short(S.file || ""))}</button></div>${S.checkOut ? findingsHtml(S.checkOut) : ""}</section>`;
+  return `${chk}${copy}${saves.length ? `<h3>Saves in this zip</h3><div class="saves">${saves.map(card).join("")}</div><p class="hint" style="margin-top:8px">The download keeps every save; only the ones you change are different. If the account isn't yours, Resign the encrypted result in Garlic before loading it.</p>` : ""}
 <details style="margin-top:14px"><summary>All files</summary><div class="scroll"><table><thead><tr><th>File</th><th class="num">Size</th><th>What it is</th><th>Edited</th></tr></thead><tbody>${S.entries.map((e) => `<tr><td class="mono">${esc(e.name)}</td><td class="num">${e.data.length.toLocaleString()}</td><td>${kinds[e.kind] || ""}</td><td>${S.work[e.name] && S.work[e.name].dirty ? '<span class="chip t">yes</span>' : ""}</td></tr>`).join("")}</tbody></table></div></details><p class="hint" style="margin-top:14px">Credits and licences are in the Credits section.</p>`;
 }
 function pCredits() {
@@ -1008,8 +1108,10 @@ function panel() {
   if (!S.entries.length) { p.innerHTML = intro(); return; }
   if (!js && S.tab !== "files" && S.tab !== "settings" && S.tab !== "credits") { p.innerHTML = '<p class="hint">No editable game save in what you opened. See Files.</p>'; return; }
   $(".cash").hidden = S.tab !== "money";
-  const f = { money: () => stashCard(js), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles }[S.tab];
-  try { p.innerHTML = f(); if (S.tab === "stats") fillStats(); }
+  const f = { money: () => stashCard(js), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles, plates: () => pPlates(js), advanced: () => pAdvanced(js) }[S.tab];
+  const keyOf = (d, i) => d.dataset.key || `${S.tab}:${(d.querySelector("summary") || {}).textContent || i}`;
+  const open = new Set([...p.querySelectorAll("details[open]")].map(keyOf));
+  try { p.innerHTML = f(); p.querySelectorAll("details").forEach((d, i) => { if (open.has(keyOf(d, i))) d.open = true; }); if ($("#statwrap") && (S.tab === "stats" || ($("#statsec") && $("#statsec").open))) fillStats(); }
   catch (e) { p.innerHTML = `<p class="hint">Couldn't read this section: ${esc(e.message)}</p>`; }
 }
 
@@ -1023,10 +1125,30 @@ function bar() {
   $("#loglist").innerHTML = S.log.map((l) => `<li><span class="mono">${esc(short(l.file))}</span> ${esc(l.text)}</li>`).join("");
 }
 
-function render() { header(); band(); tabs(); panel(); bar(); }
+function render() { header(); band(); tabs(); panel(); bar(); if (typeof fitNav === "function") fitNav(); }
 
+function runChecks(names) {
+  if (typeof G6Checks === "undefined") return [];
+  return names.map((name) => { const w = work(name), data = w.obj.toBytes(); let F;
+    try { F = G6Checks.check(new G6.Jsav(data), { name: short(name), bytes: data.length }); } catch (e) { F = [{ level: "error", code: "CHECKER_CRASH", msg: e.message }]; }
+    return { name, F }; });
+}
+function findingsHtml(R) {
+  return R.map(({ name, F }) => { const shown = F.filter((f) => f.level !== "info");
+    return `<p><b>${esc(short(name))}</b>: ${shown.length ? `${shown.filter((f) => f.level === "error").length} problem(s), ${shown.filter((f) => f.level === "warn").length} warning(s)` : "no problems found"}</p>${shown.length ? `<ul class="findings">${shown.map((f) => `<li class="${f.level}"><b>${f.level === "error" ? "Problem" : "Warning"}</b> ${esc(f.msg)}${f.data && f.data.models ? `: ${esc(f.data.models.join(", "))}` : ""}</li>`).join("")}</ul>` : ""}`; }).join("");
+}
+function askChecks(R) {
+  return new Promise((res) => { const d = $("#checkdlg"), errs = R.flatMap((r) => r.F).filter((f) => f.level === "error").length;
+    $("#checktitle").textContent = errs ? `The save check found ${errs} problem${errs === 1 ? "" : "s"}` : "The save check found warnings";
+    $("#checkbody").innerHTML = `<p class="hint">These were seen crashing or misbehaving on a PS5, or differ from every save the game writes itself. You can still download.</p>${findingsHtml(R)}`;
+    const done = (v) => { d.close(); $("#checkok").onclick = $("#checkcancel").onclick = null; res(v); };
+    $("#checkok").onclick = () => done(true); $("#checkcancel").onclick = () => done(false); d.oncancel = () => done(false); d.showModal(); });
+}
 async function download() {
   try {
+    const dirty = S.entries.filter((e) => S.work[e.name] && S.work[e.name].dirty && S.work[e.name].type === "jsav").map((e) => e.name);
+    if (dirty.length) { busy("Checking the save…"); await nextFrame(); const R = runChecks(dirty); busy(false);
+      if (R.some((r) => r.F.some((f) => f.level !== "info")) && !(await askChecks(R))) { note("Download cancelled."); return; } }
     const out = [];
     for (const en of S.entries) {
       const w = S.work[en.name];
@@ -1038,6 +1160,7 @@ async function download() {
     const zip = await G6.writeZip(out, true);
     const fname = (S.zip.replace(/\.zip$/i, "") || "gta6-save") + "-edited.zip";
     const blob = new Blob([zip], { type: "application/zip" });
+    savedFlash();
     if (dl) { await dl.save({ filename: fname, data: blob }); note(`Saved ${fname}. Next: Garlic's Encrypt.`, "good"); }
     else if (!inClaude) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); note(`Saved ${fname}. Next: Garlic's Encrypt.`, "good"); }
   } catch (e) {
@@ -1047,7 +1170,8 @@ async function download() {
 }
 
 const OPTS = {}; // big vehicle lists are filled in when their menu opens
-document.addEventListener("toggle", (ev) => { const d = ev.target; if (!d.open || !d.querySelectorAll) return;
+document.addEventListener("toggle", (ev) => { const d = ev.target; if (d.id === "statsec" && d.open) fillStats();
+  if (d.open && d.querySelector && d.querySelector(':scope > [data-lazy="mods"]')) { const box = d.querySelector(':scope > [data-lazy="mods"]'); try { box.innerHTML = modsCard(cur()) || '<p class="dim">No car with mod-shop parts in this save.</p>'; } catch (e) { box.innerHTML = `<p class="hint">Couldn't read the mod shop: ${esc(e.message)}</p>`; } box.removeAttribute("data-lazy"); } if (!d.open || !d.querySelectorAll) return;
   d.querySelectorAll("select.lazy").forEach((sel) => { const k = sel.dataset.opts; OPTS[k] = OPTS[k] || vehOpts(k); sel.innerHTML = OPTS[k]; sel.classList.remove("lazy"); }); }, true);
 document.addEventListener("click", (ev) => {
   const t = ev.target.closest("button,[data-rec]");
@@ -1056,8 +1180,9 @@ document.addEventListener("click", (ev) => {
   if (t.matches(".rec")) { S.rec = Number(t.dataset.rec); S.preview = null; render(); }
   else if (t.dataset.tab) { S.tab = t.dataset.tab; tabs(); panel(); }
   else if (t.dataset.v) { $("#amount").value = Number(t.dataset.v).toLocaleString("en-US"); preview(); }
-  else if (t.dataset.file) { S.file = t.dataset.file; S.rec = 0; S.preview = null; S.hits = []; S.findQ = ""; $("#amount").value = ""; note(`Editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.`, "good"); render(); }
+  else if (t.dataset.file) { S.file = t.dataset.file; S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; S.findQ = ""; $("#amount").value = ""; note(`Editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.`, "good"); render(); }
   else if (t.dataset.acct) { S.acct = t.dataset.acct; $("#amount").value = ""; band(); }
+  else if (t.dataset.act === "runcheck") { S.checkOut = runChecks([S.file]); panel(); }
   else if (t.dataset.act === "completeall" || t.dataset.act === "complete1") {
     const character = $("#compchar").value, keys = t.dataset.act === "complete1" ? [t.dataset.key] : G6.completion(cur()).lines.filter((l) => l.can).map((l) => l.key);
     let only = null;
@@ -1076,10 +1201,10 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "reoffer") { const key = t.dataset.key; edit(S.file, (js) => `Re-offered ${G6.reofferEvent(js, key)}`); }
   else if (t.dataset.act === "ctick") { t.closest("details").querySelectorAll("input:not(:disabled)").forEach((x) => { x.checked = true; }); }
   else if (t.dataset.act === "copyedits") {
-    const src = S.file, mine = S.log.filter((l) => l.file === src && l.fn), others = S.entries.filter((e) => e.kind === "jsav" && e.name !== src);
+    const src = S.file, mine = S.log.filter((l) => l.file === src && l.fn), auto = !!($("#copyauto") && $("#copyauto").checked), others = S.entries.filter((e) => e.kind === "jsav" && e.name !== src && (auto || !/memory\.dat$/i.test(e.name)));
     let ok = 0, bad = 0;
-    for (const e of others) for (const l of mine) { const before = S.log.length; edit(e.name, l.fn); if (S.log.length > before) { S.log[S.log.length - 1].text = "(copied) " + S.log[S.log.length - 1].text; ok++; } else bad++; }
-    note(`Copied ${ok} change${ok === 1 ? "" : "s"} to ${others.length} save${others.length === 1 ? "" : "s"}${bad ? `; ${bad} didn't fit and were skipped` : ""}`, bad ? "bad" : "good"); bar();
+    for (const e of others) for (const l of mine) { const before = S.log.length; editNow(e.name, l.fn, { render: false }); if (S.log.length > before) { S.log[S.log.length - 1].text = "(copied) " + S.log[S.log.length - 1].text; ok++; } else bad++; }
+    render(); note(`Copied ${ok} change${ok === 1 ? "" : "s"} to ${others.length} save${others.length === 1 ? "" : "s"}${bad ? `; ${bad} didn't fit and were skipped` : ""}`, bad ? "bad" : "good");
   }
   else if (t.dataset.act === "wpart") { const { who, spec, w, slot } = t.dataset, part = Number($(`#wp-${who}-${w}-${slot}`).value); edit(S.file, (js) => { const r = G6.setWeaponPart(js, who, spec, Number(slot), part); return `${who === "lucia" ? "Lucia" : "Jason"}'s ${r.weapon}: ${r.slot} ${r.from ? `${r.from} → ` : ""}${r.to}`; }); }
   else if (t.dataset.act === "swapcar") { const n = Number(t.dataset.n), [m, lk] = $(`#${t.dataset.sel || "sw-" + n}`).value.split("|"); if (!m || m === "Loading…") return; edit(S.file, (js) => { const r = G6.replaceVehicle(js, n, m, lk || ""); return `Swapped ${r.from} (${r.plate.trim()}) for ${r.to}${r.built ? ", built" : ""}; ${r.cleared ? `${r.cleared} old mod-shop parts taken off; ` : ""}${r.tracking} tracking entr${r.tracking === 1 ? "y" : "ies"} moved`; }); }
@@ -1117,17 +1242,27 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "addammo") { const r = Number(t.dataset.rec), sel = $(`#addammo${r}`), q = Number(($(`#addammoq${r}`).value || "").replace(/[,\s]/g, "")); edit(S.file, (js) => { const x = G6.addAmmo(js, r, Number(sel.value), q); return `Record ${r}: added ${x.label} ammo × ${x.qty}`; }); }
     else if (t.dataset.act === "addcar") { const m = $("#addcar").value, to = $("#addcarto").value; edit(S.file, (js) => { const [mm, lk] = m.split("|"), x = G6.addVehicle(js, mm, to === "outside" ? "outside" : Number(to), Date.now(), lk || $("#addver").value); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built${$("#addver").value ? " as that version" : " from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }); }
   else if (t.dataset.act === "register") { const n = Number(t.dataset.n); edit(S.file, (js) => { const x = G6.registerVehicle(js, n); return `Registered ${x.model} to ${x.who} (experimental)`; }); }
+  else if (t.dataset.act === "ammoall") { edit(S.file, (js) => { const out = []; for (let r = 0; r < G6.playerRecords(js); r++) { try { const d = G6.fillAmmo(js, r); if (d.length) out.push(`${d.length} types filled on record ${r}`); } catch (e) {} }
+      for (const who of ["jason", "lucia"]) { try { const a = G6.addMissingAmmo(js, who); if (a.length) out.push(`${who === "lucia" ? "Lucia" : "Jason"}: added ${a.join(", ")}`); } catch (e) {} }
+      return out.length ? `Ammo: ${out.join("; ")}` : "Ammo: already full"; }); }
+  else if (t.dataset.act === "pocketall") { const who = t.dataset.who; edit(S.file, (js) => { const out = []; for (const c of G6.pocketCounters(js, who)) if (c.qty < c.limit) { const r = G6.addPocketItem(js, who, c.item); out.push(`${r.name} ${r.qty}`); }
+      return `${who === "lucia" ? "Lucia" : "Jason"}: ${out.length ? out.join(", ") : "pocket items already full"}`; }); }
+  else if (t.dataset.act === "itemsall") { const who = t.dataset.who; edit(S.file, (js) => { const todo = G6.itemsOf(js, who).filter((x) => x.editable && x.limit > 0 && x.qty < x.limit); todo.forEach((x) => G6.setItemQty(js, who, x.row, x.limit));
+      return `${who === "lucia" ? "Lucia" : "Jason"}: ${todo.length} item${todo.length === 1 ? "" : "s"} raised to their limit`; }); }
+  else if (t.dataset.act === "pallstage") { const v = plateShown($("#pall").value), err = plateCheck(v); if (err) { note(`Plate: ${err}`, "bad"); return; } S.plates = {}; G6.vehicles(cur()).forEach((x) => { S.plates[x.n] = v; }); panel(); note(`${Object.keys(S.plates).length} plates set to ${v}; press Apply to write them`, "good"); }
+  else if (t.dataset.act === "pclear") { S.plates = {}; panel(); note("Plate changes cleared"); }
+  else if (t.dataset.act === "papply") { applyPlates(); }
   else if (t.dataset.act === "ammomax") {
     const r = Number(t.dataset.rec);
     edit(S.file, (js) => { const done = G6.fillAmmo(js, r); return done.length ? `Record ${r}: filled to a full load (${done.join(", ")})` : `Record ${r}: already full`; });
-  } else if (t.id === "reset") { S.work = {}; S.log = []; S.preview = null; $("#amount").value = ""; note("All changes discarded."); render(); }
-  else if (t.id === "dl") { download(); savedFlash(); }
+  } else if (t.id === "reset") { if (!confirm("Discard all " + S.log.length + " change(s)?")) return; S.work = {}; S.log = []; S.preview = null; S.plates = {}; S.plateLog = ""; S.checkOut = null; $("#amount").value = ""; note("All changes discarded."); render(); }
+  else if (t.id === "dl") { download(); }
 });
 document.addEventListener("change", (ev) => {
   const t = ev.target, a = t.dataset.act;
   if (t.tagName === "SELECT" && t.id) { const box = document.querySelector(`.vpick[data-for="${t.id}"]`); if (box) vchosen(box, t); }
   if (t.id === "file") { if (t.files.length) load(t.files); t.value = ""; }
-  else if (t.id === "target") { S.file = t.value; S.rec = 0; S.preview = null; S.hits = []; S.findQ = ""; render(); }
+  else if (t.id === "target") { S.file = t.value; S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; S.findQ = ""; render(); }
   else if (/^addammo\d$/.test(t.id)) { const q = $(`#addammoq${t.id.slice(-1)}`); if (q) q.value = t.selectedOptions[0].dataset.q; }
   else if (t.id === "addcar") { const c = G6.addableCars().find((x) => x.id === t.value.split("|")[0]); $("#addver").innerHTML = t.value.includes("|") ? '<option value="">(standout picked)</option>' : verOpts(c); }
   else if (a === "pocketset") { const { who, item } = t.dataset, q = Math.floor(Number(t.value)); if (!(q >= 1)) { note("An amount is at least 1."); return; } edit(S.file, (js) => { const r = G6.addPocketItem(js, who, Number(item), q); return `${who === "lucia" ? "Lucia" : "Jason"}: ${r.name} ${r.qty}${r.qty < q ? " (the game's limit)" : ""}`; }); }
@@ -1140,7 +1275,7 @@ document.addEventListener("change", (ev) => {
   else if (a === "health") edit(S.file, (js) => { G6.setHealth(js, t.value); return `Health → ${t.value}`; });
   else if (a === "ammo") { const r = Number(t.dataset.rec), i = Number(t.dataset.i); edit(S.file, (js) => { const x = G6.setAmmo(js, r, i, t.value); return `Record ${r} ${t.dataset.name.replace("ammo_", "")} ammo: ${x.old} → ${x.new}`; }); }
   else if (a === "stat") { const s = S.statRows[Number(t.dataset.n)]; edit(S.file, (js) => { const x = G6.setValue(js, s.path, t.value); return `${s.cat}.${s.field}${s.sub ? `[${s.sub}]` : ""}: ${x.old} → ${x.new}`; }); }
-  else if (a === "plate") { const n = Number(t.dataset.n); edit(S.file, (js) => { const x = G6.setPlate(js, n, t.value); return `Vehicle ${n + 1} plate: ${x.old} → ${x.new}`; }); }
+  else if (a === "pstage") { const n = Number(t.dataset.n), v = plateShown(t.value), cur0 = (G6.vehicles(cur()).find((x) => x.n === n) || { plate: "" }).plate.replace(/\s+/g, " ").trim(); S.plates = S.plates || {}; if (v === cur0) delete S.plates[n]; else S.plates[n] = v; t.value = v; refreshPlates(t); }
   else if (a === "hit") { const p = S.hits[Number(t.dataset.n)]; edit(S.file, (js) => { const x = G6.setValue(js, p, t.value); return `${G6.pathStr(p).slice(-40)}: ${x.old} → ${x.new}`; }); }
   else if (a === "set") { const en = S.entries.find((e) => e.kind === "settings"), path = JSON.parse(t.dataset.path); edit(en.name, (o) => { const x = o.set(path, t.value); return `Setting ${path[path.length - 1]}: ${x.old} → ${x.new}`; }); }
 });
@@ -1178,6 +1313,11 @@ document.addEventListener("dragover", (e) => { e.preventDefault(); document.body
 document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("drop"); });
 document.addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.remove("drop"); if (e.dataTransfer.files.length) load(e.dataTransfer.files); });
 const ro = new ResizeObserver(() => draw());
+/* Keep the whole section list visible above the bottom bar, wherever the page is scrolled. */
+function fitNav() { const n = $("#tabs"); if (innerWidth <= 900) { n.style.maxHeight = ""; return; } const top = Math.max(12, n.getBoundingClientRect().top); n.style.maxHeight = Math.max(160, innerHeight - $("#bar").offsetHeight - top - 12) + "px"; }
+new ResizeObserver(() => { document.documentElement.style.setProperty("--barh", $("#bar").offsetHeight + "px"); fitNav(); }).observe($("#bar"));
+addEventListener("scroll", fitNav, { passive: true }); addEventListener("resize", fitNav);
+window.addEventListener("beforeunload", (e) => { if (S.log.length) { e.preventDefault(); e.returnValue = ""; } });
 ro.observe($("#pic"));
 window.__g6 = { load, S };
 render();

@@ -4,7 +4,7 @@
    Every rule says where its threshold comes from. */
 (function (root, factory) {
   if (typeof module !== "undefined" && module.exports) module.exports = factory(require("./engine.js"));
-  else root.G6Checks = factory(root.G6);
+  else root.G6Checks = factory(typeof G6 !== "undefined" ? G6 : root.G6); // G6 is a top-level const in the page, not a window property
 })(typeof self !== "undefined" ? self : this, function (G6) {
   const K = G6.K;
   const LISTS = [K.INV].concat(G6.MONEY.SUBLISTS);

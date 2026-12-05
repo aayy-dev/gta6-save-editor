@@ -191,6 +191,12 @@ const G6 = (() => {
       return bad;
     }
     doc() { if (!this._doc) this._doc = JSON.parse(dec.decode(this.buf.subarray(this.jsonStart))); return this._doc; }
+    /* Caches a derived value until the save's bytes change (every edit replaces this.buf). */
+    memo(key, fn) {
+      if (this._memoBuf !== this.buf) { this._memo = new Map(); this._memoBuf = this.buf; }
+      if (!this._memo.has(key)) this._memo.set(key, fn());
+      return this._memo.get(key);
+    }
     codeIndex(h) { for (let k = 0; k < this.ncode; k++) if (this.entries[k][0] === h) return k; return -1; }
     block(h) { const k = this.codeIndex(h); return k < 0 ? null : this.doc().CodeSaveBlocks[k][K.WRAP][`$${hex8(h)}`]; }
     entryOf(path) {
@@ -314,7 +320,8 @@ const G6 = (() => {
   }
   // Every ID used by more than one row (or list entry) of different records, apart from ones the game itself shares
   // (the same item in each record, like the player root).
-  function duplicateGuids(js) {
+  function duplicateGuids(js){ return js.memo ? js.memo("duplicateGuids", () => duplicateGuidsRaw(js)).slice() : duplicateGuidsRaw(js); }
+  function duplicateGuidsRaw(js) {
     const k = js.codeIndex(K.PED_BLOCK), peds = (js.block(K.PED_BLOCK) || {})[K.PEDS] || [], seen = new Map();
     peds.forEach((ped, rec) => { if (!ped || !ped[K.INV] || !ped[K.INV][K.ID] || !ped[K.INV][K.ID].$data) return;
       const P = (...r) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, rec, ...r], ids = js.tokens(P(K.INV, K.ID, "$data")), it = js.tokens(P(K.INV, K.ITEM, "$data"));
@@ -588,7 +595,8 @@ const G6 = (() => {
   let HLABELS = { labels: {}, screen: {} };
   function setHashLabels(L) { HLABELS = L || HLABELS; }
   const glabel = (h) => (h == null ? "" : HLABELS.labels[hex8(h).slice(2)] || "");
-  function stats(js) {
+  function stats(js){ return js.memo ? js.memo("stats", () => statsRaw(js)).slice() : statsRaw(js); }
+  function statsRaw(js) {
     const k = js.codeIndex(K.STATS_BLOCK);
     if (k < 0) return [];
     const st = js.block(K.STATS_BLOCK);
@@ -613,7 +621,8 @@ const G6 = (() => {
      (metres) and time driven (ms), all for the base model (<model>_base_spec), totals for the story. Checked on a PS5 save:
      the '84 Caracara 4x4 showed 89.41 mph, 4.02 miles, about 5 minutes (143.89 km/h, 6,461.7 m, 300,832 ms). */
   const VSTAT_BASES = { fastestspeed: "top", dist: "dist", timetraveling: "time" };
-  function vehicleStats(js, rows) {
+  function vehicleStats(js, rows) { return !rows && js.memo ? js.memo("vehicleStats", () => vehicleStatsRaw(js)) : vehicleStatsRaw(js, rows); }
+  function vehicleStatsRaw(js, rows) {
     const out = {};
     for (const r of rows || stats(js)) { const k = VSTAT_BASES[r.cat]; if (!k || r.subH !== TOTAL_OWNER) continue;
       const m = /^(.+)_base_spec$/.exec(r.field); if (!m || !r.value) continue; (out[m[1]] = out[m[1]] || {})[k] = Number(r.value); }
@@ -673,7 +682,8 @@ const G6 = (() => {
     const B = modelHash ? Object.entries(BUILDS.builds).find(([, x]) => x.hash >>> 0 === modelHash >>> 0) : null;
     return B ? { id: B[0], name: B[1].name, maker: "", cls: B[1].cls, sure: false } : null;
   }
-  function ownedLinks(js) {
+  function ownedLinks(js) { return js.memo ? js.memo("ownedLinks", () => ownedLinksRaw(js)).slice() : ownedLinksRaw(js); }
+  function ownedLinksRaw(js) {
     const out = [];
     ((js.block(K.PED_BLOCK) || {})[K.PEDS] || []).forEach((ped, r) => {
       const c = ped.$0x6ebbccb1;
@@ -686,15 +696,19 @@ const G6 = (() => {
   }
   const PROPERTY_LIST = 0xbad2e902, PARKING_SLOT = 0x48c26615;
   // Garages are owned properties under the property list; each has an interior item holding a parking container.
-  function garages(js) {
+  function garages(js) { return js.memo ? js.memo("garages", () => garagesRaw(js)).slice() : garagesRaw(js); }
+  function garagesRaw(js) {
     const peds = (js.block(K.PED_BLOCK) || {})[K.PEDS] || [], out = [];
     peds.forEach((ped, rec) => {
       if (!ped[K.INV] || !ped[K.INV][K.ID] || !ped[K.INV][K.ID].$data || !ped[MONEY.PARENTS] || !ped[MONEY.PARENTS].$data) return;
-      const v = invRaw(js, rec);
+      if (!arr(ped[K.INV][K.OWNER]).some((x) => (x >>> 0) === PROPERTY_SLOT)) return; // no garage rows here
+      const v = invRaw(js, rec), kidsOf = new Map();
+      for (let r = 0; r < v.n(); r++) { const p = v.parentRow(r); if (p >= 0) { if (!kidsOf.has(p)) kidsOf.set(p, []); kidsOf.get(p).push(r); } }
+      const kids = (r) => kidsOf.get(r) || [];
       for (let r = 0; r < v.n(); r++) {
         if (v.slot(r) !== PROPERTY_SLOT || v.parentRow(r) < 0 || v.item(v.parentRow(r)) !== PROPERTY_LIST) continue;
         let box = -1;
-        for (const k of v.kids(r)) for (const c of v.kids(k)) if (v.slot(c) === PARKING_SLOT) box = c;
+        for (const k of kids(r)) for (const c of kids(k)) if (v.slot(c) === PARKING_SLOT) box = c;
         out.push({ hash: v.item(r), rec, row: r, box });
       }
     });
@@ -734,7 +748,8 @@ const G6 = (() => {
     return { name: v.car ? v.car.name : "car", plate: v.plate, moved };
   }
   function place(spot, G) { return !spot ? "Outside (My Vehicles)" : G.has(spot) ? G.get(spot).name : `Elsewhere (${hex8(spot)})`; }
-  function vehicles(js) {
+  function vehicles(js) { return js.memo ? js.memo("vehicles", () => vehiclesRaw(js)).slice() : vehiclesRaw(js); }
+  function vehiclesRaw(js) {
     const b = js.block(K.VEH_BLOCK);
     if (!b || !b.$0x74b31be3) return [];
     const links = {}, G = new Map(garages(js).map((g) => [g.hash, g]));
@@ -1093,7 +1108,8 @@ const G6 = (() => {
      rows under it stays), so the record's own look shows: a stock model looks stock, a standout looks like itself.
      A swap does this first, because the game applied the old car's paint and parts to the new model. */
   const TRUNK_SLOT = joaat("slotid_trunk") >>> 0;
-  function carParts(js, n, all = false) {
+  function carParts(js, n, all = false) { return js.memo ? js.memo(`carParts:${n}:${all}`, () => carPartsRaw(js, n, all)) : carPartsRaw(js, n, all); }
+  function carPartsRaw(js, n, all = false) {
     const v = vehicles(js)[n]; if (!v) throw new Error("that vehicle isn't in this save");
     const link = ownedLinks(js).find((o) => o.id === v.id); if (!link) return { v, link: null, rows: [], inv: null };
     const k = js.codeIndex(K.PED_BLOCK), g = js.tokens(["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, link.rec, OWNED, K.ID, "$data"])[link.i];
@@ -1102,7 +1118,7 @@ const G6 = (() => {
     return { v, link, rows, inv };
   }
   function resetVehicleParts(js, n, all = false) {
-    const { v, link, rows, inv } = carParts(js, n, all); if (!link) throw new Error("only a registered car has mod-shop parts");
+    const { v, link, rows, inv } = carPartsRaw(js, n, all); if (!link) throw new Error("only a registered car has mod-shop parts");
     const wear = all && v.car ? new Set(WEAR_ROWS.map(([kind]) => joaat(`slotid_vmod_${v.car.id}_base_wear_${kind}`) >>> 0)) : new Set();
     const hadWear = rows.some((r) => wear.has(inv.slot(r)));
     const removed = inv.removeRows(rows); inv.save(); return { name: v.car ? v.car.name : "car", removed, hadWear, guid: null };
@@ -1149,7 +1165,8 @@ const G6 = (() => {
       if (choices.length) out.push({ slot: sl, type: VMODS.types[t] || "Part", flag: fl === "true", choices }); }
     return out.sort((a, b) => a.type.localeCompare(b.type));
   }
-  function vehicleMods(js) {
+  function vehicleMods(js){ return js.memo ? js.memo("vehicleMods", () => vehicleModsRaw(js)).slice() : vehicleModsRaw(js); }
+  function vehicleModsRaw(js) {
     const recs = ((js.block(K.PED_BLOCK) || {})[K.PEDS] || []).map((p, r) => (p && p[OWNED] ? r : -1)).filter((r) => r >= 0);
     const V = vehicles(js), out = [];
     for (const rec of recs) { let T; try { T = modTable(js, rec); } catch (e) { continue; }
