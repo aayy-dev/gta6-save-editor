@@ -253,6 +253,22 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 .ovname{flex:0 0 64px;color:var(--dim)}
 .ovskills{flex:1 1 auto}
 .ovskills .ovl{padding:3px 0}
+.cardgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:18px;align-items:start}
+.cardgrid>.card{margin:0!important}
+.gh{margin:12px 0 2px;font-size:14px}
+/* every tab: cards flow into columns; cards with a big table or list, notes and warnings take the full width */
+#panel:not([data-tab=vehicles]):not([data-tab=complete]){display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:18px;align-items:start}
+#panel:not([data-tab=vehicles]):not([data-tab=complete])>*{margin:0!important;min-width:0}
+#panel:not([data-tab=vehicles]):not([data-tab=complete])>.cols,#panel:not([data-tab=vehicles]):not([data-tab=complete])>.cardgrid{display:contents}
+#panel[data-tab=complete]>.cardgrid{margin-bottom:18px}
+#panel>p,#panel>h3,#panel>.hint,#panel>.warnbox,#panel>.advwarn,#panel>details,#panel>.saves,#panel>.ovtop,#panel>.ovgrid,#panel>.welcome,#panel>.steps,#panel>.wide,#panel>.card.wide,
+#panel>.card:has(.scroll),#panel>.card:has(.cheatgrid),#panel>.card:has(.saves),#panel>.card:has(.vgrid),#panel>.card:has(.vcar){grid-column:1/-1}
+.card .cols{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.cheatgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));column-gap:24px}
+.cheatrow{display:grid;grid-template-columns:minmax(0,1fr) auto 92px;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.cheatrow>:last-child{justify-self:end}
+.credcols{column-width:340px;column-gap:28px}
+.credcols p{break-inside:avoid;margin-top:0}
 /* money */
 .cash{padding:14px 18px}
 .mtable{display:grid;grid-template-columns:minmax(170px,1.2fr) minmax(120px,auto) minmax(150px,1fr) auto auto auto;align-items:center;column-gap:10px;row-gap:10px}
@@ -3510,8 +3526,8 @@ function pAmmo(js) {
   for (let r = 0; r < G6.playerRecords(js); r++) { try { const A = G6.ammo(js, r); rows += A.length; low += A.filter((a) => { const f = G6.ammoFull(a.hash !== undefined ? a.hash : a.item); return f && Number(a.qty) < f; }).length; } catch (e) {} }
   for (const who of ["jason", "lucia"]) { try { miss += G6.missingAmmo(js, who).length; } catch (e) {} }
   const todo = low + miss;
-  return `<section class="card"><h3>Ammo</h3><p class="hint">One tap fills every ammo type both characters carry to a full load, and adds ammo for launchers and thrown weapons they own but have none for. Exact amounts per type are under Advanced.</p>
-<div class="row"><button class="btn${todo ? " primary" : ""}" type="button" data-act="ammoall"${todo ? "" : " disabled"}>${todo ? "Max all ammo" : "✓ All ammo is full"}</button><span class="dim" style="align-self:center">${todo ? `${low ? `${low} type${low === 1 ? "" : "s"} below a full load` : ""}${low && miss ? ", " : ""}${miss ? `${miss} weapon${miss === 1 ? "" : "s"} with no ammo yet` : ""}` : `${rows} ammo rows, all at a full load`}</span></div></section>` + gunsCard(js) + variantCard(js) + finishCard(js);
+  return `<div class="cardgrid"><section class="card"><h3>Ammo</h3><p class="hint">One tap fills every ammo type both characters carry to a full load, and adds ammo for launchers and thrown weapons they own but have none for. Exact amounts per type are under Advanced.</p>
+<div class="row"><button class="btn${todo ? " primary" : ""}" type="button" data-act="ammoall"${todo ? "" : " disabled"}>${todo ? "Max all ammo" : "✓ All ammo is full"}</button><span class="dim" style="align-self:center">${todo ? `${low ? `${low} type${low === 1 ? "" : "s"} below a full load` : ""}${low && miss ? ", " : ""}${miss ? `${miss} weapon${miss === 1 ? "" : "s"} with no ammo yet` : ""}` : `${rows} ammo rows, all at a full load`}</span></div></section>` + gunsCard(js) + variantCard(js) + finishCard(js) + "</div>";
 }
 function pAmmoTable(js) {
   let h = '<div class="cols">';
@@ -3566,7 +3582,7 @@ ${adv ? groups.map((g) => `<details style="margin-top:12px" data-key="items-${wh
 <td class="num">${x.editable ? `<input class="q" data-act="itemqty" data-who="${who}" data-row="${x.guid}" value="${x.qty}" inputmode="numeric" aria-label="${esc(x.name)} amount">` : x.qty}</td><td class="num">${x.limit == null ? "?" : x.limit < 0 ? "no limit" : x.limit}</td>
 <td>${x.editable && x.limit > 0 && x.qty < x.limit ? `<button class="btn small" type="button" data-act="itemmax" data-who="${who}" data-row="${x.guid}" data-q="${x.limit}">Max</button>` : ""}${adv ? ` <button class="btn small" type="button" data-act="itemdel" data-who="${who}" data-row="${x.guid}" data-name="${esc(x.name)}" title="Remove this row from the inventory">Remove</button>` : ""}</td></tr>`).join("")}</tbody></table></div></details>`).join("") : ""}</section>`; };
   if (adv) return `<div class="cols two">${["jason", "lucia"].map(card).join("")}</div>`;
-  return dupBanner(js) + invCard(js) + `<section class="card"><h3>Items</h3><p class="hint">What each character carries. Max fills every pocket item (Adrenaline, Zombix, first aid...) to the game's stack limit; the second button raises every other item that has a known limit. Tap a tool to give it (Slim Jim, Key cloner...). To set exact amounts, or to see every item row, use Advanced. Experimental: keep your original zip.</p></section>
+  return dupBanner(js) + `<p class="hint">What each character carries. Max fills every pocket item (Adrenaline, Zombix, first aid...) to the game's stack limit; the second button raises every other item that has a known limit. Tap a tool to give it (Slim Jim, Key cloner...). To set exact amounts, or to see every item row, use Advanced. Experimental: keep your original zip.</p>${invCard(js)}
 <div class="cols" style="margin-top:18px">${["jason", "lucia"].map(card).join("")}</div>`;
 }
 function pCheats(js) {
@@ -3577,7 +3593,7 @@ function pCheats(js) {
 <div class="warnbox" style="margin:0 0 12px">Using a cheat in game turns off trophies and saving until you restart the game. Unlocking one here doesn't.</div>
 <div class="row">${(() => { const left = c.list.filter((x) => x.known && !(x.unlocked && x.trackerDone)).length, flag = ADV() && !c.storyFlag;
   return `<button class="btn${left ? " primary" : ""}" type="button" data-act="cheatsall"${left || flag ? "" : " disabled"}>${left ? `Unlock all ${left}` : flag ? "Apply story setting" : "✓ All cheats unlocked"}</button>`; })()}${ADV() ? `<label style="margin-left:12px"><input type="checkbox" id="cheatstory"${c.storyFlag ? " checked disabled" : ""}> Also let cheats work before the story ends${c.storyFlag ? " (already on)" : ""}</label>` : ""}</div>
-<div class="scroll"><table><thead><tr><th>Cheat</th><th>Buttons</th><th></th></tr></thead><tbody>${c.list.map((x) => `<tr><td>${esc(x.name)}</td><td class="mono">${x.buttons.split(" ").map((b) => arrows[b] || b).join(" ")}</td><td>${x.unlocked && x.trackerDone ? '<span class="dim">unlocked</span>' : x.known ? `<button class="btn" type="button" data-act="cheat" data-id="${x.id}">Unlock</button>` : '<span class="dim">not in this save</span>'}</td></tr>`).join("")}</tbody></table></div></section>`;
+<div class="cheatgrid">${c.list.map((x) => `<div class="cheatrow"><span>${esc(x.name)}</span><span class="mono dim">${x.buttons.split(" ").map((b) => arrows[b] || b).join(" ")}</span>${x.unlocked && x.trackerDone ? '<span class="dim">✓ unlocked</span>' : x.known ? `<button class="btn small" type="button" data-act="cheat" data-id="${x.id}">Unlock</button>` : '<span class="dim">not in this save</span>'}</div>`).join("")}</div></section>`;
 }
 const SOON = new Set([]), PARTIAL = {};
 /* Lines whose Complete writes the checklist's own counters and collectible flags rather than playing the content (no
@@ -3627,20 +3643,22 @@ function gunsCard(js) {
   let g; try { g = G6.guns(js); } catch (e) { return ""; }
   const nm = (w) => (w === "lucia" ? "Lucia" : "Jason"), miss = new Map();
   for (const c of g) for (const x of c.offered) if (!x.owned) { const m = miss.get(x.spec) || { label: x.label, tested: x.tested, who: [] }; m.who.push(c.who); miss.set(x.spec, m); }
-  const list = [...miss.values()].sort((a, b) => a.label.localeCompare(b.label)), untested = list.filter((x) => !x.tested).length;
-  const chips = list.map((x) => `<span class="chip t">${esc(x.label)}${x.tested ? "" : "*"}${x.who.length < g.length ? ` <span class="dim">· ${nm(x.who[0])} only</span>` : ""}</span>`).join(" ");
-  const per = ADV() ? g.filter((c) => c.offered.some((x) => !x.owned)).map((c) => `<button class="btn" type="button" data-act="addguns" data-who="${c.who}" data-which="all">${nm(c.who)} only (${c.offered.filter((x) => !x.owned).length})</button>`).join("") : "";
-  return `<section class="card" style="margin-top:18px"><h3>Add guns</h3>
-${list.length ? `<p class="hint">Guns Jason or Lucia don't have yet. Each is written the way the game writes a gun it gives you: the gun, its standard kit and parts, the owned-weapons history and the compendium. Guns come without ammo (Max all ammo fills them); the grenade and sticky bomb come with 5 and 4.${untested ? ` * ${untested} of them are built from part names and haven't been seen in a real save yet.` : ""}</p>
-<p>${chips}</p><div class="row"><button class="btn primary" type="button" data-act="addguns" data-who="both" data-which="all">Add all ${list.length} to both characters</button>${per}</div>` : '<p class="dim">Jason and Lucia have every gun the editor knows.</p>'}</section>`;
+  const list = [...miss.values()].sort((a, b) => a.label.localeCompare(b.label)), seen = list.filter((x) => x.tested), unseen = list.filter((x) => !x.tested);
+  const chips = (L) => L.map((x) => `<span class="chip t">${esc(x.label)}${x.who.length < g.length ? ` <span class="dim">· ${nm(x.who[0])} only</span>` : ""}</span>`).join(" ");
+  const group = (L, which, title, note, primary) => L.length ? `<h4 class="gh">${title} (${L.length})</h4><p class="hint">${note}</p><p>${chips(L)}</p>
+<div class="row"><button class="btn${primary ? " primary" : ""}" type="button" data-act="addguns" data-who="both" data-which="${which}">Add these ${L.length} to both</button>${ADV() ? g.filter((c) => L.some((x) => x.who.includes(c.who))).map((c) => `<button class="btn small" type="button" data-act="addguns" data-who="${c.who}" data-which="${which}">${nm(c.who)} only</button>`).join("") : ""}</div>` : "";
+  return `<section class="card"><h3>Add guns</h3>
+${list.length ? `<p class="hint">Guns Jason or Lucia don't have yet, written the way the game writes a gun it gives you: the gun, its standard kit and parts, the owned-weapons history and the compendium. They come without ammo (Max all ammo fills them); the grenade and sticky bomb come with 5 and 4.</p>
+${group(seen, "seen", "Seen in real saves", "Built exactly as these guns appear in game-written saves.", true)}
+${group(unseen, "unseen", "In the game's files, not yet seen in a save", "Built from the game's part names; not confirmed in game yet.", !seen.length)}` : '<p class="dim">Jason and Lucia have every gun the editor knows.</p>'}</section>`;
 }
 function pMap(js) {
   const m = G6.mapState(js), left = m.places.filter((p) => !p.done);
-  return `<section class="card"><h3>Map: ${m.regions} of ${m.total} areas uncovered</h3><p class="hint">Reveal adds every map area Save Garage knows (${m.known} of the map's ${m.total}: the 52 named regions and 670 smaller areas seen in real saves), the way the game writes them. The rest stay covered until you explore them. Only adds; nothing you've uncovered changes.</p>
+  return `<div class="cardgrid"><section class="card"><h3>Map: ${m.regions} of ${m.total} areas uncovered</h3><p class="hint">Reveal adds every map area Save Garage knows (${m.known} of the map's ${m.total}: the 52 named regions and 670 smaller areas seen in real saves), the way the game writes them. The rest stay covered until you explore them. Only adds; nothing you've uncovered changes.</p>
 ${!m.ok ? '<p class="hint">This save\'s map data has an unexpected layout, so it is left alone.</p>' : m.missing ? `<button class="btn primary" type="button" data-act="revealmap">Reveal ${m.missing} areas</button>` : `<p class="dim">Every area the editor knows is already uncovered${m.regions < m.total ? `; the other ${m.total - m.regions} aren't known yet, so explore them in game` : ""}.</p>`}</section>
 <section class="card" style="margin-top:18px"><h3>Places discovered: ${m.places.length - left.length} of ${m.places.length} kinds</h3><p class="hint">Marks every location of a kind of place as discovered, as the game does when you've found them all (shops, banks, gas stations, gyms...). Stunts and gang locations are left to their own features.</p>
 <div class="row">${left.length ? `<button class="btn" type="button" data-act="discover">Discover all ${left.length} kinds</button>` : '<span class="dim">All discovered.</span>'}</div>
-<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Places</th><th class="num">Found</th></tr></thead><tbody>${m.places.map((p) => `<tr><td>${esc(p.label)}</td><td class="num">${p.done ? `${p.bits} / ${p.bits}` : `${p.found} / ${p.bits}`}</td></tr>`).join("")}</tbody></table></div></section>`;
+<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Places</th><th class="num">Found</th></tr></thead><tbody>${m.places.map((p) => `<tr><td>${esc(p.label)}</td><td class="num">${p.done ? `${p.bits} / ${p.bits}` : `${p.found} / ${p.bits}`}</td></tr>`).join("")}</tbody></table></div></section></div>`;
 }
 function stashCard(js) {
   const s = G6.stash(js);
@@ -3691,7 +3709,7 @@ ${(() => { const n = G6.upperWorn(js, o.who); return `<div class="row" style="ma
   const U = ["jason", "lucia"].map((w) => { try { return [w, G6.underwear(js, w)]; } catch (e) { return [w, null]; } }).filter((x) => x[1]);
   const bra = U.length ? `<section class="card"><h3>Underwear</h3><p class="hint">Underwear has its own two slots, separate from clothes: a top (bras, bikini tops, sports tops) and a bottom (thongs, G-strings, bikini bottoms, tights). A shirt or pants never replaces them, and many of the game's own outfits simply list none. Wear this swaps whatever is in that slot of the outfit being worn (adding the piece to the closet if needed); Take it off empties the slot. Jason's catalogue is small: no regular boxers were found in the 25 saves, so his everyday underwear is probably part of the unnamed body pieces. Not tried in game yet; keep your original zip.</p>
 <div class="cols">${U.map(([w, u]) => `<div><h3 style="font-size:15px">${nm2(w)}${u.topOn ? ' <span class="dim" style="font-size:15px">· has a top on</span>' : ""}</h3>${piece(w, "top", u.top, "Top")}${piece(w, "bottom", u.bottom, "Bottom")}</div>`).join("")}</div></section>` : "";
-  return bra + `<section class="card" style="margin-top:18px"><h3>Wardrobe</h3><p class="hint">Adds garments to a character's closet the way the game adds a bought one (a row under the wardrobe), and fills a saved outfit slot with a whole outfit copied from a game-written save. Bare chest takes the tops, jackets, one-pieces and armour off the outfit being worn and leaves everything else (underwear included; use the Underwear card to take that off). The catalogue lists ${C.reduce((n, c) => n + c.catalogue, 0).toLocaleString("en-US")} garments read from 25 story saves (Neon Tide's research); adding them all at once is a lot of rows, so groups are offered one at a time too. Changing the worn outfit hasn't been confirmed in game yet. Experimental: keep your original zip.</p></section>
+  return bra + `<p class="hint"><b>Wardrobe.</b> Adds garments to a character's closet the way the game adds a bought one (a row under the wardrobe), and fills a saved outfit slot with a whole outfit copied from a game-written save. Bare chest takes the tops, jackets, one-pieces and armour off the outfit being worn and leaves everything else (underwear included; use the Underwear card to take that off). The catalogue lists ${C.reduce((n, c) => n + c.catalogue, 0).toLocaleString("en-US")} garments read from 25 story saves (Neon Tide's research); adding them all at once is a lot of rows, so groups are offered one at a time too. Changing the worn outfit hasn't been confirmed in game yet. Experimental: keep your original zip.</p>
 <div class="cols" style="margin-top:12px">${cl}</div><div class="cols" style="margin-top:12px">${of}</div><div style="height:18px"></div>`;
 }
 function pLook(js) {
@@ -4051,7 +4069,7 @@ function pCredits() {
   return `<section class="card"><h3>Save Editor for GTA VI</h3>
 <p style="font-size:18px;font-weight:600;margin:6px 0 4px">Created by StarOcean101</p>
 <p class="hint">github.com/Starocean101/Grand-theft-auto-6-game-save-editor- · free and open source under the GNU GPL v3. Unofficial: not affiliated with Rockstar Games, Take-Two or Sony. Grand Theft Auto and related marks belong to their owners.</p></section>
-<section class="card" style="margin-top:18px"><h3>Built with work from</h3><div class="hint">
+<section class="card wide"><h3>Built with work from</h3><div class="hint credcols">
 <p><b>Save Garage</b> by NotHGM (GPL-3.0): the 100% completion features, map reveal and places, Jason & Lucia (capacities, levels, skills, profile, relationship, vest), time, health, armour, gyms, collectibles, adding guns, copy edits, PS5-tested money rules. This editor's versions are JavaScript ports of its modules and data tables.</p>
 <p><b>gta6-save-editor</b> by CoreyLyu76 (GPL-3.0): the first published money-box and Items registration findings.</p>
 <p><b>GTA-VI-61-CheatCodes-Unlocker</b> by EizoVoid: the story-cheat list, as used by Save Garage.</p>
@@ -4081,7 +4099,7 @@ function panel() {
   const f = { overview: () => pOverview(js), money: () => (G6.stash(js).length > 1 ? stashCard(js) : ""), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles, plates: () => pPlates(js), advanced: () => pAdvanced(js) }[S.tab];
   const keyOf = (d, i) => d.dataset.key || `${S.tab}:${(d.querySelector("summary") || {}).textContent || i}`;
   const open = new Set([...p.querySelectorAll("details[open]")].map(keyOf));
-  $("#editbar").innerHTML = eb;
+  $("#editbar").innerHTML = eb; p.dataset.tab = S.tab;
   try { p.innerHTML = f(); p.querySelectorAll("details").forEach((d, i) => { if (open.has(keyOf(d, i))) d.open = true; }); if ($("#statwrap") && (S.tab === "stats" || ($("#statsec") && $("#statsec").open))) fillStats(); }
   catch (e) { p.innerHTML = `<p class="hint">Couldn't read this section: ${esc(e.message)}</p>`; }
 }
@@ -4222,7 +4240,9 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "outfit") { const who = t.dataset.who, key = Number($(`#ofslot-${who}`).value), p = Number($(`#ofpreset-${who}`).value), w = $(`#ofwear-${who}`).checked;
     edit(S.file, (js) => { const r = G6.setOutfit(js, who, key, p, w); return `${who === "lucia" ? "Lucia" : "Jason"}: outfit slot set to ${r.name} (${r.kits} pieces)${w ? ", worn" : ""}`; }); }
   else if (t.dataset.act === "addgun1") { const { who, spec } = t.dataset; edit(S.file, (js) => { const a = G6.addGuns(js, who, [spec]); let am = []; try { am = G6.addMissingAmmo(js, who); } catch (e) {} return `${who === "lucia" ? "Lucia" : "Jason"}: added ${a.join(", ")}${am.length ? `, with ammo (${am.join(", ")})` : ""}`; }); }
-  else if (t.dataset.act === "addguns") { const whos = t.dataset.who === "both" ? ["jason", "lucia"] : [t.dataset.who]; edit(S.file, (js) => whos.map((who) => { const have = G6.guns(js).find((c) => c.who === who); if (!have || !have.offered.some((x) => !x.owned)) return `${who === "lucia" ? "Lucia" : "Jason"}: has them all`; const a = G6.addGuns(js, who, "all"); return `${who === "lucia" ? "Lucia" : "Jason"}: added ${a.length} gun${a.length === 1 ? "" : "s"}`; }).join("; ")); }
+  else if (t.dataset.act === "addguns") { const whos = t.dataset.who === "both" ? ["jason", "lucia"] : [t.dataset.who], which = t.dataset.which;
+    edit(S.file, (js) => whos.map((who) => { const have = G6.guns(js).find((c) => c.who === who), specs = have ? have.offered.filter((x) => !x.owned && (which === "seen" ? x.tested : which === "unseen" ? !x.tested : true)).map((x) => x.spec) : [];
+      if (!specs.length) return `${who === "lucia" ? "Lucia" : "Jason"}: nothing to add`; const a = G6.addGuns(js, who, specs); return `${who === "lucia" ? "Lucia" : "Jason"}: added ${a.length} gun${a.length === 1 ? "" : "s"}`; }).join("; ")); }
   else if (t.dataset.act === "revealmap") edit(S.file, (js) => `Map: revealed ${G6.revealMap(js)} areas`);
   else if (t.dataset.act === "discover") edit(S.file, (js) => `Places: discovered ${G6.discoverPlaces(js)} kinds`);
   else if (t.dataset.act === "cap") { const { who, key } = t.dataset; edit(S.file, (js) => { G6.setCapacity(js, who, key, 100); return `${who}: ${key} capacity → 100`; }); }
