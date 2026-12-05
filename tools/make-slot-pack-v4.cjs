@@ -126,4 +126,5 @@ async function main() {
   fs.writeFileSync(`${OUT}-README.md`, [rep[0], "", ...tbl, "", ...rep.slice(2)].join("\n"));
   console.log(`\nwrote ${OUT}(.zip) with ${zipEntries.length} files`);
 }
-main().catch((e) => { console.error(e); process.exit(1); });
+if (require.main === module) main().catch((e) => { console.error(e); process.exit(1); });
+module.exports = { removeExtraRows, setChecking, pendingCoded, marks, cashOf, bankOf, TEMPLATE, SAVES, EXTRAS, V4 };
