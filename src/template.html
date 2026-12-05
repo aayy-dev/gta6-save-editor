@@ -278,6 +278,9 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 .spawn img{width:72px;height:44px;object-fit:contain}
 .spawn .vti{font-size:28px;text-align:center}
 .spawn b{display:block;font-size:14px}
+.pv{opacity:.85}
+.pvbar{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border:1px dashed var(--accent);border-radius:var(--radius);background:var(--accentbg);font-size:14px}
+.pvbar .btn{margin:0}
 /* money */
 .cash{padding:14px 18px}
 .mtable{display:grid;grid-template-columns:minmax(170px,1.2fr) minmax(120px,auto) minmax(150px,1fr) auto auto auto;align-items:center;column-gap:10px;row-gap:10px}
@@ -587,6 +590,8 @@ function band() {
 ${pre(`Max ${usd(max)}`, max)}${pre(min ? `Min ${usd(min)}` : "Empty", min || 0)}
 <p class="msg" role="status"></p></form>`; };
   const group = (title, note) => `<div class="mgroup"><span>${title}</span>${note ? `<small>${note}</small>` : ""}</div>`;
+  if (!live) { const R = (k, label, sub, max) => row(0, k, label, sub, null, 0, max);
+    $("#moneyview").innerHTML = `<div class="mtable">${group("Cash", "each character carries their own, up to $20,000 at this point in the story")}${R("cash", "Jason", "", 20000)}${R("cash", "Lucia", "", 20000)}${group("Bank", "shared: Jason and Lucia spend from the same BuckMe account")}${R("checking", "BuckMe", "what the game spends from", 2000000)}${R("savings", "Family Savings", "can't be spent in game", 2000000)}${group("Safehouse", "")}${R("stash", "House stash", "", 20000)}</div>`; return; }
   const cashRows = recOrder(S.money.length).map((r) => { const m = S.money[r], who = live ? recName(r) : "Example";
     return m && m.wallet ? row(r, "cash", who, "", m.wallet.amount, 0, m.wallet.cap) : `<div class="mrow"><div class="mname"><b>${who}</b><small>no cash slot yet</small></div></div>`; }).join("");
   const banks = S.money.map((m, r) => [m, r]).filter(([m]) => m && Object.values(m.accounts).some(Boolean));
@@ -613,6 +618,45 @@ function tabs() {
   if (innerWidth <= 900) { const w = $("#tabs .wrap"), on = $("#tabs .tab.on"); if (w && on) w.scrollLeft = Math.max(0, on.offsetLeft - 16); }
 }
 
+/* Read-only previews of each tab for when no save is open: the same cards and controls, greyed out, with dashes for values. */
+const pvBtns = (...L) => `<div class="row">${L.map((l, i) => `<button type="button" class="btn${i ? "" : " primary"}" disabled>${l}</button>`).join("")}</div>`;
+const pvCard = (title, hint, body = "", cls = "") => `<section class="card pv${cls ? " " + cls : ""}"><h3>${title}</h3>${hint ? `<p class="hint">${hint}</p>` : ""}${body}</section>`;
+const pvRows = (L) => `<div class="ovl-list">${L.map((x) => `<div class="ovl"><span>${x}</span><b>—</b></div>`).join("")}</div>`;
+const pvChips = (L) => `<p>${L.map((x) => `<span class="chip">${esc(x)}</span>`).join(" ")}</p>`;
+function previewTab(tab) {
+  const head = "";
+  const who = ["Jason", "Lucia"], tools = ["Screwdriver", "Prybar", "Police scanner", "Slim Jim", "Snap gun", "Cut-off tool", "Relay box", "Key cloner", "Dye pack jammer"];
+  const P = {
+    money: () => "",
+    ammo: () => pvCard("Ammo", "Fills every ammo type both characters carry to a full load, and adds ammo for launchers and thrown weapons they own but have none for.", pvBtns("Max all ammo"))
+      + pvCard("Add guns", "Guns Jason or Lucia don't have yet, in two groups: guns seen in real game saves, and guns in the game's files not yet seen in a save.", pvBtns("Add the seen guns to both", "Add the rest to both"))
+      + pvCard("Weapon variants", "Marks all 130 special versions (character, reward, shop and Ex-Con guns) as unlocked on Progress › Weapons, and adds each gun's missing variants.", pvBtns("Unlock variants"))
+      + pvCard("Gun finishes &amp; extra parts", "Every finish (camos and kits) and extra part seen under each gun in game-written saves.", pvBtns("Add seen", "Add seen + named")),
+    items: () => pvCard("Inventory size", "How full each character's inventory is, against the most loaded on a PS5 so far (5,328 entries).", pvRows(who.map((w) => `${w}'s items`)))
+      + who.map((w) => pvCard(w, "", pvBtns(`Max ${w}'s pocket items`, `Max ${w}'s other items`) + `<h4 class="gh">Tools</h4>${pvChips(tools)}`)).join(""),
+    look: () => pvCard("Underwear", "Each character's top and bottom underwear slots, separate from clothes.", pvBtns("Wear this"))
+      + who.map((w) => pvCard(`${w}: catalogue garments`, "Adds garments to the closet the way the game adds a bought one, group by group (tops, outerwear, shoes, glasses...).", pvBtns("Add all"))).join("")
+      + who.map((w) => pvCard(`${w}: outfits`, "Fills a saved outfit slot with a whole outfit from a game-written save, and can wear it.", pvBtns("Set outfit", "Bare chest"))).join(""),
+    vehicles: () => pvCard("Primary story car", "The car the story treats as yours. Swap in replaces it in place, so the story keeps it.", pvBtns("Swap in", "Reset to stock"), "wide")
+      + pvCard("Garages and outside", "Every car you own, where it's parked, its plate and mod-shop parts. Park a car in an empty spot or add one outside, from 400+ vehicles grouped like the game's menu.", pvBtns("Park a car here", "Add a car outside"), "wide")
+      + pvCard("Mod shop", "Swap a car's paint, rims, spoilers and other parts for another option from the same list.", pvBtns("Set part")),
+    plates: () => pvCard("Plates", "Type new plates, or fill every car at once, then press Apply. A plate is up to 3 characters, a space, then 3 (like LUC 123).", pvBtns("Fill every car", "Apply plate changes"), "wide"),
+    cheats: () => { let c = null; try { c = { list: JSON.parse($("#cheatdata").textContent).map(([name, , , buttons]) => ({ name, buttons, known: false })) }; } catch (e) {}
+      return pvCard("Story cheats", "Unlocks a cheat the way the game does when you meet its condition. Using a cheat in game turns off trophies and saving until you restart the game.", pvBtns("Unlock all"), "wide")
+        + (c ? cheatGroups(c, { UP: "↑", DOWN: "↓", LEFT: "←", RIGHT: "→" }).replace(/<span class="dim">not in this save<\/span>/g, '<button class="btn small" type="button" disabled>Unlock</button>') : ""); },
+    complete: () => pvCard("100% completion", "The game's own 100% checklist, line by line: story, gangs, robberies, races, hoops, stunts, collectibles, meditation, fences and more. Complete writes what the game writes when you finish each activity, and the overall figure updates as you go.", pvBtns("Complete all available"), "wide")
+      + pvCard("Missed events", "Re-offers a time-limited side activity you missed.", pvBtns("Re-offer")),
+    map: () => pvCard("Map", "Uncovers every map area the editor knows, the way the game writes them.", pvBtns("Reveal areas")) + pvCard("Places discovered", "Marks every location of a kind of place as discovered (shops, banks, gas stations, gyms...).", pvBtns("Discover all")),
+    people: () => who.map((w) => pvCard(w, "", pvRows(["Health capacity", "Stamina capacity", "Melee stamina capacity", "Focus capacity", "Strength level (of 5)", "Cardio level (of 4)", "Focus level (of 4)"]) + pvBtns("Special meter → 100", "Skills → 99", "Put on vest"))).join("")
+      + pvCard("Together &amp; world", "Relationship, gym memberships, health up to 250 and armour.", pvBtns("Health → 250", "Armour → full", "Add gyms"))
+      + pvCard("Tools", "The tools a Chapter 4 save holds, for each character.", pvChips(tools) + pvBtns("Give all tools")),
+    files: () => pvCard("Save check", "Looks for things seen crashing or misbehaving on a PS5. It also runs when you download.", pvBtns("Check this save"))
+      + pvCard("Saves in this zip", "Every slot with its completion, BuckMe and Family Savings, vehicles and when it was saved. You pick the one to edit.", "", "wide"),
+    settings: () => pvCard("Settings", "The game's menu settings from the settings file, separate from the save.", ""),
+    advanced: () => pvCard("Advanced", "Exact ammo per type, every item row, weapon attachments, and (in danger mode) raw stats and Find &amp; set any value.", ""),
+  };
+  return head + (P[tab] ? P[tab]() : "");
+}
 function intro() {
   return `<div class="welcome"><ol class="steps vsteps">
 <li><b>Export and decrypt.</b> Export your save from the PS5 and decrypt it with Garlic Saves (second layer included). You get a zip with folders named <span class="mono">sdimg_SAVEDATASARC0000</span> and so on.</li>
@@ -1272,7 +1316,8 @@ function pCredits() {
 function panel() {
   const p = $("#panel"), js = cur();
   $("#editbar").innerHTML = "";
-  if (!S.entries.length) { $(".cash").hidden = true; p.innerHTML = intro(); return; }
+  if (!S.entries.length) { $(".cash").hidden = S.tab !== "money"; p.dataset.tab = S.tab;
+    $("#editbar").innerHTML = S.tab === "overview" || S.tab === "credits" ? "" : `<div class="pvbar"><span><b>Preview.</b> This is what the ${esc((TABS.find(([k]) => k === S.tab) || [, S.tab])[1])} section offers. Open your save zip to see your figures and make changes.</span><label class="btn primary small" for="file" tabindex="0">Open save zip</label></div>`; p.innerHTML = S.tab === "overview" ? intro() : S.tab === "credits" ? pCredits() : previewTab(S.tab); return; }
   if (!js && S.tab !== "files" && S.tab !== "settings" && S.tab !== "credits") { p.innerHTML = S.entries.some((e) => e.kind === "jsav") ? `<section class="card"><h3>Pick the save to edit</h3><p class="hint">This zip has more than one save. Choose the slot you play on; every change goes into that slot only. The names are the last mission of each save.</p></section>${pickList()}` : '<p class="hint">No editable game save in what you opened. See Files.</p>'; return; }
   const eb = js && S.tab !== "credits" && S.tab !== "files" && S.tab !== "overview" ? editingBar() : "";
   $(".cash").hidden = S.tab !== "money";
