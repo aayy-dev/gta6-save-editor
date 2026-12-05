@@ -245,6 +245,9 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 .ovl span:first-child{flex:1 1 auto;color:var(--dim)}
 .ovl b{font-variant-numeric:tabular-nums}
 .was{flex-basis:100%;text-align:right;font-size:12px;color:var(--warn)}
+.pctbadge{flex:none;width:92px;height:64px;border-radius:8px;background:var(--accentbg);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.pctbadge b{font-size:20px;color:var(--accent);font-variant-numeric:tabular-nums}
+.pctbadge small{font-size:11px;color:var(--dim)}
 /* money */
 .mgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
 @media (max-width:900px){.mgrid{grid-template-columns:1fr}}
@@ -3988,15 +3991,23 @@ function editingBar() {
   const i = S.info[folder(S.file)] || {}, n = S.entries.filter((e) => e.kind === "jsav").length;
   return `<div class="editing${isAuto(S.file) ? " auto" : ""}"><span>Editing <b>${esc(isAuto(S.file) ? "the autosave" : i.SUBTITLE || short(S.file))}</b> <span class="dim mono">${esc(short(S.file))}</span>${isAuto(S.file) ? ' <span class="chip">danger mode</span>' : ""}</span>${n > 1 ? '<button type="button" class="btn small" data-tab="files">Change save</button>' : ""}</div>`;
 }
+/* When a slot was saved: the time in its chives.dat header (what the load menu sorts by), else the save's own
+   save time (ScriptInitialSpawn, a few seconds earlier in every game-written save). Seconds since 1970, or null. */
+function savedAt(e) {
+  const h = S.entries.find((x) => x.name === `${folder(e.name)}/chives.dat`);
+  if (h && h.data.length > 68 && String.fromCharCode(...h.data.slice(0, 7)) === "SLAYER1") { const t = new DataView(h.data.buffer, h.data.byteOffset).getUint32(64, true); if (t > 1.6e9 && t < Date.now() / 1000 + 86400 * 366) return t; }
+  try { const js = work(e.name).obj, i = js.doc().ScriptSaveBlocks.findIndex((b) => b.$0x24d043f2 && b.$0x24d043f2.$0xec2a7ce9); const t = Number(js.text(["ScriptSaveBlocks", i, "$0x24d043f2", "$0xec2a7ce9", "$0x45a134ec", "$0xdee94c27", "$0xebeb1c7f"])); return t > 1.6e9 && t < Date.now() / 1000 + 86400 * 366 ? t : null; } catch (x) { return null; }
+}
+const byNewest = (a, b) => isAuto(a.name) - isAuto(b.name) || (savedAt(b) || 0) - (savedAt(a) || 0);
 function saveCard(e) {
   const f = folder(e.name), i = S.info[f] || {}, on = e.name === S.file, ok = e.kind === "jsav", auto = isAuto(e.name);
-  let facts = "";
+  let facts = "", pct = null;
   if (ok) { try { const js = work(e.name).obj, m = [0, 1].map((r) => { try { return G6.money(js, r).total; } catch (x) { return 0; } }), cars = G6.vehicles(js);
-    facts = `${usd(m[0] + m[1])} · ${cars.length} vehicle${cars.length === 1 ? "" : "s"}`; } catch (x) { facts = ""; } } else facts = "Second layer still on";
+    facts = `${usd(m[0] + m[1])} · ${cars.length} vehicle${cars.length === 1 ? "" : "s"}`; try { pct = G6.completion(js).computed; } catch (x) {} } catch (x) { facts = ""; } } else facts = "Second layer still on";
   const can = ok && (!auto || DANGER());
-  return `<div class="save${on ? " on" : ""}">${S.icons[f] ? `<img src="${S.icons[f]}" alt="">` : '<div class="noimg"></div>'}<div class="meta"><b>${esc(auto ? "Autosave" : i.SUBTITLE || short(e.name))}</b><span class="mono dim">${esc(short(e.name))}${i.ACCOUNT_ID ? " · " + esc(i.ACCOUNT_ID) : ""}</span><span>${esc(facts)}</span>${auto && !DANGER() ? '<span class="dim">Read-only: edited autosaves have crashed PS5s (danger mode allows it)</span>' : ""}</div>${can ? `<button type="button" class="btn${on ? "" : " primary"}" data-file="${esc(e.name)}"${on ? " disabled" : ""}>${on ? "Editing" : "Edit this save"}</button>` : ""}</div>`;
+  return `<div class="save${on ? " on" : ""}"><div class="pctbadge"${pct == null ? ' aria-hidden="true"' : ""}><b>${pct == null ? "—" : pct >= 99.995 ? "100%" : pct.toFixed(1) + "%"}</b><small>completion</small></div><div class="meta"><b>${esc(auto ? "Autosave" : i.SUBTITLE || short(e.name))}</b><span class="mono dim">${esc(short(e.name))}${i.ACCOUNT_ID ? " · " + esc(i.ACCOUNT_ID) : ""}</span><span>${esc(facts)}</span>${(() => { const t = savedAt(e); return t ? `<span class="dim">Saved ${new Date(t * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}</span>` : ""; })()}${auto && !DANGER() ? '<span class="dim">Read-only: edited autosaves have crashed PS5s (danger mode allows it)</span>' : ""}</div>${can ? `<button type="button" class="btn${on ? "" : " primary"}" data-file="${esc(e.name)}"${on ? " disabled" : ""}>${on ? "Editing" : "Edit this save"}</button>` : ""}</div>`;
 }
-const pickList = () => { const saves = S.entries.filter((e) => e.kind === "jsav" || e.kind === "locked").sort((a, b) => isAuto(a.name) - isAuto(b.name)); return `<div class="saves">${saves.map(saveCard).join("")}</div>`; };
+const pickList = () => { const saves = S.entries.filter((e) => e.kind === "jsav" || e.kind === "locked").sort(byNewest); return `<div class="saves">${saves.map(saveCard).join("")}</div>`; };
 function pFiles() {
   const kinds = { jsav: "Game save, editable", settings: "Settings, editable", locked: "Second layer still on", plain: "Profile stub", other: "" };
   const saves = S.entries.filter((e) => e.kind === "jsav" || e.kind === "locked");
@@ -4004,7 +4015,7 @@ function pFiles() {
   const mine = S.log.filter((l) => l.file === S.file && l.fn), others = saves.filter((e) => e.kind === "jsav" && e.name !== S.file && (!isAuto(e.name) || DANGER()));
   const copy = mine.length && others.length ? `<section class="card" style="margin:14px 0"><h3>Copy edits</h3><p class="hint">Repeat the ${mine.length} change${mine.length === 1 ? "" : "s"} you made to ${esc(short(S.file))} on the other save${others.length === 1 ? "" : "s"} in this zip (${others.map((e) => esc(short(e.name))).join(", ")}), in the same order. A change that doesn't fit a save is skipped and noted in the change log. Changes that pick a car or row by its position can land on a different one in another save, so check the result.</p>${others.some((e) => isAuto(e.name)) ? '<label class="check" style="margin:0 0 10px"><input type="checkbox" id="copyauto"> Also change the autosave (memory.dat). Off by default: an oversized or edited autosave is a known cause of crashes.</label>' : ""}<button class="btn primary" type="button" data-act="copyedits">Copy ${mine.length} change${mine.length === 1 ? "" : "s"}</button></section>` : "";
   const chk = !S.file ? `<section class="card" style="margin:0 0 14px"><h3>Pick the save to edit</h3><p class="hint">Choose the slot you play on below; every change goes into that slot only.</p></section>` : `<section class="card" style="margin:0 0 14px"><h3>Save check</h3><p class="hint">Looks for things seen crashing or misbehaving on a PS5 (a broken car record, a damaged stats table, an oversized autosave, IDs shared between Jason and Lucia...). It also runs when you download.</p><div class="row"><button class="btn" type="button" data-act="runcheck">Check ${esc(short(S.file || ""))}</button></div>${S.checkOut ? findingsHtml(S.checkOut) : ""}</section>`;
-  return `${chk}${copy}${saves.length ? `<h3>Saves in this zip</h3><div class="saves">${saves.slice().sort((a, b) => isAuto(a.name) - isAuto(b.name)).map(card).join("")}</div><p class="hint" style="margin-top:8px">The download keeps every save; only the ones you change are different. If the account isn't yours, Resign the encrypted result in Garlic before loading it.</p>` : ""}
+  return `${chk}${copy}${saves.length ? `<h3>Saves in this zip</h3><div class="saves">${saves.slice().sort(byNewest).map(card).join("")}</div><p class="hint" style="margin-top:8px">The download keeps every save; only the ones you change are different. If the account isn't yours, Resign the encrypted result in Garlic before loading it.</p>` : ""}
 <details style="margin-top:14px"><summary>All files</summary><div class="scroll"><table><thead><tr><th>File</th><th class="num">Size</th><th>What it is</th><th>Edited</th></tr></thead><tbody>${S.entries.map((e) => `<tr><td class="mono">${esc(e.name)}</td><td class="num">${e.data.length.toLocaleString()}</td><td>${kinds[e.kind] || ""}</td><td>${S.work[e.name] && S.work[e.name].dirty ? '<span class="chip t">yes</span>' : ""}</td></tr>`).join("")}</tbody></table></div></details><p class="hint" style="margin-top:14px">Credits and licences are in the Credits section.</p>`;
 }
 function pCredits() {
