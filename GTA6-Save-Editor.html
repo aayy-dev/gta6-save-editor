@@ -281,6 +281,8 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 .pv{opacity:.85}
 .pvbar{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border:1px dashed var(--accent);border-radius:var(--radius);background:var(--accentbg);font-size:14px}
 .pvbar .btn{margin:0}
+.maxall{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.maxall .btn{margin:0}
 /* money */
 .cash{padding:14px 18px}
 .mtable{display:grid;grid-template-columns:minmax(170px,1.2fr) minmax(120px,auto) minmax(150px,1fr) auto auto auto;align-items:center;column-gap:10px;row-gap:10px}
@@ -3768,7 +3770,8 @@ function pPeople(js) {
 ${p && p.ok ? `<div class="row" style="margin-top:12px"><button class="btn small" type="button" data-act="meter" data-who="${c.key}"${p.meter >= 100 ? " disabled" : ""}>Special meter ${p.meter} → 100</button><button class="btn small" type="button" data-act="skills" data-who="${c.key}"${Math.min(...p.skills) >= 99 ? " disabled" : ""}>Skills ${Math.min(...p.skills)} → 99</button></div>
 ${(() => { const v = G6.vestState(js, c.key); return v === "can_add" ? `<button class="btn small" type="button" data-act="vest" data-who="${c.key}">Put on vest (150 armour)</button>` : v === "no_vest" ? '<span class="dim">No armour vest in the wardrobe yet.</span>' : ""; })()}
 ${ADV() ? `<label class="check">Criminal profile (−100 to 0.25) <input class="q" data-act="profile" data-who="${c.key}" value="${p.profile}" inputmode="decimal"></label>` : ""}` : ""}</section>`; };
-  return `<p class="hint">Capacities, levels, skills and the criminal profile are written to every place the game keeps them (ported from Save Garage 1.36.2). Capacity 100 was kept by a PS5 after saving; the rest is experimental. Keep your original zip.</p><div class="cols">${ch.map(card).join("")}</div>
+  const todo = maxCharsPlan(js).length;
+  return `<section class="card wide maxall"><div><h3 style="margin:0">Max both characters</h3><p class="hint" style="margin:4px 0 0">Every bar to 100, every level to the top, special meter and skills full, the vest on, and current health 250, for Jason and Lucia at once. Each piece is written the way the cards below write it.</p></div><button class="btn${todo ? " primary" : ""}" type="button" data-act="maxchars"${todo ? "" : " disabled"}>${todo ? `Max everything (${todo} to do)` : "✓ Everything maxed"}</button></section><div class="cols">${ch.map(card).join("")}</div>
 <section class="card" style="margin-top:18px"><h3>Together & world</h3>
 ${pl ? `${ADV() ? `<label class="check">Relationship (${pl.relMin} to ${pl.relMax}${pl.relLocked ? ", locked by the story" : ""}) <input class="q" data-act="relationship" value="${pl.relationship}" inputmode="numeric"${pl.relLocked ? " disabled" : ""}></label>` : `<span>Relationship: ${pl.relationship}${pl.relLocked ? " (locked by the story)" : ""}</span>`}${pl.relLocked || pl.relationship >= 100 ? "" : ` <button class="btn small" type="button" data-act="relmax" title="Sets the relationship to 100, past the story's cap of ${pl.relMax}, the way Garlic Saves' 4/4 edit does">Max (100, 4/4)</button>`}` : ""}
 ${ADV() ? `<label class="check">Time of day <input class="q" data-act="time" value="${String(w.hour).padStart(2, "0")}:${String(w.minute).padStart(2, "0")}" aria-label="Time of day, hh:mm"></label> <span class="dim">(applies when you leave the box)</span>` : ""}
@@ -4119,6 +4122,20 @@ function pSettings() {
   return `<p class="hint">Option names are hashed; change values here (true/false or numbers). These are menu settings, separate from the game save.</p><div class="tree">${node(d, [])}</div>`;
 }
 
+/* Everything "Max both characters" would change, as [label, write] pairs; empty when both are already maxed. */
+function maxCharsPlan(js) {
+  const out = [], nm = (w) => (w === "lucia" ? "Lucia" : "Jason");
+  let ch = [], pl = null, w = {}, L = null; try { ch = G6.characters(js); } catch (e) {} try { pl = G6.playerInfo(js); } catch (e) {} try { w = G6.world(js); } catch (e) {} try { L = G6.location(js); } catch (e) {}
+  for (const c of ch) {
+    for (const x of c.caps) if (x.ok && x.value < 100) out.push([`${nm(c.key)} ${x.label.toLowerCase()} bar`, (j) => G6.setCapacity(j, c.key, x.key, 100)]);
+    for (const x of c.levels) { const top = x.key === "muscle" && c.key === "jason" && !DANGER() ? Math.min(x.max, 3) : x.max; if (x.ok && x.value < top) out.push([`${nm(c.key)} ${x.label.toLowerCase()} level`, (j) => G6.setLevel(j, c.key, x.key, top)]); }
+    const p = pl && pl.ok !== false && pl.chars && pl.chars.find((y) => y.key === c.key);
+    if (p && p.ok) { if (p.meter < 100) out.push([`${nm(c.key)} special meter`, (j) => G6.fillMeter(j, c.key)]); if (Math.min(...p.skills) < 99) out.push([`${nm(c.key)} skills`, (j) => G6.setSkills(j, c.key, 99)]); }
+    let v = null; try { v = G6.vestState(js, c.key); } catch (e) {} if (v === "can_add") out.push([`${nm(c.key)} vest`, (j) => G6.addVest(j, c.key)]);
+  }
+  if (L && L.character && Number(w.health) < 250) out.push([`${nm(L.character)} current health`, (j) => G6.setHealth(j, 250)]);
+  return out;
+}
 /* This save's changes made from the section that's open. */
 const sectionChanges = () => S.log.filter((l) => l.file === S.file && (l.cat || "Other") === catOf());
 function editingBar() {
@@ -4334,6 +4351,7 @@ document.addEventListener("click", (ev) => {
       if (!specs.length) return `${who === "lucia" ? "Lucia" : "Jason"}: nothing to add`; const a = G6.addGuns(js, who, specs); return `${who === "lucia" ? "Lucia" : "Jason"}: added ${a.length} gun${a.length === 1 ? "" : "s"}`; }).join("; ")); }
   else if (t.dataset.act === "revealmap") edit(S.file, (js) => `Map: revealed ${G6.revealMap(js)} areas`);
   else if (t.dataset.act === "discover") edit(S.file, (js) => `Places: discovered ${G6.discoverPlaces(js)} kinds`);
+  else if (t.dataset.act === "maxchars") { edit(S.file, (js) => { const plan = maxCharsPlan(js), done = [], skipped = []; for (const [l, f] of plan) { try { f(js); done.push(l); } catch (e) { skipped.push(`${l} (${e.message})`); } } return `Maxed ${done.length} thing${done.length === 1 ? "" : "s"} for Jason and Lucia${skipped.length ? `; skipped ${skipped.join(", ")}` : ""}`; }); }
   else if (t.dataset.act === "cap") { const { who, key } = t.dataset; edit(S.file, (js) => { G6.setCapacity(js, who, key, 100); return `${who}: ${key} capacity → 100`; }); }
   else if (t.dataset.act === "meter") { const who = t.dataset.who; edit(S.file, (js) => { G6.fillMeter(js, who); return `${who}: special meter → 100`; }); }
   else if (t.dataset.act === "skills") { const who = t.dataset.who; edit(S.file, (js) => { G6.setSkills(js, who, 99); return `${who}: skills → 99`; }); }
