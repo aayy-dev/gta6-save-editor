@@ -224,6 +224,27 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 /* prominent undo */
 .btn.undo{border-color:var(--accent);color:var(--accent);font-weight:600}
 .btn.undo:disabled{border-color:var(--line);color:var(--dim)}
+/* overview and welcome */
+.welcome{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;align-items:stretch}
+@media (max-width:900px){.welcome{grid-template-columns:1fr}}
+.vsteps{grid-template-columns:1fr}
+.vsteps li{position:relative;padding-left:52px}
+.vsteps li::before{position:absolute;left:18px;top:12px}
+.dropzone{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:260px;border:2px dashed var(--line);border-radius:var(--radius);background:var(--surface);cursor:pointer;text-align:center;padding:24px}
+.dropzone:hover,.dropzone:focus-visible,body.drop .dropzone{border-color:var(--accent);background:var(--accentbg)}
+.dzbig{font-size:22px;font-weight:600;color:var(--accent)}
+.ovtop{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.ovpct{display:flex;flex-direction:column;align-items:flex-end}
+.ovpct b{font-size:30px;font-variant-numeric:tabular-nums}
+.ovgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:18px}
+.ovh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ovh h3{margin:0 0 8px}
+.ovh .btn{margin:0}
+.ovl{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px}
+.ovl:last-child{border-bottom:0}
+.ovl span:first-child{flex:1 1 auto;color:var(--dim)}
+.ovl b{font-variant-numeric:tabular-nums}
+.was{flex-basis:100%;text-align:right;font-size:12px;color:var(--warn)}
 /* money */
 .mgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
 @media (max-width:900px){.mgrid{grid-template-columns:1fr}}
@@ -3214,13 +3235,13 @@ function setMode(m) {
   if (S.mode === "simple" && S.danger) setDanger(false, true);
   document.querySelectorAll("[data-mode]").forEach((b) => { b.classList.toggle("on", b.dataset.mode === S.mode); b.setAttribute("aria-pressed", String(b.dataset.mode === S.mode)); });
   $("#dangerbtn").hidden = S.mode !== "advanced";
-  if (!TABS.some(([k]) => k === S.tab && tabShown(k))) S.tab = "money";
+  if (!TABS.some(([k]) => k === S.tab && tabShown(k))) S.tab = "overview";
 }
 function setDanger(on, quiet) {
   if (on && !quiet && !confirm("Turn on danger mode?\n\nIt allows edits past the tested limits (bigger inventories and bank stacks, item amounts above the game's stack size, untested and aircraft vehicles, raw value edits) and editing the autosave.\n\nNone of these are known to work on a PS5. Some have broken deliveries or crashed the game. Keep your original zip.")) return;
   S.danger = !!on; G6.setDanger(S.danger);
   $("#dangerbtn").textContent = `Danger mode: ${S.danger ? "on" : "off"}`; $("#dangerbtn").classList.toggle("on", S.danger); $("#dangerbar").hidden = !S.danger;
-  if (!S.danger && isAuto(S.file)) { S.file = ""; S.tab = "files"; note("Danger mode is off, so the autosave can't be edited. Pick a save slot.", ""); return; }
+  if (!S.danger && isAuto(S.file)) { S.file = ""; S.tab = "overview"; note("Danger mode is off, so the autosave can't be edited. Pick a save slot.", ""); return; }
   if (!quiet) note(S.danger ? "Danger mode on: untested edits are allowed." : "Danger mode off.", S.danger ? "bad" : "good");
 }
 const tabShown = (k) => (k === "settings" || k === "advanced" ? ADV() : true);
@@ -3235,8 +3256,8 @@ const EXAMPLE = { total: 520000, wallet: { rows: [0], amount: 20000, cap: 20000 
   checking: { label: "Checking", total: 400000, min: 0, max: 1985000, boxes: [box(1, 85000, 85000), box(2, 315000, 400000)], missing: [{ item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] },
   savings: { label: "Family Savings", total: 100000, min: 0, max: 2000000, boxes: [box(5, 5000, 5000), box(6, 95000, 95000)], missing: [{ item: 2, cap: 400000 }, { item: 3, cap: 500000 }, { item: 4, cap: 1000000 }] } } };
 const kfmt = (n) => (n >= 1e9 ? `$${+(n / 1e9).toFixed(2)}B` : n >= 1e6 ? `$${+(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `$${+(n / 1e3).toFixed(1)}K` : `$${n}`);
-const TABS = [["money", "Money"], ["ammo", "Ammo & guns"], ["items", "Items"], ["look", "Look"], ["vehicles", "Vehicles"], ["plates", "Plates"], ["cheats", "Cheats"], ["complete", "100%"], ["map", "Map"], ["people", "Jason & Lucia"], ["settings", "Settings"], ["files", "Files"], ["advanced", "Advanced"], ["credits", "Credits"]];
-const S = { zip: "", entries: [], info: {}, work: {}, log: [], file: "", rec: 0, money: [], acct: "cash", preview: null, tab: "money", statQ: "", statNamed: true, statRows: [], findQ: "", hits: [] };
+const TABS = [["overview", "Overview"], ["money", "Money"], ["ammo", "Ammo & guns"], ["items", "Items"], ["look", "Look"], ["vehicles", "Vehicles"], ["plates", "Plates"], ["cheats", "Cheats"], ["complete", "100%"], ["map", "Map"], ["people", "Jason & Lucia"], ["settings", "Settings"], ["files", "Files"], ["advanced", "Advanced"], ["credits", "Credits"]];
+const S = { zip: "", entries: [], info: {}, work: {}, log: [], file: "", rec: 0, money: [], acct: "cash", preview: null, tab: "overview", statQ: "", statNamed: true, statRows: [], findQ: "", hits: [] };
 const inClaude = !!(window.claude && window.claude.use);
 let dl = null, dlState = inClaude ? "pending" : "local";
 if (inClaude) window.claude.use("downloads").then((x) => { dl = x; dlState = x ? "ready" : "none"; bar(); }, () => { dlState = "none"; bar(); });
@@ -3266,7 +3287,7 @@ async function load(files) {
     const slots = js.filter((e) => !isAuto(e.name));
     S.file = slots.length === 1 ? slots[0].name : "";
     const locked = entries.some((e) => e.kind === "locked");
-    if (!S.file && js.length) S.tab = "files";
+    S.tab = "overview"; S.base = {};
     if (js.length) note(slots.length > 1 ? `${slots.length} saves in ${S.zip}. Pick the one to edit.` : slots.length ? `Loaded ${S.zip}: editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.` : "This zip only has the autosave (memory.dat). Editing it has crashed PS5s: export a manual save slot with Garlic instead (or use danger mode under Advanced).", slots.length ? "good" : "bad");
     else note(locked ? "These saves still have GTA 6's second layer on. Run them through Garlic's Decrypt again first." : entries.some((e) => /^sdimg_/i.test(folder(e.name)) || /^sdimg_/i.test(e.name)) ? "This zip is still encrypted. Open it in Garlic Saves (the PS5 save tool), choose Decrypt, then open the zip it gives you here." : "That isn't a GTA 6 save zip. Open the zip Garlic Saves (the PS5 save tool) gave you after Decrypt: it has folders named sdimg_SAVEDATASARC0000 and so on.", "bad");
     
@@ -3400,11 +3421,57 @@ function tabs() {
 }
 
 function intro() {
-  return `<ol class="steps">
-<li>Export your save from the PS5 and decrypt it with Garlic Saves (second layer included). You get a zip with folders named <span class="mono">sdimg_SAVEDATASARC0000</span> and so on.</li>
-<li>Open that zip here with <b>Open save zip</b> (or drop it on the page). Each part of the save has its own section on the left: money, ammo, items, vehicles, plates and more.</li>
-<li>Download the edited zip, encrypt it with Garlic and put it back on the PS5. Keep your original zip, and try a small change before a big one. The save check runs before every download.</li>
-</ol>`;
+  return `<div class="welcome"><ol class="steps vsteps">
+<li><b>Export and decrypt.</b> Export your save from the PS5 and decrypt it with Garlic Saves (second layer included). You get a zip with folders named <span class="mono">sdimg_SAVEDATASARC0000</span> and so on.</li>
+<li><b>Open it here.</b> Open that zip with <b>Open save zip</b> or drop it on this page. It's read in this page; nothing is uploaded. Every part of the save has its own section on the left.</li>
+<li><b>Download and put it back.</b> Download the edited zip, encrypt it with Garlic and put it back on the PS5. Keep your original zip, and try a small change before a big one. The save check runs before every download.</li>
+</ol>
+<label class="dropzone" for="file" tabindex="0"><span class="dzbig">Open save zip</span><span>or drop it anywhere on this page</span><span class="dim">The decrypted zip from Garlic Saves</span></label></div>`;
+}
+/* The figures the Overview shows for one save. Each part is read on its own, so one unreadable part doesn't hide the rest. */
+function summary(js) {
+  const T = (f) => { try { return f(); } catch (e) { return null; } }, o = {};
+  o.money = T(() => [0, 1].map((r) => G6.money(js, r)));
+  o.pct = T(() => G6.completion(js).computed);
+  o.cars = T(() => G6.vehicles(js).length);
+  o.inv = T(() => G6.inventorySizes(js));
+  o.guns = T(() => G6.guns(js).map((c) => [c.who, c.offered.filter((x) => x.owned).length, c.offered.length]));
+  o.variants = T(() => { const v = G6.weaponVariants(js); return [v.unlocked, v.known]; });
+  o.cheats = T(() => { const c = G6.cheats(js); return c ? [c.list.filter((x) => x.unlocked && x.trackerDone).length, c.list.length] : null; });
+  o.map = T(() => { const m = G6.mapState(js); return [m.regions, m.total]; });
+  o.levels = T(() => G6.characters(js).map((c) => [c.key, c.levels.map((x) => [x.label, x.value, x.max])]));
+  return o;
+}
+function baseSummary() {
+  S.base = S.base || {};
+  if (!S.base[S.file]) { const e = S.entries.find((x) => x.name === S.file); try { S.base[S.file] = summary(new G6.Jsav(e.data)); } catch (x) { S.base[S.file] = {}; } }
+  return S.base[S.file];
+}
+function pOverview(js) {
+  const now = summary(js), was = baseSummary(), i = S.info[folder(S.file)] || {};
+  const w = (a, b, f = (x) => x) => (b != null && a != null && JSON.stringify(a) !== JSON.stringify(b) ? `<span class="was">was ${esc(String(f(b)))}</span>` : "");
+  const pct = (x) => `${Number(x).toFixed(2)}%`, of = (x) => (x ? `${x[0]} of ${x[1]}` : "—");
+  const card = (tab, title, body) => `<section class="card ov"><div class="ovh"><h3>${title}</h3>${tab ? `<button type="button" class="btn small" data-tab="${tab}">Open</button>` : ""}</div>${body}</section>`;
+  const line = (label, v, b, f) => `<div class="ovl"><span>${label}</span><b>${v}</b>${w(v, b, f)}</div>`;
+  const money = (() => { const m = now.money, b = was.money || []; if (!m) return '<p class="dim">Can\'t be read.</p>';
+    const rows = m.map((x, r) => x && x.wallet ? line(`${recName(r)}'s cash`, usd(x.wallet.amount), b[r] && b[r].wallet ? usd(b[r].wallet.amount) : null) : "").join("");
+    const acc = (k, l) => { const r = m.findIndex((x) => x && x.accounts[k]); return r < 0 ? "" : line(l, usd(m[r].accounts[k].total), b[r] && b[r].accounts[k] ? usd(b[r].accounts[k].total) : null); };
+    return rows + acc("checking", "BuckMe") + acc("savings", "Family Savings"); })();
+  const lv = (now.levels || []).map(([who, L], k) => line(`${who === "lucia" ? "Lucia" : "Jason"}`, L.map(([l, v, mx]) => `${l} ${v == null ? "—" : v + 1}/${mx + 1}`).join(" · "),
+    was.levels && was.levels[k] ? was.levels[k][1].map(([l, v, mx]) => `${l} ${v == null ? "—" : v + 1}/${mx + 1}`).join(" · ") : null)).join("");
+  const inv = (now.inv || []).map((z, k) => z.error ? "" : line(`${recName(z.rec)}'s items`, `${z.items.toLocaleString("en-US")} of ${G6.ITEM_CAP.toLocaleString("en-US")}`, was.inv && was.inv[k] && !was.inv[k].error ? `${was.inv[k].items.toLocaleString("en-US")} of ${G6.ITEM_CAP.toLocaleString("en-US")}` : null)).join("");
+  const guns = (now.guns || []).map(([who, n, t], k) => line(`${who === "lucia" ? "Lucia" : "Jason"}'s guns`, `${n} of ${t}`, was.guns && was.guns[k] ? `${was.guns[k][1]} of ${was.guns[k][2]}` : null)).join("");
+  const mine = S.log.filter((l) => l.file === S.file), cats = [...new Set(mine.map((l) => l.cat || "Other"))];
+  return `<section class="card ovtop"><div><h2 style="margin:0">${esc(isAuto(S.file) ? "Autosave" : i.SUBTITLE || short(S.file))}</h2><p class="dim" style="margin:4px 0 0">${esc(short(S.file))}${i.ACCOUNT_ID ? ` · account ${esc(i.ACCOUNT_ID)}` : ""} · ${esc(S.zip)}</p></div>
+${S.entries.filter((e) => e.kind === "jsav").length > 1 ? '<button type="button" class="btn small" data-tab="files">Change save</button>' : ""}<div class="ovpct"><span class="dim">100% completion</span><b>${now.pct == null ? "—" : pct(now.pct)}</b>${w(now.pct, was.pct, pct)}</div></section>
+<div class="ovgrid">
+${card("money", "Money", money)}
+${card("people", "Jason &amp; Lucia", lv || '<p class="dim">Can\'t be read.</p>')}
+${card("ammo", "Weapons", guns + line("Weapon variants", of(now.variants), was.variants ? of(was.variants) : null))}
+${card("complete", "Progress", line("Map areas uncovered", of(now.map), was.map ? of(was.map) : null) + line("Cheats unlocked", of(now.cheats), was.cheats ? of(was.cheats) : null))}
+${card("vehicles", "Vehicles &amp; inventory", line("Vehicles", now.cars ?? "—", was.cars) + inv)}
+${card("", "Your changes", mine.length ? `<p><b>${mine.length}</b> change${mine.length === 1 ? "" : "s"} to this save: ${cats.map((c) => `${esc(c)} (${mine.filter((l) => (l.cat || "Other") === c).length})`).join(", ")}.</p><div class="row"><button type="button" class="btn small" data-openlog="1">See or undo changes</button></div>` : '<p class="dim">No changes yet. Figures that change show what they were when you opened the save.</p>')}
+</div>`;
 }
 
 function pAmmo(js) {
@@ -3969,9 +4036,9 @@ function panel() {
   $("#editbar").innerHTML = "";
   if (!S.entries.length) { $(".cash").hidden = true; p.innerHTML = intro(); return; }
   if (!js && S.tab !== "files" && S.tab !== "settings" && S.tab !== "credits") { p.innerHTML = S.entries.some((e) => e.kind === "jsav") ? `<section class="card"><h3>Pick the save to edit</h3><p class="hint">This zip has more than one save. Choose the slot you play on; every change goes into that slot only. The names are the last mission of each save.</p></section>${pickList()}` : '<p class="hint">No editable game save in what you opened. See Files.</p>'; return; }
-  const eb = js && S.tab !== "credits" && S.tab !== "files" ? editingBar() : "";
+  const eb = js && S.tab !== "credits" && S.tab !== "files" && S.tab !== "overview" ? editingBar() : "";
   $(".cash").hidden = S.tab !== "money";
-  const f = { money: () => stashCard(js), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles, plates: () => pPlates(js), advanced: () => pAdvanced(js) }[S.tab];
+  const f = { overview: () => pOverview(js), money: () => stashCard(js), credits: () => pCredits(), ammo: () => pAmmo(js), items: () => pItems(js), stats: pStats, look: () => pLook(js), vehicles: () => pVehicles(js), cheats: () => pCheats(js), complete: () => pComplete(js), map: () => pMap(js), people: () => pPeople(js), find: pFind, settings: pSettings, files: pFiles, plates: () => pPlates(js), advanced: () => pAdvanced(js) }[S.tab];
   const keyOf = (d, i) => d.dataset.key || `${S.tab}:${(d.querySelector("summary") || {}).textContent || i}`;
   const open = new Set([...p.querySelectorAll("details[open]")].map(keyOf));
   $("#editbar").innerHTML = eb;
@@ -4068,7 +4135,7 @@ document.addEventListener("click", (ev) => {
   if (t.closest(".vpick") && /^(vpick|vtab|vtile|vveh)$/.test(t.dataset.act || "")) { vpickAct(t); return; }
   if (t.dataset.tab) { S.tab = t.dataset.tab; tabs(); panel(); }
   else if (t.dataset.mset !== undefined) { moneySet(Number(t.dataset.rec), t.dataset.acct, Number(t.dataset.mset)); }
-  else if (t.dataset.file) { if (isAuto(t.dataset.file) && !DANGER()) return; S.file = t.dataset.file; if (S.tab === "files" && S.log.every((l) => l.file !== S.file)) S.tab = "money"; S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; S.findQ = ""; note(`Editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.`, "good"); render(); }
+  else if (t.dataset.file) { if (isAuto(t.dataset.file) && !DANGER()) return; S.file = t.dataset.file; if (S.tab === "files") S.tab = "overview"; S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; S.findQ = ""; note(`Editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.`, "good"); render(); }
 
   else if (t.dataset.act === "runcheck") { S.checkOut = runChecks([S.file]); panel(); }
   else if (t.dataset.act === "completeall" || t.dataset.act === "complete1") {
@@ -4151,6 +4218,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "undocat") { const c = t.dataset.cat, all = S.log.filter((l) => (l.cat || "Other") === c), L = all.filter((l) => l.before), old = all.length - L.length;
     if (L.length && confirm(`Undo ${L.length} ${c} change${L.length === 1 ? "" : "s"}?${old ? ` ${old} older one${old === 1 ? " is" : "s are"} too old to undo and will stay.` : ""}`)) undoMany(L, `${L.length} ${c} change${L.length === 1 ? "" : "s"}${old ? ` (${old} too old, kept)` : ""}`); }
   else if (t.id === "logbtn") { logOpen($("#logpanel").hidden); }
+  else if (t.dataset.openlog) { logOpen(true); }
   else if (t.id === "logclose") { logOpen(false); }
   else if (t.dataset.logview) { S.logView = t.dataset.logview; renderLog(); }
   else if (t.dataset.mode) { setMode(t.dataset.mode); render(); }
@@ -4205,6 +4273,7 @@ document.addEventListener("submit", (ev) => {
   }
 });
 $("#openbtn").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#file").click(); } });
+document.addEventListener("keydown", (e) => { if (e.target.classList && e.target.classList.contains("dropzone") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); $("#file").click(); } });
 document.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("drop"); });
 document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("drop"); });
 document.addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.remove("drop"); if (e.dataTransfer.files.length) load(e.dataTransfer.files); });
