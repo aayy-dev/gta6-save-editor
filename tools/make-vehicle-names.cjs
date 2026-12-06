@@ -45,6 +45,7 @@ for (const x of [...(BUILDS.specials || []), ...(LEARNED.specials || [])]) { con
 const want = new Set();
 for (const m of models) { m.first.forEach((w) => want.add(w)); if (m.second) want.add(m.second); }
 for (const [ph, s] of standouts) { const ov = (OV.standouts || {})[ph]; if (ov) { want.add(ov[0]); if (ov[1]) want.add(ov[1]); } else want.add(s.name); }
+want.add("Police"); // the first word of a car in a police look ("Police Tempesta")
 const todo = [...want].filter((w) => !(w in cache));
 if (todo.length && !OFFLINE) {
   if (!fs.existsSync(SIXNG)) { console.error(`sixng not found at ${SIXNG}: ${todo.length} new word(s) left unlooked-up (use --offline to build anyway)`); process.exit(2); }
@@ -85,6 +86,10 @@ for (const [ph, s] of standouts) {
   const base = out.models[s.model]; if (base) { out.standouts[ph] = base; problems.push(`${s.name}: not game text, uses its model's name "${[base[2], base[3]].filter(Boolean).join(" ")}"`); }
   else problems.push(`${s.name}: no game text, and its model has no name`);
 }
+if (lab("Police")) { out.police = [lab("Police"), "Police"];
+  for (const id of new Set(rd("police_variants.json").variants.filter((v) => v.kind === "police").map((v) => v.model).concat(Object.keys(BUILDS.police || {})))) { const b = out.models[id], t = b ? `Police ${b[2]}` : "";
+    if (!b) problems.push(`police look of ${id}: its model has no name`); else if (b[3] !== "Police" && t.length > MAX) problems.push(`police look of ${id}: "${t}" is ${t.length} characters (the phone shows about ${MAX})`); } }
+else problems.push("no game text for Police: police looks keep their model's name");
 fs.writeFileSync(path.join(D, "vehicle_names.json"), JSON.stringify(out) + "\n");
 console.log(`vehicle names: ${Object.keys(out.models).length} models, ${Object.keys(out.standouts).length} standouts${problems.length ? `; ${problems.length} note(s):` : ""}`);
 problems.forEach((p) => console.log("  " + p));

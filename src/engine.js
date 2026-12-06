@@ -1491,15 +1491,29 @@ const G6 = (() => {
   /* Real names for the phone (data/vehicle_names.json, made by tools/make-vehicle-names.cjs from the game's text):
      [first label, second label, first word, second word] per model id and standout id. Only labels from the text table
      the phone reads (data.rpf@19be010) are used; others showed blank in game (6 Dec 2026). */
-  let VNAMES = { models: {}, standouts: {} }; const VWORD = new Map();
-  function setVehicleNames(m) { VNAMES = { models: m.models || {}, standouts: m.standouts || {} }; VWORD.clear();
+  let VNAMES = { models: {}, standouts: {}, police: null }; const VWORD = new Map();
+  function setVehicleNames(m) { VNAMES = { models: m.models || {}, standouts: m.standouts || {}, police: m.police && m.police[0] ? m.police : null }; VWORD.clear();
+    if (VNAMES.police) VWORD.set(VNAMES.police[0] >>> 0, VNAMES.police[1]);
     for (const t of [VNAMES.models, VNAMES.standouts]) for (const [a, b, fa, fb] of Object.values(t)) { if (a) VWORD.set(a >>> 0, fa); if (b) VWORD.set(b >>> 0, fb); } }
   const wordOf = (h) => NICK_WORD.get(h) || VWORD.get(h) || hex8(h);
-  /* The real name for vehicle n: its standout's name when it is one (the owned row's original preset), else its model's. */
+  /* Whether vehicle n wears a police look: its record holds at least 80% of the parts of one of its model's police looks
+     (data/police_variants.json, kind police) or of its police build (the markings). A plain car holds far fewer (a plain
+     Tempesta 28% of the Valiant Tempesta's). */
+  function policeLook(js, n) {
+    const v = vehicles(js)[n]; if (!v || !v.car) return null; let ps; try { ps = new Set(recordParts(rawOf(js, n).raw).map((p) => p >>> 0)); } catch (e) { return null; }
+    const share = (list) => (list && list.length ? list.filter((p) => ps.has(p >>> 0)).length / list.length : 0); let best = null;
+    for (const pv of policeVariants(v.car.id)) { if (pv.kind !== "police") continue; const s = share(pv.parts); if (s >= 0.8 && (!best || s > best.share)) best = { share: s, label: pv.label }; }
+    if (!best) { const s = share((BUILDS.police || {})[v.car.id]); if (s >= 0.8) best = { share: s, label: "police markings" }; }
+    return best; }
+  /* The real name for vehicle n: its standout's name when it is one (the owned row's original preset), else its model's.
+     A car in a police look is "Police <model>" (Police Tempesta), unless its model's name already says Police. */
   function realName(js, n) {
     const v = vehicles(js)[n]; if (!v || !v.car) return null;
     const link = ownedLinks(js).find((o) => o.id === v.id), ph = link && link.preset ? hex8(link.preset).slice(2) : "";
-    const r = (ph && VNAMES.standouts[ph]) || VNAMES.models[v.car.id]; if (!r) return null;
+    const base = VNAMES.models[v.car.id];
+    if (VNAMES.police && base && base[0] && !(ph && VNAMES.standouts[ph]) && base[3] !== VNAMES.police[1] && policeLook(js, n))
+      return { first: VNAMES.police[0] >>> 0, second: base[0] >>> 0, text: `${VNAMES.police[1]} ${base[2]}`, standout: false, police: true };
+    const r = (ph && VNAMES.standouts[ph]) || base; if (!r) return null;
     return { first: r[0] >>> 0, second: r[1] >>> 0, text: [r[2], r[3]].filter(Boolean).join(" "), standout: !!(ph && VNAMES.standouts[ph]) };
   }
   /* Gives every registered car its real name. opts.all: also cars that already have a nickname (default: only unnamed). */
@@ -3687,7 +3701,7 @@ const G6 = (() => {
     new DataView(res.buffer).setBigUint64(w.sizeAt, BigInt(out.length), true);
     return res;
   }
-  return { NICK, vehicleDirt, washVehicle, washAll, dirtSummary, collab1010, give1010, itemClash, addSafe, nickname, setNickname, ganadoState, restoreGanado, removeVehicle, setVehicleNames, realName, nameVehicles, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; }, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment,
+  return { NICK, policeLook, vehicleDirt, washVehicle, washAll, dirtSummary, collab1010, give1010, itemClash, addSafe, nickname, setNickname, ganadoState, restoreGanado, removeVehicle, setVehicleNames, realName, nameVehicles, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; }, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment,
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
