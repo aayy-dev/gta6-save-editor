@@ -2418,13 +2418,15 @@ const G6 = (() => {
     if (!best) { const s = share((BUILDS.police || {})[v.car.id]); if (s >= 0.8) best = { share: s, label: "police markings" }; }
     return best; }
   /* The real name for vehicle n: its standout's name when it is one (the owned row's original preset), else its model's.
-     A car in a police look is "Police <model>" (Police Tempesta), unless its model's name already says Police. */
+     A car in a police look is "Police <model>" (Police Tempesta), or "<model> Police" when the model's name starts with a
+     year ('19 Buffalo Police; the user's rule, 6 Dec 2026), unless its model's name already says Police. */
   function realName(js, n) {
     const v = vehicles(js)[n]; if (!v || !v.car) return null;
     const link = ownedLinks(js).find((o) => o.id === v.id), ph = link && link.preset ? hex8(link.preset).slice(2) : "";
     const base = VNAMES.models[v.car.id];
     if (VNAMES.police && base && base[0] && !(ph && VNAMES.standouts[ph]) && base[3] !== VNAMES.police[1] && policeLook(js, n))
-      return { first: VNAMES.police[0] >>> 0, second: base[0] >>> 0, text: `${VNAMES.police[1]} ${base[2]}`, standout: false, police: true };
+      return /^'\d\d/.test(base[2]) ? { first: base[0] >>> 0, second: VNAMES.police[0] >>> 0, text: `${base[2]} ${VNAMES.police[1]}`, standout: false, police: true }
+        : { first: VNAMES.police[0] >>> 0, second: base[0] >>> 0, text: `${VNAMES.police[1]} ${base[2]}`, standout: false, police: true };
     const r = (ph && VNAMES.standouts[ph]) || base; if (!r) return null;
     return { first: r[0] >>> 0, second: r[1] >>> 0, text: [r[2], r[3]].filter(Boolean).join(" "), standout: !!(ph && VNAMES.standouts[ph]) };
   }
