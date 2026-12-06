@@ -9,6 +9,7 @@
    Needs %LOCALAPPDATA%\gta6-ps5-to-victory\gta6_save_tool.py (ps5-to-victory's key file; checked by SHA-256). */
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const G6 = require("../src/engine.js"), P = require("./make-slot-pack.cjs");
+const V = require("./make-slot-pack-v4.cjs"); // slot markers: Lucia's cash $10,000 + $1,111 per slot, bank $1,999,900 + $11 per slot
 const [BASE, ZIP, OUT] = process.argv.slice(2);
 const TIERS = [6, 10, 15, 25, 50, 99, 100, 255, 999];
 const POCKET = 0xdfb35a06, AMMO_SLOT = 0xb0117842;
@@ -42,7 +43,7 @@ function setAll(js, q) {
   const out = entries.map((e) => ({ ...e }));
   for (let s = 0; s < TIERS.length; s++) {
     const slot = `SARC000${s}`, dir = `sdimg_SAVEDATA${slot}`, q = TIERS[s], title = `LIMIT TEST x${q}`;
-    const js = new G6.Jsav(base.slice()), notes = setAll(js, q), data = js.toBytes(); G6.verify(data);
+    const js = new G6.Jsav(base.slice()), notes = [...setAll(js, q), ...V.marks(js, s)], data = js.toBytes(); G6.verify(data);
     const se = out.find((e) => e.name === `${dir}/${slot}`), ce = out.find((e) => e.name === `${dir}/chives.dat`), sfo = out.find((e) => e.name === `${dir}/sce_sys/param.sfo`);
     if (!se || !ce || !sfo) throw new Error(`${dir} missing in the zip`);
     se.data = data;

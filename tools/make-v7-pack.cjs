@@ -6,6 +6,7 @@
    Usage: node tools/make-v7-pack.cjs <base JSAV> <garlic _dec zip> <out dir> */
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const G6 = require("../src/engine.js"), P = require("./make-slot-pack.cjs");
+const V = require("./make-slot-pack-v4.cjs"); // slot markers: Lucia's cash $10,000 + $1,111 per slot, bank $1,999,900 + $11 per slot
 const [BASE, ZIP, OUT] = process.argv.slice(2);
 const html = fs.readFileSync(path.join(__dirname, "..", "GTA6-Save-Editor.html"), "utf8");
 const blob = (id) => { const a = html.indexOf(`id="${id}">`), s = html.indexOf(">", a) + 1; return JSON.parse(html.slice(s, html.indexOf("</script>", s))); };
@@ -41,7 +42,7 @@ const TESTS = [
   const base = new Uint8Array(fs.readFileSync(BASE)), md = ["# Test pack v7", "", "Base: the Victory slot 10 save (6 Dec). One test per slot; the in-game title says which.", ""];
   for (let s = 0; s < TESTS.length; s++) {
     const [title, fn] = TESTS[s], slot = `SARC000${s}`, dir = `sdimg_SAVEDATA${slot}`;
-    const js = new G6.Jsav(base.slice()), notes = fn(js), data = js.toBytes(); G6.verify(data);
+    const js = new G6.Jsav(base.slice()), notes = [...fn(js), ...V.marks(js, s)], data = js.toBytes(); G6.verify(data);
     const se = out.find((e) => e.name === `${dir}/${slot}`), ce = out.find((e) => e.name === `${dir}/chives.dat`), sfo = out.find((e) => e.name === `${dir}/sce_sys/param.sfo`);
     if (!se || !ce || !sfo) throw new Error(`${dir} missing in the zip`);
     se.data = data; ce.data = await G6.encryptIntoChives(keys, P.relabelChives(ce.data, title, 100), data); sfo.data = P.setSfoString(sfo.data, "SUBTITLE", title);
