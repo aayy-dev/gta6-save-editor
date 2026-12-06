@@ -164,7 +164,8 @@ td{padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
 /* vehicles */
 .vcar{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:6px 12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);margin-bottom:8px}
 .vcar.prim{border-color:var(--accent)}
-.vcar .vact{grid-column:1/-1}
+.vcar .vact,.vcar .ganado{grid-column:1/-1}
+.vcar .ganado p.hint{margin:6px 0 0}
 .vplate{display:flex;flex-direction:column;align-items:flex-start;font-size:13px}
 .star{font-size:22px;line-height:1;background:none;border:0;color:var(--dim);cursor:pointer;padding:2px 4px;min-width:32px;min-height:32px}
 .star.on{color:#e3a008}.star:disabled{cursor:default}.star:not(.on):disabled{opacity:.45}
@@ -1757,7 +1758,7 @@ const G6 = (() => {
     [0xa5e222d4, "edition", "", "Crosstown Garage (GTA+: \"Caledonia Boulevard Garage\")", 0xbad2e902, [[0x66070d76, 0x8d67a626, 1, 0xb614395b, 2]], "game", 0x6df5d2cf, 6, true, false, false],
     [0x3a65e599, "edition", "", "Paradise Garage (Ultimate Edition, likely)", 0xbad2e902, [[0xbd18c60d, 0x8d67a626, 1, 0xb614395b, 2], [0xbd18c60d, 0xbbaa729f, 3, 0xb614395b, 4]], "game", 0x7f587594, 15, true, false, false],
     [0x6b73f22b, "edition", "", "Port Gellhorn Station Garage", 0xbad2e902, [[0xfb720888, 0x8d67a626, 1, 0xb614395b, 2]], "game", 0, null, true, false, false],
-    [0x54b80379, "unavailable", "", "", 0xbad2e902, [[0x1c1b96ff, 0x8d67a626, 1, 0xb614395b, 2]], "mega", 0x6df5d2cf, 0, true, false, false],
+    [0x54b80379, "unavailable", "", "McClane Garage", 0xbad2e902, [[0x1c1b96ff, 0x8d67a626, 1, 0xb614395b, 2]], "mega", 0x6df5d2cf, 0, true, false, false],
     [0x5f5294a6, "unavailable", "", "", 0xbad2e902, [[0x2b19af29, 0x8d67a626, 1, 0xb614395b, 2]], "mega", 0x7f587594, 0, true, false, false],
     [0x85e736e9, "safehouse", "property_jason_safehouse", "Jason's safehouse", 0xbad2e902, [[0x29a5f3a0, 0xbbaa729f, 1, 0xb614395b, 2]], "game", 0, null, false, false, false],
     [0x2bfc1c7d, "safehouse", "property_motel_portgellhorn", "Port Gellhorn motel", 0xbad2e902, [[0x29a5f3a0, 0xbbaa729f, 1, 0x87d55cde, 2]], "game", 0, null, false, false, false],
@@ -2255,6 +2256,50 @@ const G6 = (() => {
     for (const [c, val] of [["$0xb3d46c50", first], ["$0xa5a2cfed", second]]) { const t = js.tokens(P(c)); if (t[link.i] === undefined) throw new Error("this car's owned-list row has no nickname column");
       t[link.i] = String(Number(val) | 0); js.setTokens(P(c), t); } // signed, as the game writes these columns
     return nickname(js, n);
+  }
+  /* Jason's Ganado from Chapter 1. After the story takes it, the car stays in the save but hidden: its owned-list row is
+     in slot slotid_vehicle_13 under a container of its own, with no owner, so the phone doesn't list it. A side quest
+     with no map marker gives it back. Read from a game-written save before and after that quest (PC build, 6 Dec 2026):
+     the row moves to slot slotid_vehicle_3 under the container the other My Vehicles cars share, owner Jason, flags
+     + 0x810; story flag 0x646d3e96 is set; the McClane Garage (0x54b80379, already in the save) goes to unlock state 15.
+     Writing only those brought it back in game (listed in the phone, delivers, garage usable); the game adds the
+     quest's own story-flow steps and content tag on its next save. */
+  const GANADO = { id: 0xdba3439e, flag: "0x646d3e96", garage: 0x54b80379, slot: joaat("slotid_vehicle_3") >>> 0, hidden: joaat("slotid_vehicle_13") >>> 0, bits: 0x810 };
+  const ganadoBools = (js) => { const S = js.doc().ScriptSaveBlocks || [], i = S.findIndex((b) => b && b.$0x24d043f2 && b.$0x24d043f2.$0xc5c89169);
+    const a = i < 0 ? null : ((S[i].$0x24d043f2.$0xc5c89169.$0x45a134ec || {}).$0x7e28a2a9); return Array.isArray(a) ? { i, a, path: ["ScriptSaveBlocks", i, "$0x24d043f2", "$0xc5c89169", "$0x45a134ec", "$0x7e28a2a9"] } : null; };
+  /* null when the save has no Ganado record; else { n, hidden, flag, garageState, canRestore } */
+  function ganadoState(js) {
+    const n = vehicles(js).findIndex((v) => v.id === GANADO.id); if (n < 0) return null;
+    const link = ownedLinks(js).find((o) => o.id === GANADO.id); if (!link) return { n, hidden: false, flag: false, garageState: null, canRestore: false };
+    const c = js.block(K.PED_BLOCK)[K.PEDS][link.rec][OWNED], slot = (arr(c.$0x12ae4287)[link.i] || 0) >>> 0;
+    const B = ganadoBools(js), f = B ? B.a.find((x) => x && x.$0x6098a50e && String(x.$0x6098a50e.$data).toLowerCase() === GANADO.flag) : null;
+    let g = null; try { g = (propUnlocks(js).get(GANADO.garage) || [])[0] || null; } catch (e) {}
+    const hidden = slot === GANADO.hidden && !(link.who >>> 0);
+    return { n, hidden, flag: !!(f && f.$0xf4e53011 === true), garageState: g ? g.state : null, canRestore: hidden && !!B };
+  }
+  function restoreGanado(js) {
+    const s = ganadoState(js); if (!s) throw new Error("this save has no Ganado record");
+    if (!s.canRestore) throw new Error(s.hidden ? "this save has no story-flag list to mark it in" : "the Ganado isn't hidden in this save");
+    const link = ownedLinks(js).find((o) => o.id === GANADO.id), k = js.codeIndex(K.PED_BLOCK), c = js.block(K.PED_BLOCK)[K.PEDS][link.rec][OWNED];
+    const P = (col) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, link.rec, OWNED, col, "$data"];
+    // the container the My Vehicles cars share: the most common parent among rows parked outside (no property)
+    const par = arr(c.$0xc5730137).map(Number), props = arr(c.$0xb4ca9f4d), cnt = new Map();
+    par.forEach((p, i) => { if (i !== link.i && !(props[i] >>> 0)) cnt.set(p, (cnt.get(p) || 0) + 1); });
+    const mine = [...cnt.entries()].sort((a, b) => b[1] - a[1])[0]; if (!mine) throw new Error("no other car parked outside to share a container with");
+    const bits = (Number(arr(c.$0x28ce0fff)[link.i]) | GANADO.bits) >>> 0;
+    for (const [col, val] of [["$0x12ae4287", GANADO.slot], ["$0xc5730137", mine[0]], ["$0xfb1eff6a", JASON >>> 0], ["$0x28ce0fff", bits]]) {
+      const t = js.tokens(P(col)); if (t[link.i] === undefined) throw new Error("the Ganado's owned-list row is missing a column");
+      t[link.i] = String(t[link.i].startsWith("-") ? val | 0 : val >>> 0); js.setTokens(P(col), t); }
+    // story flag 0x646d3e96 = true
+    const B = ganadoBools(js), at = B.a.findIndex((x) => x && x.$0x6098a50e && String(x.$0x6098a50e.$data).toLowerCase() === GANADO.flag), entry = `{"$0x6098a50e":{"$data":"${GANADO.flag}"},"$0xf4e53011":true}`;
+    if (at >= 0) { const [kk, a, z] = js.span(B.path.concat(at, "$0xf4e53011")); js.replaceSpan(kk, a, z, enc.encode("true")); }
+    else if (B.a.length) { const [kk, , z] = js.span(B.path.concat(B.a.length - 1)); js.replaceSpan(kk, z, z, enc.encode("," + entry)); }
+    else { const [kk, a, z] = js.span(B.path); js.replaceSpan(kk, a, z, enc.encode(`[${entry}]`)); }
+    // McClane Garage
+    let garage = "not in this save's unlock list";
+    const u = (() => { try { return propUnlocks(js).get(GANADO.garage) || []; } catch (e) { return []; } })();
+    if (u.length) { const t = js.tokens(u[0].path); t[u[0].i] = "15"; js.setTokens(u[0].path, t); garage = u[0].state === 15 ? "already unlocked" : "unlocked"; }
+    return { name: "Vapid Ganado '70", garage };
   }
   function addVehicle(js, mid, place, seed = Date.now(), look = "") {
     const copyPreset = look && look.startsWith("preset:") && !BUILDS.builds[mid] && vehicleSource(mid) === "copy";
@@ -4175,7 +4220,7 @@ const G6 = (() => {
     new DataView(res.buffer).setBigUint64(w.sizeAt, BigInt(out.length), true);
     return res;
   }
-  return { NICK, itemClash, addSafe, nickname, setNickname, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
+  return { NICK, itemClash, addSafe, nickname, setNickname, ganadoState, restoreGanado, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
@@ -5289,11 +5334,15 @@ function pVehicles(js) {
     const chip = foreign ? `<span class="chip warn" title="Mod-shop parts that belong to a different model, left over from a swap: the game may paint or fit this car with them">${plural(foreign, "part")} from another model</span>`
       : v.special ? `<span class="chip t" title="${esc(v.special.about)}">custom: ${esc(v.special.name)}${AKA_VERSION[v.special.name] ? ` · ${esc(AKA_VERSION[v.special.name])}` : ""}</span>${n ? ` <span class="chip">${n} mod-shop parts</span>` : ""}` : n ? `<span class="chip t">custom: ${n} mod-shop parts</span>` : '<span class="chip">stock</span>';
     return { chip, n, foreign }; };
+  let gan = null; try { gan = G6.ganadoState(js); } catch (e) {}
+  const ganadoBox = (v) => (gan && gan.n === v.n && gan.hidden ? `<div class="warnbox ganado"><b>Hidden by the story:</b> this is Jason's Ganado from Chapter 1. The save still has it, but the phone doesn't list it until a side quest with no map marker gives it back.
+<div class="row" style="margin-top:8px"><button class="btn small primary" type="button" data-act="ganado" title="Does what that side quest does: lists it in the phone under My Vehicles (owned by Jason) and unlocks the McClane Garage">Get back Jason's Ganado from Chapter 1</button></div>
+<p class="hint" style="margin:6px 0 0">Tested on the PC build: it shows in the phone, delivers, and the McClane Garage opens. The game may park another of your cars in that garage, and it doesn't check that a jet or tank fits.</p></div>` : "");
   const row = (v) => `<div class="vcar${isP(v) ? " prim" : ""}">
 <button type="button" class="star${isP(v) ? " on" : ""}" data-act="primary" data-n="${v.n}"${isP(v) || !P || P.n < 0 ? " disabled" : ""} title="${isP(v) ? "The story's primary car" : !P || P.n < 0 ? "No story car in this save" : "Copy this car into the story car's place"}" aria-label="${isP(v) ? "Primary story car" : "Make primary story car"}">${isP(v) ? "★" : "☆"}</button>
 <div class="vname">${carIcon(v)}<b>${carName(v.car, v.modelHash)}</b>${(() => { let nk = null; try { nk = G6.nickname(js, v.n); } catch (e) {} return nk && nk.text ? ` <span class="chip nick" title="Name in the phone's vehicle list">“${esc(nk.text)}”</span>` : ""; })()} ${look(v).chip}${tsize.get(v.n) ? ` <span class="chip" title="Trunk space in stash bags">trunk ${tsize.get(v.n)}</span>` : ""}${v.owned ? "" : ' <span class="chip">not registered: won\'t stay</span>'}${v.damage ? ' <span class="chip">damaged</span>' : ""}${plates[v.plate] > 1 ? ' <span class="chip t">duplicate</span>' : ""}<br><span class="dim">${esc(v.car ? v.car.cls : "")}${who(v) ? ` · ${who(v)}` : ""}</span></div>${vstatBox(v)}
 <label class="vplate"><span class="dim">Plate</span><span class="mono">${esc(v.plate.replace(/\s+/g, " ").trim() || "—")}</span><button type="button" class="btn small" data-tab="plates" style="margin-top:2px">Edit in Plates</button></label>
-<details class="vact"><summary>Actions</summary>
+${ganadoBox(v)}<details class="vact"><summary>Actions</summary>
 ${v.owned ? `<div class="row">${vpkField("swap", `sw-${v.n}`, "Swap this car for", `Swap ${v.car ? v.car.name : "this car"} for…`)}<button class="btn small" type="button" data-act="swapcar" data-n="${v.n}" title="Turns this car into another model or a standout, keeping its plate, spot and registration">Swap in</button></div>${nickRow(js, v)}` : ""}
 ${!v.owned && DANGER() && G6.canRegister(v) ? `<div class="row"><button class="btn small primary" type="button" data-act="register" data-n="${v.n}">Register to Jason</button></div><div class="hint desc"><p>Adds it to Jason's owned cars, the way Garlic does for a car parked outside.</p><p class="foot">Unconfirmed: in one test the registered car was gone in game. To keep a car for sure, use ☆ to copy it into the story car's place.</p></div>` : ""}
 ${!v.owned && !G6.canRegister(v) ? '<p class="hint">This model can\'t be registered yet.</p>' : ""}
@@ -5307,7 +5356,7 @@ ${pv ? `<p>${carIcon(pv)}<b style="font-size:20px">${carName(pv.car, pv.modelHas
 <div class="hint desc"><p>The car the story treats as yours: the one waiting by the safehouse before garages and second cars unlock.</p><ul><li><b>Swap in</b> replaces it in place, so the story keeps it: pick a vehicle, then its version (Standard, or a standout; ★ real look = its paint and parts are known)</li><li>The old car's mod-shop parts come off in the swap</li><li>To make a car below the story car, tap its ☆: its exact record is copied here</li></ul><p class="foot">The game ties the story to this slot, not to a car; moving the story to another slot doesn't hold (tested 2 December). Experimental: keep your original zip.</p></div>`
     : P ? '<p class="hint">The game names a primary car, but it has no saved record here.</p>' : '<p class="hint">This save has no primary-car record yet.</p>'}</section>`;
   const gTitle = (name, extra) => { const h = /^(Garage|Property) ([0-9a-f]{8})$/.exec(name), m = !h && /^(.*?) \((.+)\)$/.exec(name);
-    return h ? `<h3 title="${/^(4b6dc92f|ba1ca319|3bb3ec12|242f09fb)$/.test(h[2]) ? "Vice City Real Estate sells this one. The game's text has five garage names not yet matched to a code: Thompson Court, Bayside Drive, NE 15th Street, Scuttlebutt Drive and McClane Garage. It is probably one of them; the in-game garage list shows which" : "No name matched yet: the game files don't link this code to its name"}">${h[1]} <span class="mono dim">${h[2]}</span> ${extra}</h3>` : m ? `<h3>${esc(m[1])} ${extra}</h3><p class="dim gsub">${esc(m[2])}</p>` : `<h3>${esc(name)} ${extra}</h3>`; };
+    return h ? `<h3 title="${/^(4b6dc92f|ba1ca319|3bb3ec12|242f09fb)$/.test(h[2]) ? "Vice City Real Estate sells this one. The game's text has four garage names not yet matched to a code: Thompson Court, Bayside Drive, NE 15th Street and Scuttlebutt Drive. It is probably one of them; the in-game garage list shows which" : "No name matched yet: the game files don't link this code to its name"}">${h[1]} <span class="mono dim">${h[2]}</span> ${extra}</h3>` : m ? `<h3>${esc(m[1])} ${extra}</h3><p class="dim gsub">${esc(m[2])}</p>` : `<h3>${esc(name)} ${extra}</h3>`; };
   const garageCard = (g) => { if (!g.owned) return `<section class="card garage locked"><h3>🔒 ${esc(g.name)}</h3><p class="dim">Locked: not owned in this save yet. The story or a purchase unlocks it.</p></section>`;
     const cars = V.filter((v) => v.garage && v.garage.hash === g.hash), lost = O.filter((o) => o.spot === g.hash), full = cars.length + lost.length > 0;
     return `<section class="card garage">${gTitle(g.name, `<span class="dim" style="font-size:14px">${cars.length + lost.length} car${cars.length + lost.length === 1 ? "" : "s"}</span>`)}${cars.map(row).join("")}${lost.map((o) => `<div class="vcar"><span class="star" aria-hidden="true">☆</span><div class="vname">${o.car ? carName(o.car) : "Unknown model"} <span class="chip">no saved record</span></div></div>`).join("")}
@@ -5761,6 +5810,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "trunks10") { if (!confirm("Give every registered car a 10-bag trunk?\n\nNot tested on a PS5 yet: keep your original zip. You can undo this from Changes.")) return; edit(S.file, (js) => { const r = G6.setTrunks(js, 10); return `Trunk space: ${r.changed} car${r.changed === 1 ? "" : "s"} now hold 10 bags`; }, { cat: "Vehicles" }); }
   else if (t.dataset.act === "nick") { const n = Number(t.dataset.n), a = Number($(`#nk1-${n}`).value), b = Number($(`#nk2-${n}`).value), ref = carRef(cur(), n);
     edit(S.file, (js) => { const r = G6.setNickname(js, carAt(js, ref), a, b); return `${ref.label}: nickname → ${r.text || "(none)"}`; }, { cat: "Vehicles" }); }
+  else if (t.dataset.act === "ganado") { edit(S.file, (js) => { const r = G6.restoreGanado(js); return `${r.name}: back from Chapter 1 (in the phone under My Vehicles); McClane Garage ${r.garage}`; }, { cat: "Vehicles" }); }
   else if (t.dataset.act === "vreset") { if (!confirm("Take off this car's mod-shop parts (paint, rims, kits) and put it back to its own stock look? You can undo this from Changes.")) return; const ref = carRef(cur(), Number(t.dataset.n)); edit(S.file, (js) => { const r = G6.resetVehicleParts(js, carAt(js, ref)); return `${r.name}: ${r.removed} mod-shop part${r.removed === 1 ? "" : "s"} taken off, back to its own look`; }); }
   else if (t.dataset.act === "fixguids") { edit(S.file, (js) => { const r = G6.fixDuplicateGuids(js); return `Gave ${r.fixed} row${r.fixed === 1 ? "" : "s"} a new ID: ${r.names.slice(0, 8).join(", ")}${r.names.length > 8 ? "…" : ""}`; }); }
   else if (t.dataset.act === "primary") { const ref = carRef(cur(), Number(t.dataset.n)); edit(S.file, (js) => { const P = G6.primary(js); if (!P || P.n < 0) throw new Error("no story car in this save"); const r = G6.replaceVehicle(js, P.n, "", `record:${carAt(js, ref)}`); return `★ The story car is now ${r.to} (copied from the car you picked)${r.cleared ? `; ${r.cleared} old mod-shop parts taken off` : ""}`; }); }

@@ -852,7 +852,7 @@ const G6 = (() => {
     [0xa5e222d4, "edition", "", "Crosstown Garage (GTA+: \"Caledonia Boulevard Garage\")", 0xbad2e902, [[0x66070d76, 0x8d67a626, 1, 0xb614395b, 2]], "game", 0x6df5d2cf, 6, true, false, false],
     [0x3a65e599, "edition", "", "Paradise Garage (Ultimate Edition, likely)", 0xbad2e902, [[0xbd18c60d, 0x8d67a626, 1, 0xb614395b, 2], [0xbd18c60d, 0xbbaa729f, 3, 0xb614395b, 4]], "game", 0x7f587594, 15, true, false, false],
     [0x6b73f22b, "edition", "", "Port Gellhorn Station Garage", 0xbad2e902, [[0xfb720888, 0x8d67a626, 1, 0xb614395b, 2]], "game", 0, null, true, false, false],
-    [0x54b80379, "unavailable", "", "", 0xbad2e902, [[0x1c1b96ff, 0x8d67a626, 1, 0xb614395b, 2]], "mega", 0x6df5d2cf, 0, true, false, false],
+    [0x54b80379, "unavailable", "", "McClane Garage", 0xbad2e902, [[0x1c1b96ff, 0x8d67a626, 1, 0xb614395b, 2]], "mega", 0x6df5d2cf, 0, true, false, false],
     [0x5f5294a6, "unavailable", "", "", 0xbad2e902, [[0x2b19af29, 0x8d67a626, 1, 0xb614395b, 2]], "mega", 0x7f587594, 0, true, false, false],
     [0x85e736e9, "safehouse", "property_jason_safehouse", "Jason's safehouse", 0xbad2e902, [[0x29a5f3a0, 0xbbaa729f, 1, 0xb614395b, 2]], "game", 0, null, false, false, false],
     [0x2bfc1c7d, "safehouse", "property_motel_portgellhorn", "Port Gellhorn motel", 0xbad2e902, [[0x29a5f3a0, 0xbbaa729f, 1, 0x87d55cde, 2]], "game", 0, null, false, false, false],
@@ -1350,6 +1350,50 @@ const G6 = (() => {
     for (const [c, val] of [["$0xb3d46c50", first], ["$0xa5a2cfed", second]]) { const t = js.tokens(P(c)); if (t[link.i] === undefined) throw new Error("this car's owned-list row has no nickname column");
       t[link.i] = String(Number(val) | 0); js.setTokens(P(c), t); } // signed, as the game writes these columns
     return nickname(js, n);
+  }
+  /* Jason's Ganado from Chapter 1. After the story takes it, the car stays in the save but hidden: its owned-list row is
+     in slot slotid_vehicle_13 under a container of its own, with no owner, so the phone doesn't list it. A side quest
+     with no map marker gives it back. Read from a game-written save before and after that quest (PC build, 6 Dec 2026):
+     the row moves to slot slotid_vehicle_3 under the container the other My Vehicles cars share, owner Jason, flags
+     + 0x810; story flag 0x646d3e96 is set; the McClane Garage (0x54b80379, already in the save) goes to unlock state 15.
+     Writing only those brought it back in game (listed in the phone, delivers, garage usable); the game adds the
+     quest's own story-flow steps and content tag on its next save. */
+  const GANADO = { id: 0xdba3439e, flag: "0x646d3e96", garage: 0x54b80379, slot: joaat("slotid_vehicle_3") >>> 0, hidden: joaat("slotid_vehicle_13") >>> 0, bits: 0x810 };
+  const ganadoBools = (js) => { const S = js.doc().ScriptSaveBlocks || [], i = S.findIndex((b) => b && b.$0x24d043f2 && b.$0x24d043f2.$0xc5c89169);
+    const a = i < 0 ? null : ((S[i].$0x24d043f2.$0xc5c89169.$0x45a134ec || {}).$0x7e28a2a9); return Array.isArray(a) ? { i, a, path: ["ScriptSaveBlocks", i, "$0x24d043f2", "$0xc5c89169", "$0x45a134ec", "$0x7e28a2a9"] } : null; };
+  /* null when the save has no Ganado record; else { n, hidden, flag, garageState, canRestore } */
+  function ganadoState(js) {
+    const n = vehicles(js).findIndex((v) => v.id === GANADO.id); if (n < 0) return null;
+    const link = ownedLinks(js).find((o) => o.id === GANADO.id); if (!link) return { n, hidden: false, flag: false, garageState: null, canRestore: false };
+    const c = js.block(K.PED_BLOCK)[K.PEDS][link.rec][OWNED], slot = (arr(c.$0x12ae4287)[link.i] || 0) >>> 0;
+    const B = ganadoBools(js), f = B ? B.a.find((x) => x && x.$0x6098a50e && String(x.$0x6098a50e.$data).toLowerCase() === GANADO.flag) : null;
+    let g = null; try { g = (propUnlocks(js).get(GANADO.garage) || [])[0] || null; } catch (e) {}
+    const hidden = slot === GANADO.hidden && !(link.who >>> 0);
+    return { n, hidden, flag: !!(f && f.$0xf4e53011 === true), garageState: g ? g.state : null, canRestore: hidden && !!B };
+  }
+  function restoreGanado(js) {
+    const s = ganadoState(js); if (!s) throw new Error("this save has no Ganado record");
+    if (!s.canRestore) throw new Error(s.hidden ? "this save has no story-flag list to mark it in" : "the Ganado isn't hidden in this save");
+    const link = ownedLinks(js).find((o) => o.id === GANADO.id), k = js.codeIndex(K.PED_BLOCK), c = js.block(K.PED_BLOCK)[K.PEDS][link.rec][OWNED];
+    const P = (col) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, link.rec, OWNED, col, "$data"];
+    // the container the My Vehicles cars share: the most common parent among rows parked outside (no property)
+    const par = arr(c.$0xc5730137).map(Number), props = arr(c.$0xb4ca9f4d), cnt = new Map();
+    par.forEach((p, i) => { if (i !== link.i && !(props[i] >>> 0)) cnt.set(p, (cnt.get(p) || 0) + 1); });
+    const mine = [...cnt.entries()].sort((a, b) => b[1] - a[1])[0]; if (!mine) throw new Error("no other car parked outside to share a container with");
+    const bits = (Number(arr(c.$0x28ce0fff)[link.i]) | GANADO.bits) >>> 0;
+    for (const [col, val] of [["$0x12ae4287", GANADO.slot], ["$0xc5730137", mine[0]], ["$0xfb1eff6a", JASON >>> 0], ["$0x28ce0fff", bits]]) {
+      const t = js.tokens(P(col)); if (t[link.i] === undefined) throw new Error("the Ganado's owned-list row is missing a column");
+      t[link.i] = String(t[link.i].startsWith("-") ? val | 0 : val >>> 0); js.setTokens(P(col), t); }
+    // story flag 0x646d3e96 = true
+    const B = ganadoBools(js), at = B.a.findIndex((x) => x && x.$0x6098a50e && String(x.$0x6098a50e.$data).toLowerCase() === GANADO.flag), entry = `{"$0x6098a50e":{"$data":"${GANADO.flag}"},"$0xf4e53011":true}`;
+    if (at >= 0) { const [kk, a, z] = js.span(B.path.concat(at, "$0xf4e53011")); js.replaceSpan(kk, a, z, enc.encode("true")); }
+    else if (B.a.length) { const [kk, , z] = js.span(B.path.concat(B.a.length - 1)); js.replaceSpan(kk, z, z, enc.encode("," + entry)); }
+    else { const [kk, a, z] = js.span(B.path); js.replaceSpan(kk, a, z, enc.encode(`[${entry}]`)); }
+    // McClane Garage
+    let garage = "not in this save's unlock list";
+    const u = (() => { try { return propUnlocks(js).get(GANADO.garage) || []; } catch (e) { return []; } })();
+    if (u.length) { const t = js.tokens(u[0].path); t[u[0].i] = "15"; js.setTokens(u[0].path, t); garage = u[0].state === 15 ? "already unlocked" : "unlocked"; }
+    return { name: "Vapid Ganado '70", garage };
   }
   function addVehicle(js, mid, place, seed = Date.now(), look = "") {
     const copyPreset = look && look.startsWith("preset:") && !BUILDS.builds[mid] && vehicleSource(mid) === "copy";
@@ -3270,7 +3314,7 @@ const G6 = (() => {
     new DataView(res.buffer).setBigUint64(w.sizeAt, BigInt(out.length), true);
     return res;
   }
-  return { NICK, itemClash, addSafe, nickname, setNickname, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
+  return { NICK, itemClash, addSafe, nickname, setNickname, ganadoState, restoreGanado, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
