@@ -1189,7 +1189,7 @@ const G6 = (() => {
   }
   function addableCars() {
     const ids = new Set(Object.keys(TEMPLATES).concat(Object.keys(BUILDS.builds)));
-    return [...ids].filter(vehicleSource).map((m) => { const B = BUILDS.builds[m], src = vehicleSource(m);
+    return [...ids].filter(vehicleSource).filter((m) => !(vehicleSource(m) === "copy" && !BUILDS.builds[m] && sharedItem(m))).map((m) => { const B = BUILDS.builds[m], src = vehicleSource(m);
       return { id: m, name: (TEMPLATES[m] && TEMPLATES[m].name) || (car(joaat(m)) || B || { name: m }).name, source: src,
         air: !!(B && B.air), tested: src === "copy" || !!(B && B.sure), versions: versions(m), cls: B ? B.cls : (car(joaat(m)) || {}).cls || "" }; })
       .sort((a, b) => a.name.localeCompare(b.name)); }
@@ -1317,6 +1317,37 @@ const G6 = (() => {
     addOwnedRow(js, v, mid, place, seed, { item, preset: L.preset ? L.preset | 0 : 0, nick1, nick2, air: B.air, ...ntex });
     return { n: at, model: B.name, where: vehicles(js)[at].where, plate, built: true, tested: look ? versions(mid).some((x) => x.id === look && x.tested) : B.sure, air: B.air, special: nt };
   }
+  /* Another model whose template or build has the same owned-list item as this model's template: its name, or "". */
+  /* Aircraft templates and builds borrow a car's item on purpose (the phone lists aircraft under a "Flying ..." nickname),
+     so for a ground car only another ground model counts; an aircraft whose copied template borrows an item is built
+     instead, which also gives it the nickname (a copied Mallard came up as "61 Sungrazer" and wasn't delivered). */
+  const isAir = (m) => !!((BUILDS.builds[m] || {}).air || /plane|heli|aircraft/i.test(((BUILDS.builds[m] || car(joaat(m)) || {}).cls) || ""));
+  function sharedItem(mid) {
+    const it = ITEM_OF_MODEL[mid]; if (it === undefined) return "";
+    const counts = (m) => m !== mid && (isAir(mid) || !isAir(m));
+    for (const [m, T] of Object.entries(TEMPLATES)) if (counts(m) && T.item !== undefined && T.item >>> 0 === it >>> 0) return T.name || (car(joaat(m)) || {}).name || m;
+    for (const [m, B] of Object.entries(BUILDS.builds)) if (counts(m) && B.item >>> 0 === it >>> 0) return B.name || m;
+    return "";
+  }
+  const NICK = { first: [[0x75c53988,"Betty"],[0x67b49d67,"Big"],[0x7a6bc2d5,"Boadicea"],[0xae14aa26,"Bonito"],[0x2e2a2a4f,"Burner"],[0x1f9a8d30,"Busted"],[0x51ddf1b6,"Car Pool"],[0x4319542d,"Colonel"],[0x036054b4,"Cranky"],[0xae2942ad,"Daily"],[0x3086c762,"Deadass"],[0x1e5122f7,"Demolition"],[0x11020859,"Dragway"],[0x82606b1c,"Everyday"],[0x05197088,"Flying"],[0xfad75c04,"Frosty"],[0xe99eb993,"Getaway"],[0x3f566501,"Gnarly"],[0x072774ac,"Greased-up"],[0xcc312a14,"Highway"],[0xfb2387f8,"Holy"],[0xe8dee36f,"Jolly"],[0x8a0ba5ce,"Juicy"],[0x77670085,"Jumbo"],[0xc64e9e4f,"Lil'"],[0xb400f9b8,"Love Fist"],[0x4ce1ab7b,"Meat"],[0x427996ab,"Menace"],[0x6d8aeccd,"Midnight"],[0xeb2a66e6,"Money"],[0x978fbfb6,"Mr."],[0x841a18cb,"Ms."],[0xb20974a9,"Mucho"],[0xa04ed134,"Nasty"],[0x4894a1c1,"OG"],[0x3cf28a7d,"Ol'"],[0x6b57e747,"Patrol"],[0x599943ca,"Pretty"],[0x4c36291c,"Road"],[0x3b0c0570,"Rocket"],[0x549c3890,"Screamin'"],[0xf603fb61,"Sleeper"],[0x083e9fd6,"Slick"],[0x1168b22a,"Slippery"],[0x23985689,"Stanky"],[0xaf906e77,"Street"],[0xbf430de0,"Stunt"],[0xc881205c,"Swamp"],[0xda6ec437,"Sweaty"],[0x3989d4ec,"Sweet"],[0x2b47b868,"Swift"],[0xf2fbc7b9,"Thick"],[0xe4b5ab2d,"Tiny"],[0x2d49bc54,"Tricked-out"],[0x001a61f6,"Turbo"],[0xb81651ef,"Wet"]],
+    second: [[0xd6ec9374,"4x4"],[0xe92237df,"Beast"],[0x3740541a,"Beater"],[0x418e68b6,"Bike"],[0xa213a9c7,"Brick"],[0xf476ce8c,"Car"],[0xfeb0e300,"Champion"],[0xd12c07f7,"Chaser"],[0x6d003f99,"Chopper"],[0xbcafc855,"Commuter"],[0x96dbfcaa,"Convertible"],[0xa8499f89,"Coupe"],[0x748137f5,"Cowboy"],[0x85885a03,"Cruiser"],[0x3fd24e98,"Crusher"],[0x617091d4,"Dancer"],[0x3d5f49b6,"Dog"],[0x4ea0ec39,"Donk"],[0x18da80ad,"Dream"],[0xad91a8f9,"Face"],[0x757eb8d0,"Granny"],[0x67451c5d,"Guzzler"],[0x5209f1e7,"Hatchback"],[0x43d3557a,"Hog"],[0x521ef215,"Hot Rod"],[0x44c85768,"Hustler"],[0x2e982b08,"Killer"],[0x1f5e8c95,"Lover"],[0xe73b9c4c,"Lowrider"],[0x53baf439,"Machine"],[0x10f16ea3,"Mami"],[0x334fb363,"Milker"],[0xeadba278,"Mobile"],[0xdcfd06bb,"Monster"],[0xd64df95d,"Mudder"],[0xc8885dd2,"Nightmare"],[0xd744fb4f,"Papi"],[0xc59f5804,"Pickup"],[0xb2f532b0,"Racer"],[0xf389b2b4,"Raider"],[0x009dccdc,"Rear-ender"],[0x0e506841,"Rider"],[0x9d0a85b7,"Rig"],[0xaad4214a,"Rizzler"],[0xd7447a2e,"Roller"],[0xab0b21bc,"Runner"],[0x73e13365,"Rust Bucket"],[0xc97ddea1,"Scooter"],[0x8fb6eb10,"Scrambler"],[0x22a69965,"Sedan"],[0x50d4f5c1,"Slammer"],[0x3e4550a2,"Smuggler"],[0xed77af04,"Streaker"],[0xdbcb0bab,"SUV"],[0x0925665f,"Tank"],[0xf76fc2f4,"Tin Can"],[0x22271856,"Truck"],[0x3498bd39,"Tuner"],[0x3ec2d18d,"Van"],[0xcbbc6a66,"Wagon"],[0xb9f546d8,"Wheels"],[0x817055c3,"Whip"],[0xaf5931a0,"Widowmaker"]] };
+  const NICK_WORD = new Map([...NICK.first, ...NICK.second].map(([h, w]) => [h >>> 0, w]));
+  function nickname(js, n) {
+    const v = vehicles(js)[n]; if (!v) throw new Error("no such vehicle");
+    const link = ownedLinks(js).find((o) => o.id === v.id); if (!link) return null;
+    const c = js.block(K.PED_BLOCK)[K.PEDS][link.rec].$0x6ebbccb1, a = (arr(c.$0xb3d46c50)[link.i] || 0) >>> 0, b = (arr(c.$0xa5a2cfed)[link.i] || 0) >>> 0;
+    return { first: a, second: b, text: [a, b].map((h) => (h ? NICK_WORD.get(h) || hex8(h) : "")).filter(Boolean).join(" ") };
+  }
+  /* Sets a registered car's nickname: two text-label hashes (0 clears a word). Words from the game's lists show by name;
+     any other hash is written as given, for testing what the game shows (experimental). */
+  function setNickname(js, n, first, second) {
+    const v = vehicles(js)[n]; if (!v) throw new Error("no such vehicle");
+    const link = ownedLinks(js).find((o) => o.id === v.id); if (!link) throw new Error("only a registered car has a nickname");
+    const k = js.codeIndex(K.PED_BLOCK), P = (c) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, link.rec, "$0x6ebbccb1", c, "$data"];
+    for (const [c, val] of [["$0xb3d46c50", first], ["$0xa5a2cfed", second]]) { const t = js.tokens(P(c)); if (t[link.i] === undefined) throw new Error("this car's owned-list row has no nickname column");
+      t[link.i] = String(t[link.i].startsWith("-") ? Number(val) | 0 : Number(val) >>> 0); js.setTokens(P(c), t); }
+    return nickname(js, n);
+  }
   function addVehicle(js, mid, place, seed = Date.now(), look = "") {
     const copyPreset = look && look.startsWith("preset:") && !BUILDS.builds[mid] && vehicleSource(mid) === "copy";
     const src = copyPreset ? "copy" : look ? (BUILDS.builds[mid] ? "build" : null) : vehicleSource(mid);
@@ -1326,6 +1357,7 @@ const G6 = (() => {
     if (place !== "outside") { const g = garages(js).find((x) => x.hash === place >>> 0); if (!g || g.box < 0) throw new Error("that garage isn't in this save");
       if (ownedLinks(js).some((o) => o.spot === g.hash)) throw new Error(`${g.name} already has a car in it`); }
     if (!DANGER && ownedLinks(js).length >= 40) throw new Error("this save already has 40 vehicles, the most the phone lists (danger mode allows more)");
+    if (src === "copy" && !copyPreset && sharedItem(mid)) { if (BUILDS.builds[mid]) return buildVehicle(js, mid, place, seed, look); throw new Error(`that model's only template uses the item of ${sharedItem(mid)}, which the phone would deliver instead`); }
     if (src === "build") return buildVehicle(js, mid, place, seed, look);
     const T = TEMPLATES[mid];
     if (!T || !ITEM_OF_MODEL[mid] || CONFIG_OF_MODEL[mid] === undefined) throw new Error("no template for that car yet");
@@ -2116,6 +2148,7 @@ const G6 = (() => {
   // Stunts (savedit.stunt_edits): every stunt of each type in this save found and completed, with the unique counters.
   const STUNT_GROUPS = [[["011ee08f","01a33da4","08c932bb","0c502675","0c900c07","0e21e0eb","105e920c","125302be","13c25f39","16e21f8c","17ceb165","18823e2f","1b88834a","1fcc27aa","24f5ae57","25e2d344","2fbc25bc","2ff538ab","30f0e1b9","32417154","3504d25d","373d542f","377e2232","3c75f6cc","3f2ba53a","3f8f1b57","4166c660","41ed8b56","44dd4183","46f27850","48c74474","4a80ce4d","4b79e561","4d933cb0","52eb6f34","539f8131","54aa62be","559c7f38","55d2c2b4","58a4c853","593d7116","59595ae4","5a422dd7","5b7a79e4","5e763118","5e98869c","601d27c0","62850abd","6290d1bc","657ebfd1","691b8672","6d387e11","7118f4a5","7467d053","752a6268","75b418f5","788cb89d","78dd4c11","79bbbacb","7c7d34c6","7d8b886b","7e56e367","7f0ba314","85d18b51","88330501","8e053b2a","8ed57340","9040ae2e","9091783d","92ec799f","944b917c","958ea035","96ceebce","976ea50d","9c63a76d","9d4d1a7f","a17a84c9","a1d16713","a5aef8d8","a91d7c20","ab20f637","adfa3106","aec7c278","b0196546","b0b9812d","b31668b1","b3b0bab3","b5435cae","b60120ef","b626d016","b7a66c81","b85fd62e","ba78a15f","bd923a5b","be559d13","be61ac82","bf96c584","c4faeec7","c66fc8a4","c670813c","c6db2963","cb262fb4","ccac12a8","cf5fc9c5","d093870d","d14b81ab","d192446b","d1f3fab5","d1f68892","d4124e89","d4f5105d","d5cf9d99","d6b6df87","d935cb32","d9864cce","dc573b3e","dcc2b4ef","df13d6ac","e16e9528","e2244e3d","e24ba0d2","e98e410c","ebc5ec72","ee50908e","ef6c7c1e","f97f47ca","f9f87031","fa0ede68","fa94d6c5"], [["stuntjumps", 130]]], [["00d37f7e","2e659782","33660bdf","4b1f92f9","5fbc2528","6529959d","678823fa","74ca74bc","787ad1e0","80bedf2f","82a9d80c","83b4e4c6","9dd99902","9edfcc01","9fcfcdb7","a5b8dcbf","c3e3f933","c68b69bd","cd240fa5","d2cade3c","ed5a8256","f07b85e8","f5f2dfe7","f8008cf3","fec8e89f"], [["basejumps", 25]]], [["00f581fb","020b4d28","0213b8a7","025a1674","0344bfeb","0357a8e5","05dd9cac","0809c20f","08d436c0","09231bd7","0a47b971","0ac4d013","0af2fa79","0c13a8ff","0d96faf7","0eba434b","0f70a7e9","1129f71f","123bae9f","1723b89c","183096fe","18b1a6f8","1974a595","19f5f481","1c725b4b","1cb803c7","1ce0eb61","202d6e43","22eefdd9","23d52189","24382ad2","25019e77","2665216d","26c6218d","27b52345","28fd9ebd","2a284189","2aaa084e","2ab0c6a8","2bd33b2f","2cbc5b37","2d47c46f","2d4db59c","2dcdaca9","2df1c30e","2edbc51f","317ef7ce","320734e0","332ff582","337847bd","341a3c1a","35b31df8","3849dd79","38568a26","39221922","39b184a6","3cfdce23","3dc7522b","3f95d755","3ff345a5","40825258","41e1993b","41e70b9b","44757dac","471d5527","47206146","47d83d92","48821fc4","4ae5035f","4b9c7fd5","4f1173e1","50100729","5116b407","5116b582","51657300","51f1da72","523d21a6","53647e29","551d3097","5694f1b2","5816ea87","58cf2623","59950d80","59bca626","59d4ddb1","5c31e538","5c64ab57","5e401a88","5f9821b1","630c692b","6394c1a8","63b6cbda","643c81e5","686d7d0f","69cfd0d0","69d07a10","6bab5a75","6bcd32e7","6bfb171d","6d56f11b","6e327d08","7320d769","73f064af","742b8e43","744d5d3e","7495d600","74de4e70","76148139","767b1717","76905c13","77a71568","77b08bf5","78204b07","7ac3dff0","7aef4d19","7b0242d6","7b8de296","7bdc57ca","7be59364","7c030329","7d9cbdb3","7decaf49","7e808a37","7fe2862f","815ce5c6","81e91db5","82ba768a","82e4f979","838385b4","83f4ec0b","84d429ac","866a9e0c","868114d4","89b295d6","8a9336ac","8d977ebb","8e0d0bd2","8e6916f5","912b3d8f","93b474d6","93d47bc9","95953e01","95ae3114","973cc978","98100555","984d3e15","9a614ff8","9e2d607e","9e5cf14b","a2ee4924","a3a46531","a4c5cb84","a63c9cbe","a90176a3","a9d97c52","abaeb24c","abbc1708","ac9d92d1","aefb8ba2","af1c78ce","af5144f5","b027188a","b02e1560","b099e9cb","b0bf6723","b18664dc","b214522d","b2d352b0","b4266550","b4636c65","b65abcdc","b7bc87ce","b7c3d411","b7c47a8a","b8cca887","badb3347","bb95d6db","bc221e68","bce8b8d8","bd702c0a","be5c031b","bec111cb","bff78e0c","c02d017c","c257f96f","c275cc10","c5d926c6","c7d2f575","c8dc08fd","c96a728e","ca79e01f","caf0b658","cb0cdade","ccb3c3d9","cd300831","cd74a2d4","cf0e1445","cf858236","d1047324","d22a3a86","d37218a0","d482fd85","d56dbb7d","d62e9f2a","d70a17ed","d75e295d","d8e4c177","d92038c4","d93a081b","dcbcc23e","dd33fa48","dd7a21bf","dd92b1c5","de759e4a","de99b389","dfed72ca","e3842ff1","e3c3b1db","e41c3216","e7b926b1","eb2efa41","eb670059","ef0aedec","ef89c2af","f04e0f5c","f1e8faa4","f2756387","f3f80730","f426f69e","f4402009","f5bb8e22","f6d0e96e","f6dd8917","f6e4d4be","f7bc6981","fa30b568","fa3ff29b","fc00abce","fccf9242","fe2bd295","feef3372","ffa456e0"], [["underthebridge", 202], ["knifeflights", 40]]]];
   function doStunts(se) {
+    if (se.has("stuntjumpchallengescompleted", "stuntjumps")) se.put("stuntjumpchallengescompleted", "stuntjumps", ST_OWNER, 130);
     const uniq = {};
     for (const [hashes, counters] of STUNT_GROUPS) {
       const rows = hashes.map((h) => parseInt(h, 16) >>> 0).filter((h) => se.has("completionstate", h));
@@ -2445,9 +2478,11 @@ const G6 = (() => {
     const se = new StatEdit(js); se.put("points", q, "char" + who, v); se.put("rank", q, "char" + who, v); se.commit();
   }
   function setLevel(js, who, key, v) {
-    /* Jason's strength stops at 3: a player's Jason set to 4 got stuck there (Save Garage 1.49.0); Lucia's story sets 4. */
-    const [lk, pk, max0] = LV[key], max = key === "muscle" && who === "jason" && !DANGER ? 3 : max0; v = Math.round(Number(v));
-    if (!(v >= 0 && v <= max)) throw new Error(`level must be 0 to ${max}${max < max0 ? " for Jason (4 got a player's Jason stuck; danger mode allows it)" : ""}`);
+    /* Stored level + 1 is what the game shows. Strength 4 (shows 5/5, "buffed") is game-written for both characters (Lucia's
+       story; Jason in a game-written save after the editor set it, 6 Dec 2026). No save has cardio or focus above 3 (shows 4):
+       4 is untested, so it needs danger mode. */
+    const [lk, pk, max0] = LV[key], max = key === "muscle" ? 4 : DANGER ? 4 : max0; v = Math.round(Number(v));
+    if (!(v >= 0 && v <= max)) throw new Error(`level must be 0 to ${max}${key !== "muscle" && !DANGER ? " (4, shown as 5, is untested: danger mode allows it)" : ""}`);
     const pp = physPath(js); if (!pp) throw new Error("no ScriptCharacterPhysique in this save");
     const base = pp.concat(LV_REC[who]), old = Number(js.text(base.concat(lk)));
     if (old !== v) {
@@ -2499,7 +2534,7 @@ const G6 = (() => {
     const ents = pc.$0xdad204f6 || [];
     const who = CHARS.map(([w, label]) => { const e = ents.find((x) => parseInt(x.$0xacec22be.$data, 16) >>> 0 === joaat(w) >>> 0), a = e ? arr(e.$0x749dbb9e).map(Number) : [];
       return { key: w, label, ok: a.length === 37, meter: a[24], skills: SKILL_SLOTS.map((i) => a[i]), profile: e ? Number(e.$0x177caa16) : null }; });
-    return { chars: who, relationship: pc.$0xab1347a3, relMin: pc.$0xe32a3fbf, relMax: pc.$0x41319109, relLocked: pc.$0x5a51aa09 === true || pc.$0xa166f47a === true };
+    return { chars: who, relationship: pc.$0xab1347a3, relLevel: pc.$0x650b110b, relMin: pc.$0xe32a3fbf, relMax: pc.$0x41319109, relLocked: pc.$0x5a51aa09 === true || pc.$0xa166f47a === true };
   }
   function pcAttrPath(js, who) {
     const k = js.codeIndex(0x22a87829), pc = js.block(0x22a87829), i = (pc.$0xdad204f6 || []).findIndex((x) => parseInt(x.$0xacec22be.$data, 16) >>> 0 === joaat(who) >>> 0);
@@ -2527,6 +2562,19 @@ const G6 = (() => {
     if (!(v >= p.relMin && v <= hi)) throw new Error(`relationship must be ${p.relMin} to ${hi}${aboveCap ? "" : " at this point in the story (or use Max: 100)"}`);
     const k = js.codeIndex(0x22a87829), [kk, s, z] = js.span(["CodeSaveBlocks", k, K.WRAP, "$0x22a87829", "$0xab1347a3"]);
     js.replaceSpan(kk, s, z, enc.encode(js.text(["CodeSaveBlocks", k, K.WRAP, "$0x22a87829", "$0xab1347a3"]).includes(".") ? f32(v).toFixed(6) : String(v)));
+  }
+  /* Past the story lock: clears the locked and disabled flags and sets the score and level. Other editors' edits stuck on
+     a post-story save (user report); Save Garage's force does the same (level 4 there, 0 to 3 in Neon Tide). The caps are
+     left alone (Neon Tide lowers the cap to the score). Untested on a PS5: experimental. */
+  const REL = { score: "$0xab1347a3", cap: "$0x41319109", min: "$0xe32a3fbf", level: "$0x650b110b", locked: "$0x5a51aa09", disabled: "$0xa166f47a" };
+  function forceRelationship(js, level, score) {
+    level = Math.round(Number(level)); score = Math.round(Number(score));
+    if (!(level >= 0 && level <= 4)) throw new Error("level must be 0 to 4"); if (!(score >= 0 && score <= 100)) throw new Error("score must be 0 to 100");
+    const k = js.codeIndex(0x22a87829), P = (key) => ["CodeSaveBlocks", k, K.WRAP, "$0x22a87829", key];
+    const put = (key, v) => { const old = js.text(P(key)); const [kk, s0, z] = js.span(P(key)); js.replaceSpan(kk, s0, z, enc.encode(typeof v === "boolean" ? String(v) : old.includes(".") ? f32(v).toFixed(6) : String(v))); };
+    const before = playerInfo(js);
+    put(REL.locked, false); put(REL.disabled, false); put(REL.level, level); put(REL.score, score);
+    return { before, after: playerInfo(js) };
   }
   // Guns (guns.py, gundata.py): a gun the character doesn't have, written the way the game writes a gun it gives you:
   // a weapons-list row under the weapon container, its _001 kit and default parts in the main list, OwnedWeaponsHistory,
@@ -2797,7 +2845,8 @@ const G6 = (() => {
     let wr = -1; for (let r = 0; r < v.n(); r++) if (v.item(r) === joaat("wardrobe") >>> 0 && v.slot(r) === joaat("slotid_wardrobe") >>> 0) wr = r;
     if (wr < 0) throw new Error("wardrobe row not found");
     const pidx = v.parentIndex(v.guid(wr)), have = new Set(cols[2].map((x) => Number(x) >>> 0));
-    const want = WARDROBE.garments.filter((g) => { const l = garmentLabel(g[0]); return l.who === who && !have.has(g[0] >>> 0) && (Array.isArray(group) ? group.includes(g[0] >>> 0) : group === "all" ? DANGER || !LUX_WATCH.test(g[2] || "") : l.group === group); });
+    const U = unlockStates(js), gone = (h) => { const x = U.get(h >>> 0); return !!x && (x.state === 14 || x.state === 15); };
+    const want = WARDROBE.garments.filter((g) => !gone(g[0])).filter((g) => { const l = garmentLabel(g[0]); return l.who === who && !have.has(g[0] >>> 0) && (Array.isArray(group) ? group.includes(g[0] >>> 0) : group === "all" ? DANGER || !LUX_WATCH.test(g[2] || "") : l.group === group); });
     if (v.itemCount() + want.length > itemCap()) throw new Error(`that's ${want.length} garments, more than this inventory has room for (${ITEM_CAP.toLocaleString("en-US")} items, the most loaded on a PS5 so far); add one group at a time`);
     for (const g of want) {
       const row = cols[0].length;
@@ -3216,7 +3265,7 @@ const G6 = (() => {
     new DataView(res.buffer).setBigUint64(w.sizeAt, BigInt(out.length), true);
     return res;
   }
-  return { SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
+  return { NICK, nickname, setNickname, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
