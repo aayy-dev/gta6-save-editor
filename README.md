@@ -126,6 +126,7 @@ code or data from this repository, please tell them about this credit requiremen
 - **Fixes and additions from Save Garage 1.50.0–1.51.0 (NotHGM) and others' PS5 findings:**
   - **Save file ending:** saves now always end the way the game writes them, with 2 to 17 zero bytes after the data. Before, about one edit in sixteen ended with none, which a player reported as unreadable.
   - **Trackers:** cars this editor adds carry no tracker, and a **Remove tracker** button takes one off a car already in a save (word and row), so a mod shop works on it (PS5-tested by someasshole and Save Garage).
+  - **Dirt:** cars this editor adds start clean, and **Wash** (one car) and **Wash all** set the dirt a save holds to 0. A save holds dirt only for cars you've driven; for the rest the game picks a random amount each time it spawns the car, and Wash writes a clean value it may later drop. Found from a PC autosave; not tested in game.
   - **Police and emergency looks:** the game's Law & Order cars (Enforcer Coquette and Valiant Tempesta, both PS5-tested; Alpha Bison) and 18 police, ambulance and fire configurations, 5 of them slicktops ('19 Buffalo slicktop PS5-tested), written as Save Garage writes them.
   - **Story clothes:** Add all now leaves out 147 story garments and the 26 luxury watches hideouts give (button to add them anyway).
   - **Outfits:** pieces that make the game hide a saved outfit (Jason's sports gloves, hiking boots and green vest; Lucia's military vest and work boots) are left out when filling a slot.

@@ -1178,7 +1178,7 @@ const G6 = (() => {
     at += 8;
     for (const v of [0xffffffff, footer, 0]) { put(at, v); at += 4; }
     put(0, b.length);
-    return b;
+    return withDirt(b, 0);
   }
   /* Neon Tide's way (0.6.14, the release the user runs). Special vehicles (military, emergency, police, aircraft, the
      Marshall monster truck, every build not yet seen working on a PS5, every model with tuning rows) and every version
@@ -1188,7 +1188,8 @@ const G6 = (() => {
      all twelve vehicles it added to that save, byte for byte: a serial of the car's own, joaat("neontide:<model>:<record
      id in hex>"); the record number (bytes 24-25) the record id's halves XORed; VehicleBitSets 48; no owner; the street
      car's radio and parent; the trackers of BUILDS.omitParts left out of the part list; and the rows of `ntRows` under
-     the car. Normal cars keep the game-style values below, which passed PS5 tests. */
+     the car. Normal cars keep the game-style values below, which passed PS5 tests. Since 6 Dec 2026 every built record
+     also carries a clean dirt section (withDirt), 24 bytes Neon Tide doesn't write and no PS5 test has covered yet. */
   const isSpecialKind = (mid) => { const B = BUILDS.builds[mid]; return !!B && (B.air || mid === "marshall" || /^(military|emergency|police|service)$/i.test(B.cls || "")); };
   const isSpecialBuild = (mid) => { const B = BUILDS.builds[mid]; return !!B && (!B.sure || isSpecialKind(mid) || !!(BUILDS.modrows || {})[mid]); };
   /* Parts Neon Tide 0.6.14 leaves out of every record it builds (trackers; its function at file offset 0x3ffa4), two
@@ -1309,6 +1310,47 @@ const G6 = (() => {
     if (dv.getUint32(0, true) === raw.length) nd.setUint32(0, nb.length, true);
     return nb; }
   function rawOf(js, n) { const L = js.block(K.VEH_BLOCK).$0x74b31be3; if (!L || !L[n]) throw new Error("no such vehicle"); return { L, raw: Uint8Array.from(arr(L[n].$0x08ccb621), (x) => x & 255) }; }
+  /* Dirt: record section 6 (found 6 Dec 2026 in the PC autosave the game wrote after the 12:03 test): dirt colour (ARGB),
+     dirt definition (DEFAULT_VEH_DIRT_DEFINITION 947ec73d, sometimes 0) and dirt level (float, 0 clean to 1). The game
+     writes it for a car it has driven; a parked car it hasn't gets none, and the game then rolls a level from the model's
+     dirtLevelMin..dirtLevelMax when it spawns the car (the Tempesta's range is 0 to 0.55: a police Tempesta built without
+     it came out grimy). With definition 0 the third word is not a level (seen: 0x8e, -0.9995, a denormal; the user's
+     Contender went from definition 0 to 947ec73d and 0.4 once driven), so that form counts as no dirt saved. Records
+     copied from other saves carry that save's dirt (the Vitello template's is 0.92). So every car the editor adds gets a
+     clean section 6 with the definition set, and Wash does the same for a car in the save. Whether the game keeps a
+     section 6 on a car it hasn't driven when it saves is not known (it dropped the fuel section 5 from the 12:03 cars).
+     Not tested on a PS5: records in the shape 1,5,6,7 (the tested ones were 1,5,7; the game's own are 1,7 or 1 to 9). */
+  const DIRT_DEF = 0x947ec73d;
+  function recordSections(raw) {
+    const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength), out = []; let p = 0x1a;
+    while (p + 12 <= raw.length) { const id = dv.getUint32(p, true), size = dv.getUint32(p + 4, true);
+      if (id === 0xffffffff) { out.push({ id, at: p, end: true }); break; }
+      if (p + 12 + size > raw.length) break; out.push({ id, size, at: p }); p += 12 + size; }
+    return out; }
+  function recordDirt(raw) { const s = recordSections(raw).find((x) => x.id === 6 && x.size >= 12); if (!s) return null;
+    const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength), def = dv.getUint32(s.at + 16, true), lv = dv.getFloat32(s.at + 20, true), saved = def !== 0 && lv >= 0 && lv <= 1;
+    return { colour: dv.getUint32(s.at + 12, true), def, saved, level: saved ? lv : null }; }
+  function withDirt(raw, level = 0) {
+    const S = recordSections(raw), s = S.find((x) => x.id === 6 && x.size >= 12);
+    if (s) { const dv0 = new DataView(raw.buffer, raw.byteOffset, raw.byteLength), def = dv0.getUint32(s.at + 16, true); if (def !== 0 && dv0.getFloat32(s.at + 20, true) === level) return raw;
+      const nb = raw.slice(), nd = new DataView(nb.buffer); if (def === 0) nd.setUint32(s.at + 16, DIRT_DEF, true); nd.setFloat32(s.at + 20, level, true); return nb; }
+    const next = S.find((x) => x.end || x.id > 6); if (!next) return raw;
+    const ins = new Uint8Array(24), d = new DataView(ins.buffer); [6, 12, 0, 0xffffffff, DIRT_DEF].forEach((v, i) => d.setUint32(4 * i, v >>> 0, true)); d.setFloat32(20, level, true);
+    const nb = new Uint8Array(raw.length + 24); nb.set(raw.subarray(0, next.at)); nb.set(ins, next.at); nb.set(raw.subarray(next.at), next.at + 24);
+    if (new DataView(raw.buffer, raw.byteOffset, raw.byteLength).getUint32(0, true) === raw.length) new DataView(nb.buffer).setUint32(0, nb.length, true);
+    return nb; }
+  function vehicleDirt(js, n) { return recordDirt(rawOf(js, n).raw); }
+  function washVehicle(js, n) { const { raw } = rawOf(js, n), before = recordDirt(raw), nb = withDirt(raw, 0);
+    if (nb === raw) throw new Error("this car is already clean"); writeRecord(js, n, nb); return { before: before && before.saved ? before.level : null }; }
+  /* Wash all: every vehicle record in the save. washed = had dirt saved; written = had none saved (a clean one is written). */
+  function washAll(js) { let washed = 0, written = 0, clean = 0, failed = 0;
+    const N = (js.block(K.VEH_BLOCK).$0x74b31be3 || []).length;
+    for (let n = 0; n < N; n++) { try { const { raw } = rawOf(js, n), d = recordDirt(raw), nb = withDirt(raw, 0); if (nb === raw) { clean++; continue; }
+      writeRecord(js, n, nb); if (d && d.saved) washed++; else written++; } catch (e) { failed++; } }
+    return { washed, written, clean, failed }; }
+  function dirtSummary(js) { let dirty = 0, unsaved = 0, clean = 0; const N = ((js.block(K.VEH_BLOCK) || {}).$0x74b31be3 || []).length;
+    for (let n = 0; n < N; n++) { try { const d = recordDirt(rawOf(js, n).raw); if (!d || !d.saved) unsaved++; else if (d.level > 0) dirty++; else clean++; } catch (e) {} }
+    return { dirty, unsaved, clean }; }
   function currentPaintJob(js, n) { const v = vehicles(js)[n]; if (!v || !v.car) return null; const all = paintJobs(v.car.id); if (!all.length) return null;
     const { raw } = rawOf(js, n), ps = new Set(recordParts(raw)); return { list: all, current: all.find((p) => ps.has(p.id)) || null }; }
   function writeRecord(js, n, nb) {
@@ -1576,7 +1618,7 @@ const G6 = (() => {
     while (!id || ids.has(id)) id = (id + 0x9e3779b9) >>> 0;
     if (place !== "outside") { const g = garages(js).find((x) => x.hash === place >>> 0); if (!g || g.box < 0) throw new Error("that garage isn't in this save");
       if (ownedLinks(js).some((o) => o.spot === g.hash)) throw new Error(`${g.name} already has a car in it`); }
-    const bytes0 = Uint8Array.from(atob(T.b), (c) => c.charCodeAt(0)), bytes = withoutTrackers(bytes0);
+    const bytes0 = Uint8Array.from(atob(T.b), (c) => c.charCodeAt(0)), bytes = withDirt(withoutTrackers(bytes0), 0);
     const text = `{"$0x1b60404d":${id},"$0x68c27e33":${T.k},"$0x5405a4f4":${bytes === bytes0 ? T.u : crc32(bytes)},"$0x08ccb621":{"$content":"char_array","$data":[${Array.from(bytes).join(",")}]}}`;
     appendToList(js, ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3"], text);
     const n = js.block(K.VEH_BLOCK).$0x74b31be3.length - 1, v = vehicles(js)[n];
@@ -1838,7 +1880,7 @@ const G6 = (() => {
     let cleared = 0, hadWear = false; try { const r0 = resetVehicleParts(js, n, true); cleared = r0.removed; hadWear = r0.hadWear; } catch (e) {}
     const list = js.block(K.VEH_BLOCK).$0x74b31be3, rec = list[n], old = Uint8Array.from(arr(rec.$0x08ccb621), (x) => x & 255);
     const footer = old.length >= 12 ? new DataView(old.buffer).getUint32(old.length - 8, true) : 0, plate = v.plate.length === 8 ? v.plate : (v.plate.trim() || "VC1  000").padEnd(8, " ");
-    let bytes = fromRec ? fromRec.bytes : src === "copy" ? withoutTrackers(Uint8Array.from(atob(T.b), (c) => c.charCodeAt(0))) : buildRecord(B.spec, B.hash, B.parts.filter((p) => p >>> 0 !== BUILDS.omit >>> 0), plate, footer, (old.length > 26 && new DataView(old.buffer).getUint16(24, true)) || recordNumber(rec.$0x1b60404d >>> 0));
+    let bytes = fromRec ? fromRec.bytes : src === "copy" ? withDirt(withoutTrackers(Uint8Array.from(atob(T.b), (c) => c.charCodeAt(0))), 0) : buildRecord(B.spec, B.hash, B.parts.filter((p) => p >>> 0 !== BUILDS.omit >>> 0), plate, footer, (old.length > 26 && new DataView(old.buffer).getUint16(24, true)) || recordNumber(rec.$0x1b60404d >>> 0));
     const base = ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3", n];
     const text = `{"$0x1b60404d":${rec.$0x1b60404d},"$0x68c27e33":1,"$0x5405a4f4":${crc32(bytes)},"$0x08ccb621":{"$content":"char_array","$data":[${Array.from(bytes).join(",")}]}}`;
     let [kk, a, z] = js.span(base); js.replaceSpan(kk, a, z, enc.encode(text));
@@ -3645,7 +3687,7 @@ const G6 = (() => {
     new DataView(res.buffer).setBigUint64(w.sizeAt, BigInt(out.length), true);
     return res;
   }
-  return { NICK, collab1010, give1010, itemClash, addSafe, nickname, setNickname, ganadoState, restoreGanado, removeVehicle, setVehicleNames, realName, nameVehicles, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; }, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment,
+  return { NICK, vehicleDirt, washVehicle, washAll, dirtSummary, collab1010, give1010, itemClash, addSafe, nickname, setNickname, ganadoState, restoreGanado, removeVehicle, setVehicleNames, realName, nameVehicles, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; }, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment,
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
