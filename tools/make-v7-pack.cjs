@@ -43,6 +43,7 @@ const TESTS = [
     const [title, fn] = TESTS[s], slot = `SARC000${s}`, dir = `sdimg_SAVEDATA${slot}`;
     const js = new G6.Jsav(base.slice()), notes = fn(js), data = js.toBytes(); G6.verify(data);
     const se = out.find((e) => e.name === `${dir}/${slot}`), ce = out.find((e) => e.name === `${dir}/chives.dat`), sfo = out.find((e) => e.name === `${dir}/sce_sys/param.sfo`);
+    if (!se || !ce || !sfo) throw new Error(`${dir} missing in the zip`);
     se.data = data; ce.data = await G6.encryptIntoChives(keys, P.relabelChives(ce.data, title, 100), data); sfo.data = P.setSfoString(sfo.data, "SUBTITLE", title);
     md.push(`## ${slot}: ${title}`, ...notes.map((n) => `- ${n}`), ""); console.log(slot, title, "|", notes.join("; "));
   }

@@ -1187,9 +1187,11 @@ const G6 = (() => {
     if (T && T.b && ITEM_OF_MODEL[mid] && CONFIG_OF_MODEL[mid] !== undefined) return "copy";
     return BUILDS.builds[mid] ? "build" : null;
   }
+  /* Whether adding m writes an item no other model uses (see addVehicle and buildVehicle). */
+  function addSafe(m) { const B = BUILDS.builds[m]; if (B && B.air) return true; if (vehicleSource(m) === "copy") return !sharedItem(m) || (!!B && !itemClash(m, B.item >>> 0)); return !B || !itemClash(m, B.item >>> 0); }
   function addableCars() {
     const ids = new Set(Object.keys(TEMPLATES).concat(Object.keys(BUILDS.builds)));
-    return [...ids].filter(vehicleSource).filter((m) => !(vehicleSource(m) === "copy" && !BUILDS.builds[m] && sharedItem(m))).map((m) => { const B = BUILDS.builds[m], src = vehicleSource(m);
+    return [...ids].filter(vehicleSource).filter((m) => addSafe(m)).map((m) => { const B = BUILDS.builds[m], src = vehicleSource(m);
       return { id: m, name: (TEMPLATES[m] && TEMPLATES[m].name) || (car(joaat(m)) || B || { name: m }).name, source: src,
         air: !!(B && B.air), tested: src === "copy" || !!(B && B.sure), versions: versions(m), cls: B ? B.cls : (car(joaat(m)) || {}).cls || "" }; })
       .sort((a, b) => a.name.localeCompare(b.name)); }
@@ -1294,8 +1296,8 @@ const G6 = (() => {
       if (!spare) throw new Error("no spare vehicle id is left in this save for an aircraft");
       item = spare[1].item >>> 0;
       const ped = js.block(K.PED_BLOCK)[K.PEDS][0][OWNED], flying = arr(ped.$0xb3d46c50).filter((x) => x >>> 0 === BUILDS.nickFlying).length;
-      nick1 = BUILDS.nickFlying; nick2 = BUILDS.nick.length ? BUILDS.nick[flying % BUILDS.nick.length][1] : 0;
-    } else if (items.has(item)) throw new Error(`this save already lists a ${B.name}`);
+      nick1 = BUILDS.nickFlying; nick2 = NICK.second[flying % NICK.second.length][0] | 0;
+    } else { const clash = itemClash(mid, item); if (clash) throw new Error(`this build uses the item of ${clash}, which the phone would deliver instead`); }
     const ids = new Set(list.map((x) => x.$0x1b60404d >>> 0));
     let id = joaat(`build:${mid}:${seed}`) >>> 0;
     while (!id || ids.has(id)) id = (id + 0x9e3779b9) >>> 0;
@@ -1322,8 +1324,9 @@ const G6 = (() => {
      so for a ground car only another ground model counts; an aircraft whose copied template borrows an item is built
      instead, which also gives it the nickname (a copied Mallard came up as "61 Sungrazer" and wasn't delivered). */
   const isAir = (m) => !!((BUILDS.builds[m] || {}).air || /plane|heli|aircraft/i.test(((BUILDS.builds[m] || car(joaat(m)) || {}).cls) || ""));
-  function sharedItem(mid) {
-    const it = ITEM_OF_MODEL[mid]; if (it === undefined) return "";
+  function sharedItem(mid) { return ITEM_OF_MODEL[mid] === undefined ? "" : itemClash(mid, ITEM_OF_MODEL[mid]); }
+  /* Another model (ground models only, unless mid is an aircraft) whose template or build has this owned-list item. */
+  function itemClash(mid, it) {
     const counts = (m) => m !== mid && (isAir(mid) || !isAir(m));
     for (const [m, T] of Object.entries(TEMPLATES)) if (counts(m) && T.item !== undefined && T.item >>> 0 === it >>> 0) return T.name || (car(joaat(m)) || {}).name || m;
     for (const [m, B] of Object.entries(BUILDS.builds)) if (counts(m) && B.item >>> 0 === it >>> 0) return B.name || m;
@@ -1345,7 +1348,7 @@ const G6 = (() => {
     const link = ownedLinks(js).find((o) => o.id === v.id); if (!link) throw new Error("only a registered car has a nickname");
     const k = js.codeIndex(K.PED_BLOCK), P = (c) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, link.rec, "$0x6ebbccb1", c, "$data"];
     for (const [c, val] of [["$0xb3d46c50", first], ["$0xa5a2cfed", second]]) { const t = js.tokens(P(c)); if (t[link.i] === undefined) throw new Error("this car's owned-list row has no nickname column");
-      t[link.i] = String(t[link.i].startsWith("-") ? Number(val) | 0 : Number(val) >>> 0); js.setTokens(P(c), t); }
+      t[link.i] = String(Number(val) | 0); js.setTokens(P(c), t); } // signed, as the game writes these columns
     return nickname(js, n);
   }
   function addVehicle(js, mid, place, seed = Date.now(), look = "") {
@@ -1357,7 +1360,7 @@ const G6 = (() => {
     if (place !== "outside") { const g = garages(js).find((x) => x.hash === place >>> 0); if (!g || g.box < 0) throw new Error("that garage isn't in this save");
       if (ownedLinks(js).some((o) => o.spot === g.hash)) throw new Error(`${g.name} already has a car in it`); }
     if (!DANGER && ownedLinks(js).length >= 40) throw new Error("this save already has 40 vehicles, the most the phone lists (danger mode allows more)");
-    if (src === "copy" && !copyPreset && sharedItem(mid)) { if (BUILDS.builds[mid]) return buildVehicle(js, mid, place, seed, look); throw new Error(`that model's only template uses the item of ${sharedItem(mid)}, which the phone would deliver instead`); }
+    if (src === "copy" && !copyPreset && sharedItem(mid)) { if (BUILDS.builds[mid] && !itemClash(mid, BUILDS.builds[mid].item >>> 0)) return buildVehicle(js, mid, place, seed, look); throw new Error(`that model's item is also ${sharedItem(mid)}'s, which the phone would deliver instead`); }
     if (src === "build") return buildVehicle(js, mid, place, seed, look);
     const T = TEMPLATES[mid];
     if (!T || !ITEM_OF_MODEL[mid] || CONFIG_OF_MODEL[mid] === undefined) throw new Error("no template for that car yet");
@@ -1504,7 +1507,7 @@ const G6 = (() => {
     const V = vehicles(js), v = V[n]; if (!v) throw new Error("that vehicle isn't in this save");
     const link = ownedLinks(js).find((o) => o.id === v.id); if (!link) throw new Error("only a registered car can be replaced");
     // look "record:<m>": copy another saved vehicle's own record (exact look, plate and parts), e.g. a car the game kept
-    let fromRec = null;
+    let fromRec = null; const wantVersion = !!look && !look.startsWith("record:");
     if (look && look.startsWith("record:")) { const m = Number(look.slice(7)), w = V[m]; if (!w || m === n) throw new Error("pick another saved vehicle to copy");
       fromRec = { m, bytes: Uint8Array.from(arr(js.block(K.VEH_BLOCK).$0x74b31be3[m].$0x08ccb621), (x) => x & 255) };
       const amb = ambientOf(js, w.id), own = ownedLinks(js).find((o) => o.id === w.id);
@@ -1518,10 +1521,11 @@ const G6 = (() => {
       else if (look.startsWith("special:")) { const sp = (BUILDS.specials || []).find((x) => x.model === mid && x.preset >>> 0 === Number(look.slice(8)) >>> 0); if (!sp) throw new Error("unknown special version"); B = { ...B, parts: sp.parts }; preset = sp.preset >>> 0; vname = sp.name || ""; }
       else throw new Error("that version can be added as a new vehicle, not swapped in");
       src = "build"; }
-    if (v.car && v.car.id === mid && !fromRec && !look) throw new Error("it's already that car"); // another version of the same model is fine
+    if (v.car && v.car.id === mid && !fromRec && !wantVersion) throw new Error("it's already that car"); // another version of the same model is fine
     if (fromRec) { preset = fromRec.preset; const pv = (BUILDS.presets || {})[hex8(preset).slice(2)]; vname = pv ? pv[1] : ""; }
     const item = src === "copy" ? ITEM_OF_MODEL[mid] >>> 0 : B.item >>> 0, cfg = src === "copy" ? CONFIG_OF_MODEL[mid] | 0 : B.config | 0;
     if (B && B.air) throw new Error("aircraft can't replace a car");
+    if (!fromRec) { const clash = itemClash(mid, item); if (clash) throw new Error(`that would write the item of ${clash}, which the phone would deliver instead`); }
     let cleared = 0, hadWear = false; try { const r0 = resetVehicleParts(js, n, true); cleared = r0.removed; hadWear = r0.hadWear; } catch (e) {}
     const list = js.block(K.VEH_BLOCK).$0x74b31be3, rec = list[n], old = Uint8Array.from(arr(rec.$0x08ccb621), (x) => x & 255);
     const footer = old.length >= 12 ? new DataView(old.buffer).getUint32(old.length - 8, true) : 0, plate = v.plate.length === 8 ? v.plate : (v.plate.trim() || "VC1  000").padEnd(8, " ");
@@ -2464,7 +2468,7 @@ const G6 = (() => {
       const e = ents.find((x) => x.$0xacec22be && parseInt(x.$0xacec22be.$data, 16) >>> 0 === joaat(who) >>> 0), a = e ? arr(e.$0x749dbb9e) : [];
       const caps = CAPS.map(([q, l], i) => ({ key: q, label: l, value: a[i] == null ? null : Number(a[i]), ok: a.length >= 34 && se.has("points", q, "char" + who) && se.has("rank", q, "char" + who) }));
       const rec = pp ? getAt(js.doc(), pp.concat(LV_REC[who])) : null;
-      const levels = Object.entries(LV).map(([k, [lk, , max, l]]) => ({ key: k, label: l, value: rec ? rec[lk] : null, max, ok: !!rec && se.has("currentlevel", k, "char" + who) }));
+      const levels = Object.entries(LV).map(([k, [lk, , max0, l]]) => ({ key: k, label: l, value: rec ? rec[lk] : null, max: k === "muscle" ? 4 : DANGER ? 4 : max0, ok: !!rec && se.has("currentlevel", k, "char" + who) }));
       return { key: who, label, caps, levels };
     });
   }
@@ -3265,7 +3269,7 @@ const G6 = (() => {
     new DataView(res.buffer).setBigUint64(w.sizeAt, BigInt(out.length), true);
     return res;
   }
-  return { NICK, nickname, setNickname, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
+  return { NICK, itemClash, addSafe, nickname, setNickname, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; },
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;

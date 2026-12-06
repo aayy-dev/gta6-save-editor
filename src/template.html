@@ -999,7 +999,7 @@ async function load(files) {
     if (URL.revokeObjectURL) Object.values(S.icons || {}).forEach((u) => URL.revokeObjectURL(u));
     S.icons = {};
     if (URL.createObjectURL) entries.forEach((e) => { if (/icon0\.png$/i.test(e.name)) S.icons[folder(e.name)] = URL.createObjectURL(new Blob([e.data], { type: "image/png" })); });
-    Object.assign(S, { entries, zip: zip || (list.length > 1 ? `${list.length} loose files` : list[0].name), work: {}, log: [], rec: 0, preview: null, hits: [], plates: {} });
+    Object.assign(S, { entries, zip: zip || (list.length > 1 ? `${list.length} loose files` : list[0].name), work: {}, log: [], rec: 0, preview: null, hits: [], plates: {}, savedAt: null, savedRev: undefined });
     const js = entries.filter((e) => e.kind === "jsav");
     // With more than one save, nothing is edited until the user picks one; the autosave is never picked for them.
     const slots = js.filter((e) => !isAuto(e.name));
@@ -1036,7 +1036,7 @@ const isBusy = () => !$("#busy").hidden || !!document.querySelector("dialog[open
 /* A car picked on screen, by its record key and model, so a replayed edit finds the same car even after cars before it
    were added or removed, and fails (instead of hitting another car) when that car is gone. */
 /* The change that added a vehicle in this session (its ID), so the car can be deleted by undoing just that change. */
-function addedBy(id) { return S.log.find((l) => l.file === S.file && l.meta && l.meta.ids && l.meta.ids.includes(id)); }
+function addedBy(id) { return S.log.find((l) => l.file === S.file && l.before && l.meta && l.meta.ids && l.meta.ids.includes(id)); }
 function carRef(js, n) { const v = G6.vehicles(js)[n]; if (!v) throw new Error("that vehicle isn't in this save"); return { id: v.id, model: v.modelHash, label: (v.car && v.car.name) || `vehicle ${n + 1}` }; }
 function carAt(js, r) { const k = G6.vehicles(js).findIndex((v) => v.id === r.id && v.modelHash === r.model); if (k < 0) throw new Error(`${r.label} is no longer in this save`); return k; }
 /* Undoes a set of changes (one change, or a whole section). For each save involved, the save goes back to just
@@ -1061,6 +1061,7 @@ function undoMany(list, label) {
     }
     w.dirty = S.log.some((l) => l.file === f);
   }
+  S.rev = (S.rev || 0) + 1;
   render();
   note(`Undid ${label || [...targets][0].text}${failed.length ? `. ${failed.length} later change${failed.length === 1 ? "" : "s"} no longer fit and ${failed.length === 1 ? "was" : "were"} dropped: ${failed.join("; ")}` : ""}`, failed.length ? "bad" : "good");
 }
@@ -1100,6 +1101,7 @@ function editNow(name, fn, opts = {}) {
     if (o.buf === snap.buf) { note(text, ""); if (opts.render !== false) render(); return; } // nothing changed: say so, but it isn't an edit
     if (w.type === "jsav") G6.verify(o.toBytes());
     w.dirty = true;
+    S.rev = (S.rev || 0) + 1;
     S.log.push({ file: name, text: (opts.prefix || "") + text, prefix: opts.prefix || "", fn, guids, before: snap, cat: opts.cat || catOf(), meta: opts.meta, time: new Date() });
     trimUndo();
     note(text, "good");
@@ -1465,7 +1467,7 @@ function toolsCard(js) {
 /* Criminal profile tiers. Names from the game's text (Save Garage's notes); the boundaries are provisional 25-point tiers
    that fit every value read in game so far (0, +4, +9 Professional; -25, -27 Hardened; -56.7, -59.8 Violent). */
 const PROFILE_TIERS = [["Professional", -25, 0.25], ["Hardened", -50, -25], ["Violent", -75, -50], ["Psycho", -100, -75], ["Irredeemable", -100, -100]];
-const profileTier = (v) => (v >= -25 ? 0 : v >= -50 ? 1 : v >= -75 ? 2 : v > -100 ? 3 : 4);
+const profileTier = (v) => (v > -25 ? 0 : v > -50 ? 1 : v > -75 ? 2 : v > -100 ? 3 : 4);
 function profileBox(who, v) {
   v = Number(v); const t = profileTier(v), [name, lo, hi] = PROFILE_TIERS[t];
   const edge = t === 0 ? `${(v - lo).toFixed(1)} above Hardened` : t === 4 ? "the bottom" : `${(hi - v).toFixed(1)} below ${PROFILE_TIERS[t - 1][0]} · ${(v - lo).toFixed(1)} above ${PROFILE_TIERS[t + 1][0]}`;
@@ -1481,7 +1483,8 @@ let NICK_OPTS = null;
 function nickOpts(main, other, cur) {
   if (!NICK_OPTS) { const o = (L) => L.map(([h, w]) => `<option value="${h >>> 0}">${esc(w)}</option>`).join(""); NICK_OPTS = { first: o(G6.NICK.first), second: o(G6.NICK.second) }; }
   const sel = (h) => (h ? ` value="${h}"` : "");
-  return `<option value="0">(no word)</option><optgroup label="${main === "first" ? "First words" : "Second words"}">${NICK_OPTS[main]}</optgroup><optgroup label="${main === "first" ? "Second words" : "First words"}">${NICK_OPTS[other]}</optgroup>`.replace(cur ? `value="${cur}">` : "\u0000", cur ? `value="${cur}" selected>` : "");
+  const known = !cur || G6.NICK.first.some((x) => x[0] >>> 0 === cur >>> 0) || G6.NICK.second.some((x) => x[0] >>> 0 === cur >>> 0);
+  return `${known ? "" : `<option value="${cur >>> 0}" selected>(keep current: 0x${(cur >>> 0).toString(16).padStart(8, "0")})</option>`}<option value="0">(no word)</option><optgroup label="${main === "first" ? "First words" : "Second words"}">${NICK_OPTS[main]}</optgroup><optgroup label="${main === "first" ? "Second words" : "First words"}">${NICK_OPTS[other]}</optgroup>`.replace(cur && known ? `value="${cur >>> 0}">` : "\u0000", cur && known ? `value="${cur >>> 0}" selected>` : "");
 }
 function nickRow(js, v) {
   let nk = null; try { nk = G6.nickname(js, v.n); } catch (e) {} if (!nk) return "";
@@ -1495,7 +1498,7 @@ function pPeople(js) {
   const playing = L && L.character === c.key, other = L && L.character ? (L.character === "lucia" ? "Lucia" : "Jason") : "the other character";
   return playing ? `<tr><td>Current health <span class="dim" title="How full the health bar is right now; the game itself writes up to 250 (overpowered health)">ⓘ</span></td><td class="num">${Math.round(Number(w.health) || 0)}</td><td><button class="btn small" type="button" data-act="health250"${Number(w.health) >= 250 ? " disabled" : ""}>${Number(w.health) >= 250 ? "✓ 250" : "Set 250"}</button></td></tr>`
     : `<tr><td colspan="3" class="dim" style="font-size:13px">Current health is only stored for the character the save was made as (${other}).</td></tr>`; })()}</tbody></table>
-<table style="margin-top:12px"><thead><tr><th>Level</th><th class="num">Now</th><th>${maxCatBtn(js, c.key, "levels")}</th></tr></thead><tbody>${c.levels.map((x) => `<tr><td>${x.label}</td><td class="num">${x.value == null ? "—" : x.value + 1} / ${x.max + 1}</td><td>${x.ok ? `<select data-act="level" data-who="${c.key}" data-key="${x.key}" aria-label="${x.label} level">${opt(x.max, x.value)}</select>` : ""}</td></tr>`).join("")}</tbody></table><p class="hint">Levels count from 1, as in game; 5 is the "buffed" top level.${DANGER() ? " Cardio and focus at 5 are untested: no game-written save has them." : " Cardio and focus at 5 aren't in any game-written save yet: danger mode allows them."}</p>
+<table style="margin-top:12px"><thead><tr><th>Level</th><th class="num">Now</th><th>${maxCatBtn(js, c.key, "levels")}</th></tr></thead><tbody>${c.levels.map((x) => `<tr><td>${x.label}</td><td class="num">${x.value == null ? "—" : x.value + 1} / ${x.max + 1}</td><td>${x.ok ? `<select data-act="level" data-who="${c.key}" data-key="${x.key}" aria-label="${x.label} level">${opt(Math.max(x.max, Number(x.value) || 0), x.value)}</select>` : ""}</td></tr>`).join("")}</tbody></table><p class="hint">Levels count from 1, as in game; 5 is the "buffed" top level.${DANGER() ? " Cardio and focus at 5 are untested: no game-written save has them." : " Cardio and focus at 5 aren't in any game-written save yet: danger mode allows them."}</p>
 ${p && p.ok ? `<div class="row" style="margin-top:12px"><button class="btn small" type="button" data-act="meter" data-who="${c.key}"${p.meter >= 100 ? " disabled" : ""}>Special meter ${p.meter} → 100</button><button class="btn small" type="button" data-act="skills" data-who="${c.key}"${Math.min(...p.skills) >= 99 ? " disabled" : ""}>Skills ${Math.min(...p.skills)} → 99</button></div>
 ${(() => { const v = G6.vestState(js, c.key); return v === "can_add" ? `<button class="btn small" type="button" data-act="vest" data-who="${c.key}">Put on vest (150 armor)</button>` : v === "no_vest" ? '<span class="dim">No armour vest in the wardrobe yet.</span>' : ""; })()}
 ${profileBox(c.key, p.profile)}` : ""}</section>`; };
@@ -2028,7 +2031,7 @@ function maxCharsPlan(js) {
   let ch = [], pl = null, w = {}, L = null; try { ch = G6.characters(js); } catch (e) {} try { pl = G6.playerInfo(js); } catch (e) {} try { w = G6.world(js); } catch (e) {} try { L = G6.location(js); } catch (e) {}
   for (const c of ch) {
     for (const x of c.caps) if (x.ok && x.value < 100) out.push([`${nm(c.key)} ${x.label.toLowerCase()} bar`, (j) => G6.setCapacity(j, c.key, x.key, 100), c.key, "bars"]);
-    for (const x of c.levels) { const top = x.key === "muscle" && c.key === "jason" && !DANGER() ? Math.min(x.max, 3) : x.max; if (x.ok && x.value < top) out.push([`${nm(c.key)} ${x.label.toLowerCase()} level`, (j) => G6.setLevel(j, c.key, x.key, top), c.key, "levels"]); }
+    for (const x of c.levels) { const top = x.max; if (x.ok && x.value < top) out.push([`${nm(c.key)} ${x.label.toLowerCase()} level`, (j) => G6.setLevel(j, c.key, x.key, top), c.key, "levels"]); }
     const p = pl && pl.ok !== false && pl.chars && pl.chars.find((y) => y.key === c.key);
     if (p && p.ok) { if (p.meter < 100) out.push([`${nm(c.key)} special meter`, (j) => G6.fillMeter(j, c.key)]); if (Math.min(...p.skills) < 99) out.push([`${nm(c.key)} skills`, (j) => G6.setSkills(j, c.key, 99)]); }
     let v = null; try { v = G6.vestState(js, c.key); } catch (e) {} if (v === "can_add") out.push([`${nm(c.key)} vest`, (j) => G6.addVest(j, c.key)]);
@@ -2175,11 +2178,18 @@ addEventListener("scroll", () => { if (S.view !== "all" || spyRaf) return; spyRa
 addEventListener("hashchange", () => { route(); render(); if (S.view === "all" && S.jump) jumpTo(S.jump); else scrollTo(0, 0); });
 
 /* Changes made since the last download. A download marks everything up to it as saved: no leave-page warning for it. */
-function unsavedCount() { const n = S.log.length, i = S.savedAt ? S.log.indexOf(S.savedAt) : -1; return S.savedAt && i < 0 ? n : n - i - 1; }
+/* S.rev counts every change to the saves (edits, undos, reset); a download stores it. Undoing something made before the
+   download changes the save too, so that counts as unsaved even though no new change is listed. */
+function unsavedCount() {
+  const n = S.log.length, i = S.savedAt ? S.log.indexOf(S.savedAt) : -1;
+  if (S.savedRev === undefined) return n;
+  if ((S.rev || 0) === S.savedRev) return 0;
+  return S.savedAt && i < 0 ? Math.max(n, 1) : Math.max(n - i - 1, 1);
+}
 function bar() {
   const n = S.log.length, last = S.log[n - 1], u = unsavedCount();
-  $("#count").textContent = !n ? (S.entries.length ? "No changes yet" : "No save open") : !u ? `${n} change${n === 1 ? "" : "s"} · downloaded ✓` : u < n ? `${u} new since your download (${n} in all)` : `${n} change${n === 1 ? "" : "s"}`;
-  $("#count").classList.toggle("saved", !!n && !u);
+  $("#count").textContent = !n && !u ? (S.entries.length ? (S.savedRev !== undefined ? "Downloaded ✓" : "No changes yet") : "No save open") : !u ? `${n} change${n === 1 ? "" : "s"} · downloaded ✓` : S.savedRev === undefined ? `${n} change${n === 1 ? "" : "s"}` : u < n ? `${u} new since your download (${n} in all)` : "Changed since your download";
+  $("#count").classList.toggle("saved", S.savedRev !== undefined && !u);
   $("#reset").disabled = !n;
   $("#dl").disabled = !S.entries.length || dlState === "pending" || dlState === "none";
   $("#dl").textContent = dlState === "none" ? "Open in a browser to save" : "Download edited zip";
@@ -2277,7 +2287,7 @@ async function download() {
     const zip = await G6.writeZip(out, true);
     const fname = (S.zip.replace(/\.zip$/i, "") || "gta6-save") + "-edited.zip";
     const blob = new Blob([zip], { type: "application/zip" });
-    savedFlash(); const mark = () => { S.savedAt = S.log[S.log.length - 1] || null; bar(); };
+    savedFlash(); const mark = () => { S.savedAt = S.log[S.log.length - 1] || null; S.savedRev = S.rev || 0; bar(); };
     const tail = enc.failed ? ` ${enc.failed}` : "";
     if (dl) { await dl.save({ filename: fname, data: blob }); mark(); note(`Saved ${fname}. Next: Garlic's Encrypt, or a Victory converter.${tail}`, enc.failed ? "bad" : "good"); }
     else if (!inClaude) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); mark(); note(`Saved ${fname}. Next: Garlic's Encrypt, or a Victory converter.${tail}`, enc.failed ? "bad" : "good"); }
@@ -2346,8 +2356,9 @@ document.addEventListener("click", (ev) => {
     if (x && !confirm(`Give ${p.label}?\n\n${p.story ? "The story normally gives this one" : "The game doesn't sell this one"}, and giving it hasn't been tried in game (Save Garage marks it experimental). Keep your original zip. You can undo this from Changes.`)) return;
     edit(S.file, (js) => { const r = G6.giveProperty(js, id, { experimental: x }); return `Property given: ${r.label}${r.ledger && r.ledger.entry ? ", with a $0 Real Estate entry" : ""}${x ? (p.story ? " (story only, untested)" : " (not sold in game, untested)") : " (experimental)"}`; }, { cat: "Vehicles" }); }
   else if (t.dataset.act === "vdel") { const v = G6.vehicles(cur())[Number(t.dataset.n)], L = v && addedBy(v.id); if (!L) { note("Only cars added in this session can be deleted here.", "bad"); return; }
+    if (!confirm(`Delete ${(v.car && v.car.name) || "this car"}?\n\nIt undoes the change that added it. Later changes to this car go with it; your other changes stay.`)) return;
     undoMany([L], `adding ${(v.car && v.car.name) || "that vehicle"} (deleted it)`); }
-  else if (t.dataset.act === "parkcar") { const to = t.dataset.place, sel = $(`#park-${to}`); if (vpkNeed(sel)) return; const [m, lk] = sel.value.split("|"); edit(S.file, (js) => { const x = G6.addVehicle(js, m, to === "outside" ? "outside" : Number(to), Date.now(), lk || ""); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built ${lk ? "as that version" : "from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }, { cars: true }); }
+  else if (t.dataset.act === "parkcar") { const to = t.dataset.place, sel = $(`#park-${to}`); if (vpkNeed(sel)) return; const [m, lk] = sel.value.split("|"), seed = Date.now(); edit(S.file, (js) => { const x = G6.addVehicle(js, m, to === "outside" ? "outside" : Number(to), seed, lk || ""); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built ${lk ? "as that version" : "from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }, { cars: true }); }
   else if (t.dataset.act === "vaccess") { const l = Number(t.dataset.level); edit(S.file, (js) => `Vehicle access stage set to ${G6.setVehicleAccess(js, l).level}`); }
   else if (t.dataset.act === "modset") { const { rec, row, main } = t.dataset, part = Number($(`#mod-${rec}-${row}-${main}`).value); edit(S.file, (js) => { const r = G6.setVehicleMod(js, Number(rec), Number(row), Number(main), part); return `Mod shop: ${r.from} → ${r.to}${r.record ? " (the car's own paint parts swapped too)" : ""}`; }); }
   else if (t.dataset.act === "modadd") { const { rec, row, slot } = t.dataset, part = Number($(`#modadd-${rec}-${row}-${slot}`).value); edit(S.file, (js) => { const r = G6.addVehicleMod(js, Number(rec), Number(row), Number(slot), part); return `Mod shop: added ${r.name}`; }); }
@@ -2381,7 +2392,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "cheatsall") { const story = !!($("#cheatstory") && $("#cheatstory").checked); edit(S.file, (js) => `Unlocked ${G6.unlockCheats(js, "all", story)} cheats${story ? ", usable before the story ends" : ""}`); }
   else if (t.dataset.act === "cheat") { const id = t.dataset.id, story = $("#cheatstory").checked; edit(S.file, (js) => { G6.unlockCheats(js, [id], story); return `Unlocked cheat: ${G6.cheats(js).list.find((x) => x.id === id).name}`; }); }
   else if (t.dataset.act === "addammo") { const r = Number(t.dataset.rec), sel = $(`#addammo${r}`), q = Number(($(`#addammoq${r}`).value || "").replace(/[,\s]/g, "")); edit(S.file, (js) => { const x = G6.addAmmo(js, r, Number(sel.value), q); return `${recName(r)}: added ${x.label} ammo × ${x.qty}`; }); }
-    else if (t.dataset.act === "addcar") { if (vpkNeed($("#addcar"))) return; const m = $("#addcar").value, to = $("#addcarto").value; edit(S.file, (js) => { const [mm, lk] = m.split("|"), x = G6.addVehicle(js, mm, to === "outside" ? "outside" : Number(to), Date.now(), lk || ""); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built${lk ? " as that version" : " from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }, { cars: true }); }
+    else if (t.dataset.act === "addcar") { if (vpkNeed($("#addcar"))) return; const m = $("#addcar").value, to = $("#addcarto").value, seed = Date.now(); edit(S.file, (js) => { const [mm, lk] = m.split("|"), x = G6.addVehicle(js, mm, to === "outside" ? "outside" : Number(to), seed, lk || ""); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built${lk ? " as that version" : " from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }, { cars: true }); }
   else if (t.dataset.act === "register") { const ref = carRef(cur(), Number(t.dataset.n)); edit(S.file, (js) => { const x = G6.registerVehicle(js, carAt(js, ref)); return `Registered ${x.model} to ${x.who} (experimental)`; }); }
   else if (t.dataset.act === "ammoall") { edit(S.file, (js) => { const out = []; for (const r of recOrder(G6.playerRecords(js))) { try { const d = G6.fillAmmo(js, r); if (d.length) out.push(`${plural(d.length, "type")} filled on ${recName(r)}`); } catch (e) {} }
       for (const who of ["jason", "lucia"]) { try { const a = G6.addMissingAmmo(js, who); if (a.length) out.push(`${who === "lucia" ? "Lucia" : "Jason"}: added ${a.join(", ")}`); } catch (e) {} }
@@ -2413,7 +2424,7 @@ document.addEventListener("click", (ev) => {
   else if (t.id === "dangerbtn") { if (!ADV()) return; setDanger(!S.danger); render(); }
   else if (t.id === "dangeroff") { setDanger(false); render(); }
   else if (t.id === "themebtn") { setTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light"); }
-  else if (t.id === "reset") { if (!confirm("Discard all " + S.log.length + " change(s)?")) return; S.work = {}; S.log = []; S.preview = null; S.plates = {}; S.plateLog = ""; S.checkOut = null; note("All changes discarded."); render(); }
+  else if (t.id === "reset") { if (!confirm("Discard all " + S.log.length + " change(s)?")) return; S.work = {}; S.log = []; S.rev = (S.rev || 0) + 1; S.preview = null; S.plates = {}; S.plateLog = ""; S.checkOut = null; note("All changes discarded."); render(); }
   else if (t.id === "dl") { download(); }
 });
 document.addEventListener("change", (ev) => {
