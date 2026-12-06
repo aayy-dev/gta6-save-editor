@@ -56,6 +56,10 @@ def standouts_from_game(b, captured):
     by_spec = {}
     for mid, x in b["builds"].items(): by_spec.setdefault(x["spec"] & 0xffffffff, mid)
     known = {x["preset"] & 0xffffffff: i for i, x in enumerate(b["specials"])}
+    sf = os.path.join(root, "data", "spec_stock.json")
+    stock = json.load(open(sf)) if os.path.exists(sf) else {}
+    stock = {str(int(k)) if k.isdigit() else str(k): v for k, v in stock.items() if k != "_about"}
+    taken = {x["item"] & 0xffffffff for x in b["builds"].values()} | {v["item"] & 0xffffffff for v in json.load(open(os.path.join(root, "data", "car_templates.json"))).values() if v.get("item") is not None}
     for ph, (model, spec, item, parts) in cfg.items():
         preset = int(ph, 16)
         mid = by_spec.get(spec, model)
@@ -63,11 +67,16 @@ def standouts_from_game(b, captured):
         h, car = car_of[mid]
         if car[3] in ("Aircraft", "Watercraft") or mid in ("mallard", "volatus"): continue
         if mid not in b["builds"]:
-            b["builds"][mid] = dict(hash=h, name=car[1], cls=car[3], spec=spec, config=0, item=joaat("vehiclespec_%s_base_spec_item" % mid), air=False,
-                                    sure=False, preset=0, donor=False, parts=parts, fromGame=True)
+            st = stock.get(str(spec))  # the spec's own stock setup, never the standout's parts
+            it = joaat("vehiclespec_%s_base_spec_item" % mid)
+            if st and it not in taken:  # a guessed item another model already uses would deliver that model (the Reclaimer vs the Scorcher)
+                b["builds"][mid] = dict(hash=h, name=car[1], cls=car[3], spec=spec, config=st[0], item=it, air=False,
+                                        sure=False, preset=0, donor=False, parts=st[1], fromGame=True); taken.add(it)
+        if mid not in b["builds"]: continue
         if preset in captured: continue
         name = b["presets"].get(ph, [None, None])[1]
         entry = dict(model=mid, preset=preset, name=name, parts=parts, spec=spec, fromGame=True)
+        if preset in known and b["specials"][known[preset]].get("unconfirmed"): entry["unconfirmed"] = True  # still not seen in game
         if preset in known: b["specials"][known[preset]] = entry
         else: b["specials"].append(entry); known[preset] = len(b["specials"]) - 1
 def wardrobe_blob():
@@ -77,7 +86,20 @@ def wardrobe_blob():
     f = os.path.join(root, "data", "wardrobe_game.json")
     if os.path.exists(f):
         g = json.load(open(f, encoding="utf-8")); have = {x[0] for x in w["garments"]}
-        w["garments"] += [x + [1] for x in g["garments"] if x[0] not in have]  # 4th value 1: from the game files
+        # A name found by search is kept only when it can't be a chance hash match: joaat("garment_s01_<name>") is the
+        # item, its colour number is in the catalogue's range (<= 200), and a known garment of the same type, body and
+        # style sits in the same slot (a review found ~27 collisions: glasses in Bottoms, Crowex watches in Tops).
+        fam = {}
+        for x in w["garments"]:
+            t, body, style, _c = (x[2].split("_") + ["", "", "", ""])[:4]; fam.setdefault((t, body, style), set()).add(x[1])
+        def ok(x):
+            parts = x[2].split("_")
+            if len(parts) != 4 or not parts[3].isdigit() or int(parts[3]) > 200: return False
+            if joaat("garment_s01_" + x[2]) != (x[0] & 0xffffffff): return False
+            return x[1] in fam.get((parts[0], parts[1], parts[2]), set())
+        keep = [x for x in g["garments"] if x[0] not in have and ok(x)]
+        print("game-file garments kept: %d of %d" % (len(keep), len(g["garments"])))
+        w["garments"] += [x + [1] for x in keep]  # 4th value 1: from the game files
         w["types"].update(g.get("types", {}))
     return json.dumps(w, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 def builds_blob():
@@ -93,13 +115,17 @@ def builds_blob():
         fx = json.load(open(bc)); fx.pop("_about", None)
         for mid, (score, cfg, parts) in fx.items():
             if mid in b["builds"] and not b["builds"][mid].get("fromGame") and not b["builds"][mid].get("captured"):
-                b["builds"][mid]["parts"] = parts; b["builds"][mid]["gameConfig"] = cfg
+                b["builds"][mid]["parts"] = parts; b["builds"][mid]["gameConfig"] = cfg; b["builds"][mid]["partsFromGame"] = True  # new parts: not the tested record
     sids = {int(h, 16) for h in b["presets"]}
     for mid, x in b["builds"].items():  # 12 base builds were read from standouts (the "stock" Furia was Dragon Gate Furia): a stock car names no standout
         if x.get("preset") and x["preset"] & 0xffffffff in sids: x["preset"] = 0
     ts = os.path.join(root, "data", "trunk_sizes.json")
-    if os.path.exists(ts):  # bags each model's trunk holds, from the game's default vehicle inventories (tools/extract-trunks.py)
+    if os.path.exists(ts):  # bags each model's trunk holds, from the game's default vehicle inventories (tools/extract-default-inventory.py)
         b["trunks"] = {k: v for k, v in json.load(open(ts)).items() if k != "_about"}
+        b["trunks"]["ganado"] = 4  # the story Ganado: every game-written save holds 4, though the default table says 6
+    for y in l["specials"]:  # a captured standout's model wins over the presets table's (the Venturas BLVD Elegy is elegy_venturas)
+        h8 = "%08x" % (y["preset"] & 0xffffffff)
+        if h8 in b["presets"] and b["presets"][h8][0] != y["model"]: b["presets"][h8] = [y["model"]] + b["presets"][h8][1:]
     for y in l["specials"]:  # versions learned from players' saves that aren't among the game's named standouts
         if "about" in y: b["presets"]["%08x" % (y["preset"] & 0xffffffff)] = [y["model"], y["name"], y["about"]]
     return json.dumps(b, separators=(",", ":"))

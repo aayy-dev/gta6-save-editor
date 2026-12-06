@@ -1242,7 +1242,7 @@ const G6 = (() => {
     const ids = new Set(Object.keys(TEMPLATES).concat(Object.keys(BUILDS.builds)));
     return [...ids].filter(vehicleSource).filter((m) => addSafe(m)).map((m) => { const B = BUILDS.builds[m], src = vehicleSource(m);
       return { id: m, name: (TEMPLATES[m] && TEMPLATES[m].name) || (car(joaat(m)) || B || { name: m }).name, source: src,
-        air: !!(B && B.air), tested: src === "copy" || !!(B && B.sure), versions: versions(m), cls: B ? B.cls : (car(joaat(m)) || {}).cls || "" }; })
+        air: !!(B && B.air), tested: (src === "copy" && !(TEMPLATES[m] && TEMPLATES[m].gameConfig)) || !!(B && B.sure && !B.partsFromGame), versions: versions(m), cls: B ? B.cls : (car(joaat(m)) || {}).cls || "" }; })
       .sort((a, b) => a.name.localeCompare(b.name)); }
   /* The police spec of a model that has a civilian build and a police build in the game (<model>_police_spec), as Neon
      Tide's police_spec decides it: a road vehicle whose stock build is the game's own (or whose police parts are known),
@@ -1266,7 +1266,7 @@ const G6 = (() => {
   const PS5_TESTED = new Set(["buffalo6:parts", "coquette4:parts"]); // MAIN-edited-v5, written by Neon Tide 0.6.14, 3 Dec 2026
   function versions(mid) {
     const out = [], B = BUILDS.builds[mid]; if (!B) return out;
-    policeVariants(mid).forEach((v) => out.push({ id: `pv:${v.key >>> 0}`, name: `${v.label}${v.slicktop ? "" : ""}${v.ps5 ? " (worked on a PS5)" : " (not tested)"}`, about: `${v.kind === "police" ? "Police" : v.kind === "fire" ? "Fire" : "Ambulance"} look from the game's own ${v.preset ? "Law & Order standout" : `configuration ${v.config}`}${v.slicktop ? ", a slicktop with no roof light bar" : ""}. Written as Save Garage 1.50.0 writes it: base spec, the look's own parts, no tracker.` }));
+    policeVariants(mid).forEach((v) => out.push({ id: `pv:${v.key >>> 0}`, name: `${v.label}${v.slicktop ? "" : ""}${v.ps5 ? " (worked on a PS5)" : " (not tested)"}`, about: `${v.kind === "police" ? "Police" : v.kind === "fire" ? "Fire" : "Ambulance"} look from the game's own ${v.preset ? "Law & Order standout" : `configuration ${v.config}`}${v.slicktop ? ", a slicktop with no roof light bar" : ""}. Written as Save Garage 1.50.0 writes it: base spec, the look's own parts, no tracker.`, kind: "police", tested: !!v.ps5 }));
     if (B.lookOnly) return out;
     const P = BUILDS.police || {}, only = (BUILDS.policeLookOnly || []).includes(mid);
     if (!only && policeSpec(mid)) {
@@ -1283,7 +1283,7 @@ const G6 = (() => {
     const withParts = new Set((BUILDS.specials || []).filter((x) => x.model === mid).map((x) => x.preset >>> 0));
     (BUILDS.specials || []).filter((x) => x.model === mid && !LAW_ORDER().has(x.preset >>> 0)).forEach((x) => out.push({ id: `special:${x.preset >>> 0}`, name: (x.name || `Special version ${hex8(x.preset).slice(2)}`) + " (with its parts)", about: "As a player's own copy was saved; may carry their paint and mod-shop parts.", kind: "special", tested: false }));
     Object.entries(BUILDS.presets || {}).filter(([h, v]) => v[0] === mid && !withParts.has(parseInt(h, 16) >>> 0) && !LAW_ORDER().has(parseInt(h, 16) >>> 0)).forEach(([h, v]) => out.push({ id: `preset:${parseInt(h, 16) >>> 0}`, name: v[1], about: v[2] + " Standout vehicle: the row names this version; its paint and parts aren't known, so it may come out looking stock.", kind: "preset", tested: false }));
-    paintJobs(mid).forEach((p) => out.push({ id: `paint:${p.id}`, name: p.name, about: `The stock car with paint job ${p.hex} (GTA VI Explorer's list of this model's paint jobs). Experimental: not tried in game yet.` }));
+    paintJobs(mid).forEach((p) => out.push({ id: `paint:${p.id}`, name: p.name, about: `The stock car with paint job ${p.hex} (GTA VI Explorer's list of this model's paint jobs). Experimental: not tried in game yet.`, kind: "paint", tested: false }));
     return out;
   }
   /* Paint jobs (liveries: stripes, logos, stickers, police markings). GTA VI Explorer (six.mics.dev/vehicle-mods), which
@@ -1344,7 +1344,11 @@ const G6 = (() => {
       // Police and emergency looks (Save Garage 1.50.0): the base spec and item, the look's parts, no preset, written
       // game-style; the plain car's rows minus any tracker go under it (pvRows).
       const pv = policeVariants(mid).find((x) => x.key >>> 0 === Number(look.slice(3)) >>> 0); if (!pv) throw new Error("that police look isn't for this model");
-      const pvRows = ((BUILDS.modrows || {})[mid] || []).filter(([it, sl]) => !TRACKER_ITEMS.has(it >>> 0) && sl >>> 0 !== joaat(`slotid_vmod_${mid}_base_tracker`) >>> 0);
+      // As upstream writes them (and as the PS5 tests saw): the five wear rows (its addCarChildRows without registration),
+      // plus, for the Tempesta only, the plain car's game-made rows less any tracker. Not this fork's Neon Tide rows.
+      const wear = /motorcycle|bike/i.test(B0.cls || "") ? [] : WEAR_ROWS.map(([kind, item]) => [item, joaat(`slotid_vmod_${mid}_base_wear_${kind}`) >>> 0, false]);
+      const own = mid === "tempesta" ? ((BUILDS.modrows || {})[mid] || []).filter(([it, sl]) => !TRACKER_ITEMS.has(it >>> 0) && sl >>> 0 !== joaat(`slotid_vmod_${mid}_base_tracker`) >>> 0 && !wear.some((w) => w[1] === sl >>> 0)) : [];
+      const pvRows = wear.concat(own);
       return { ...base, parts: pv.parts, preset: 0, nt: false, name: pv.label, pvRows };
     }
     if (look.startsWith("paint:")) {
@@ -1424,7 +1428,7 @@ const G6 = (() => {
         g = js.tokens(["CodeSaveBlocks", js.codeIndex(K.PED_BLOCK), K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, lk.rec, OWNED, K.ID, "$data"])[lk.i], pi = inv.parentIndex(String(g));
       for (const [it, sl, eq] of L.pvRows) if (!inv.kidsOfGuid(String(g)).some((r) => inv.slot(r) === sl >>> 0)) inv.addRow(pi, it >>> 0, sl >>> 0, 1, !!eq);
       inv.save(); }
-    return { n: at, model: B.name, where: vehicles(js)[at].where, plate, built: true, tested: look ? versions(mid).some((x) => x.id === look && x.tested) : B.sure, air: B.air, special: nt };
+    return { n: at, model: B.name, where: vehicles(js)[at].where, plate, built: true, tested: look ? versions(mid).some((x) => x.id === look && x.tested) : B.sure && !B.partsFromGame, air: B.air, special: nt };
   }
   /* Another model whose template or build has the same owned-list item as this model's template: its name, or "". */
   /* Aircraft templates and builds borrow a car's item on purpose (the phone lists aircraft under a "Flying ..." nickname),
@@ -1749,7 +1753,10 @@ const G6 = (() => {
      post at 1 (offered), and gave the 1010 Cheetah (standout 757c3544, plate "10    10", its configuration's parts and 24
      mod-shop rows) as a registered car for Jason; Southside Storage was already this player's. It also wrote 1010's
      WhatUp chat (11 messages) and story-flow steps, which this doesn't. So this gives the car, the garage (free, no
-     Real Estate entry) and the closing post; the quest counter and the chat stay as they are. Experimental. */
+     Real Estate entry; how the game grants it wasn't seen, as that save already owned it) and the closing post; the
+     quest counter and the chat stay as they are, so the quest itself isn't closed: finishing it again in game may give a
+     second Cheetah. Refused before the 1010 post exists (Chapter 3). The owned row copies the game's: the garage's
+     container, owner Jason, bits 0, radio 0, no property. Experimental. */
   const C1010 = { open: 0x5f5eeb7e, close: 0x7ee3eb93, closeSlot: 95, garage: 0x6a1e2fa5, preset: 0x757c3544, model: "cheetah2" };
   function collab1010(js) {
     const p = postsPath(js), L = p ? p.reduce((o, k) => o && o[k], js.doc()) : null;
@@ -1760,10 +1767,22 @@ const G6 = (() => {
   }
   function give1010(js, seed = Date.now()) {
     const st = collab1010(js), done = [];
-    if (!st.posts) throw new Error("this save has no post table (the 1010 post appears from Chapter 3)");
+    if (!st.posts || st.opened === null) throw new Error("1010's post isn't in this save yet (it appears in Chapter 3, after Dealer's Choice); giving the reward earlier would let the game hand it out again");
     if (!st.canGive) throw new Error("the 1010 Cheetah's look isn't in this editor's data");
     if (st.garage && !st.garage.owned) { giveProperty(js, C1010.garage, { ledger: false }); done.push("Southside Storage"); }
-    if (!st.car) { const r = addVehicle(js, C1010.model, "outside", seed, `special:${C1010.preset}`); done.push(`${r.model} (plate ${r.plate.trim()})`); }
+    if (!st.car) {
+      const r = addVehicle(js, C1010.model, "outside", seed, `special:${C1010.preset}`);
+      // The game's own row for this car: under Southside Storage's container, owner Jason, bits 0, radio 0, no property
+      // (its rows under the car were written by the add above, from the capture).
+      const g = garages(js).find((x) => x.hash === C1010.garage), v = vehicles(js)[r.n], link = ownedLinks(js).find((o) => o.id === v.id);
+      if (g && g.box >= 0 && link) {
+        const inv = invRaw(js, link.rec), pidx = inv.parentIndex(inv.guid(g.box)); inv.save();
+        const k = js.codeIndex(K.PED_BLOCK), O = js.block(K.PED_BLOCK)[K.PEDS][link.rec][OWNED], P = (col) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, link.rec, OWNED, col].concat(O[col] && O[col].$data !== undefined ? ["$data"] : []);
+        for (const [col, val] of [[K.CAT, pidx], ["$0x28ce0fff", 0], ["$0xfb1eff6a", JASON | 0], ["$0x6a775761", 0], ["$0xb4ca9f4d", 0], [K.FLAGS, "true"]]) {
+          const t = js.tokens(P(col)); if (t[link.i] === undefined) throw new Error("the 1010 Cheetah's owned-list row is missing a column"); t[link.i] = String(val); js.setTokens(P(col), t); }
+      }
+      done.push(`${r.model} (plate ${r.plate.trim()}${g ? ", parked at Southside Storage" : ""})`);
+    }
     const pp = postsPath(js), L = pp.reduce((o, k) => o && o[k], js.doc());
     const io = L.findIndex((x) => x && parseInt(x.$0x08a36043.$data, 16) >>> 0 === C1010.open);
     if (io >= 0 && !((Number(L[io].$0x56350faf) >>> 0) & 1)) { const [kk, a, z] = js.span(pp.concat(io, "$0x56350faf")); js.replaceSpan(kk, a, z, enc.encode(String((Number(L[io].$0x56350faf) | 1) >>> 0))); }
@@ -1788,6 +1807,12 @@ const G6 = (() => {
   const TRACK = "$0x39f9d084";
   function trackingRoot(js) { const S = js.doc().ScriptSaveBlocks || []; const i = S.findIndex((b) => b && b.$0x24d043f2 && b.$0x24d043f2[TRACK]); return i < 0 ? null : ["ScriptSaveBlocks", i, "$0x24d043f2", TRACK, "$0x45a134ec"]; }
   function replaceVehicle(js, n, mid, look = "") {
+    const staleName = (() => { try { const r = realName(js, n), c = nickname(js, n); return r && c && c.first === r.first && c.second === r.second; } catch (e) { return false; } })();
+    const out = replaceVehicleRaw(js, n, mid, look);
+    if (staleName) { try { const k = vehicles(js).findIndex((v) => v.id === vehicles(js)[n].id), r = realName(js, k); if (r) setNickname(js, k, r.first, r.second); else setNickname(js, k, 0, 0); } catch (e) {} } // the editor's own name for the old car follows the swap
+    return out;
+  }
+  function replaceVehicleRaw(js, n, mid, look = "") {
     const V = vehicles(js), v = V[n]; if (!v) throw new Error("that vehicle isn't in this save");
     const link = ownedLinks(js).find((o) => o.id === v.id); if (!link) throw new Error("only a registered car can be replaced");
     // look "record:<m>": copy another saved vehicle's own record (exact look, plate and parts), e.g. a car the game kept
@@ -3053,6 +3078,7 @@ const G6 = (() => {
   function setWeapons(W) { WEAP = W;
     for (const [spec, w] of Object.entries(W.stock || {})) {
       if (!GUN_DATA.labels[spec]) GUN_DATA.labels[spec] = w.name;
+      if (w.gameDefaults && GUN_DATA.recipes[spec] && !w.seen) { GUN_DATA.recipes[spec] = [GUN_DATA.recipes[spec][0] || w.kit, GUN_DATA.recipes[spec][1] || w.slot, w.parts]; GUN_UNSEEN.add(spec); continue; } // game defaults win over a hard-coded recipe
       if (GUN_DATA.recipes[spec] || GUN_DATA.thrown[spec]) continue;
       GUN_DATA.recipes[spec] = [w.kit, w.slot, w.parts];
       if (!w.seen) GUN_UNSEEN.add(spec);
@@ -3153,14 +3179,28 @@ const G6 = (() => {
       const t = peds[nth] && peds[nth][CLOTH], have = new Set(t ? arr(t[K.ITEM]).map((x) => x >>> 0) : []);
       const offered = WARDROBE.garments.filter((g) => garmentLabel(g[0]).who === who), groups = {};
       for (const g of offered) { const l = garmentLabel(g[0]); const x = (groups[l.group] = groups[l.group] || { group: l.group, total: 0, owned: 0 }); x.total++; if (have.has(g[0] >>> 0)) x.owned++; }
-      const miss = offered.filter((g) => !have.has(g[0] >>> 0)), storyMissing = miss.filter((g) => isStoryGarment(g[0])).length;
-      return { who, readable: !!t, owned: have.size, catalogue: offered.length, missing: miss.length - storyMissing, storyMissing, groups: Object.values(groups).sort((a, b) => a.group.localeCompare(b.group)) };
+      const missing = t ? garmentsWanted(js, who, have, "all").length : 0, storyMissing = t ? garmentsWanted(js, who, have, "story").length : 0;
+      return { who, readable: !!t, owned: have.size, catalogue: offered.length, missing, storyMissing, groups: Object.values(groups).sort((a, b) => a.group.localeCompare(b.group)) };
     });
   }
   /* Luxury watches (Crowex, Blanc Giroux, Novak) are collectibles too: owning one from an "add all" left three gang hideouts
      unclearable in a player's save (Save Garage issue #116, most likely cause). "All" leaves them out; their own group
      still adds them. */
   const LUX_WATCH = /^watch(crowex|blancgiroux|novak)_/;
+  /* The garments an add would write, and what the buttons count: not owned, not marked gone in the unlock list (14/15);
+     Add all leaves out luxury watches, story garments and the names found in the game files (g[3] === 1: real items, but
+     no game-written save holds most of them and Add all would take a character past 2,000 clothing rows); danger mode
+     puts those back. "story" = the story garments only; a group = that group, story garments left out. */
+  function garmentsWanted(js, who, have, group = "all", withStory = false) {
+    let U = new Map(); try { U = unlockStates(js); } catch (e) {}
+    const gone = (h) => { const x = U.get(h >>> 0); return !!x && (x.state === 14 || x.state === 15); };
+    return WARDROBE.garments.filter((g) => !gone(g[0])).filter((g) => { const l = garmentLabel(g[0]); if (l.who !== who || have.has(g[0] >>> 0)) return false;
+      if (Array.isArray(group)) return group.includes(g[0] >>> 0);
+      if (group === "story") return isStoryGarment(g[0]);
+      if (!withStory && isStoryGarment(g[0])) return false;
+      if (group === "all") return DANGER || (!LUX_WATCH.test(g[2] || "") && g[3] !== 1);
+      return l.group === group; });
+  }
   function addGarments(js, who, group = "all", withStory = false) {
     const nth = WHO_INV[who], k = js.codeIndex(K.PED_BLOCK), ped = js.block(K.PED_BLOCK)[K.PEDS][nth];
     const T = ped && ped[CLOTH];
@@ -3176,8 +3216,7 @@ const G6 = (() => {
     let wr = -1; for (let r = 0; r < v.n(); r++) if (v.item(r) === joaat("wardrobe") >>> 0 && v.slot(r) === joaat("slotid_wardrobe") >>> 0) wr = r;
     if (wr < 0) throw new Error("wardrobe row not found");
     const pidx = v.parentIndex(v.guid(wr)), have = new Set(cols[2].map((x) => Number(x) >>> 0));
-    const U = unlockStates(js), gone = (h) => { const x = U.get(h >>> 0); return !!x && (x.state === 14 || x.state === 15); };
-    const want = WARDROBE.garments.filter((g) => !gone(g[0])).filter((g) => { const l = garmentLabel(g[0]); return l.who === who && !have.has(g[0] >>> 0) && (Array.isArray(group) ? group.includes(g[0] >>> 0) : group === "all" ? (DANGER || !LUX_WATCH.test(g[2] || "")) && (withStory || !isStoryGarment(g[0])) : group === "story" ? isStoryGarment(g[0]) : l.group === group && (withStory || !isStoryGarment(g[0]))); });
+    const want = garmentsWanted(js, who, have, group, withStory);
     if (v.itemCount() + want.length > itemCap()) throw new Error(`that's ${want.length} garments, more than this inventory has room for (${ITEM_CAP.toLocaleString("en-US")} items, the most loaded on a PS5 so far); add one group at a time`);
     for (const g of want) {
       const row = cols[0].length;
