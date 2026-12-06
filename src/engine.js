@@ -1360,7 +1360,7 @@ const G6 = (() => {
       const sp = (BUILDS.specials || []).find((x) => x.model === mid && x.preset >>> 0 === Number(look.slice(8)) >>> 0);
       if (!sp) throw new Error("that special version isn't known");
       // sp.spec: the standout's own spec from the game's vehicle packs (some differ from the model's base build: Tempesta, Coquette D10)
-      return { ...base, spec: sp.spec ? sp.spec >>> 0 : base.spec, parts: sp.parts, preset: sp.preset, nt: true, name: sp.name || `${B0.name} (special version)` };
+      return { ...base, spec: sp.spec ? sp.spec >>> 0 : base.spec, parts: sp.parts, preset: sp.preset, nt: true, plate: sp.plate || "", name: sp.name || `${B0.name} (special version)` };
     }
     if (!versions(mid).some((v) => v.id === look)) throw new Error("that version isn't offered for this vehicle");
     if (look === "parts") return { ...base, parts: P, preset: 0, nt: true, name: `${B0.name} (police look)` };
@@ -1406,6 +1406,7 @@ const G6 = (() => {
     const plates = new Set(V.map((v) => v.plate)), A = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     let plate, n = id;
     do { let t = ""; for (let i = 0, v = n; i < 4; i++, v = Math.floor(v / 36)) t = A[v % 36] + t; plate = `VC${t[0]}  ${t.slice(1)}`; n = (n + 1) >>> 0; } while (plates.has(plate));
+    if (L.plate && !plates.has(L.plate)) plate = L.plate; // a captured standout's own plate (the 1010 Cheetah's "10    10")
     const nt = L.nt, keep = nt ? ntKeep(mid) : (p) => p >>> 0 !== BUILDS.omit >>> 0;
     const raw = (i) => { const r = list[i].$0x08ccb621; return Uint8Array.from(arr(r.$data || r), (x) => x & 255); };
     const tail = (u) => (u.length >= 12 ? new DataView(u.buffer).getUint32(u.length - 8, true) : 0);
@@ -1742,6 +1743,40 @@ const G6 = (() => {
     const at = (h) => (Array.isArray(L) ? L.findIndex((x) => x && x.$0x08a36043 && parseInt(x.$0x08a36043.$data, 16) >>> 0 === h) : -1);
     return MISSED.map((e) => { const i = at(e.post), f = i >= 0 ? Number(L[i].$0x56350faf) >>> 0 : null, played = e.done && at(e.done) >= 0;
       return { ...e, slot: i, flags: f, state: i < 0 ? "not in this save yet" : played ? "played" : f & 1 ? "offered" : "missed" }; }); }
+  /* 1010 x Grotti Collab, the end state. Read from a game-written PC autosave where the player had photographed the five
+     murals and entered 1010 at Southside Storage's keypad (6 Dec 2026), against an earlier save of the same game: the
+     game added the closing post 0x7ee3eb93 in its fixed slot (95) of the post table with flags 0x20002, left the opening
+     post at 1 (offered), and gave the 1010 Cheetah (standout 757c3544, plate "10    10", its configuration's parts and 24
+     mod-shop rows) as a registered car for Jason; Southside Storage was already this player's. It also wrote 1010's
+     WhatUp chat (11 messages) and story-flow steps, which this doesn't. So this gives the car, the garage (free, no
+     Real Estate entry) and the closing post; the quest counter and the chat stay as they are. Experimental. */
+  const C1010 = { open: 0x5f5eeb7e, close: 0x7ee3eb93, closeSlot: 95, garage: 0x6a1e2fa5, preset: 0x757c3544, model: "cheetah2" };
+  function collab1010(js) {
+    const p = postsPath(js), L = p ? p.reduce((o, k) => o && o[k], js.doc()) : null;
+    const at = (h) => (Array.isArray(L) ? L.findIndex((x) => x && x.$0x08a36043 && parseInt(x.$0x08a36043.$data, 16) >>> 0 === h) : -1);
+    let garage = null; try { const g = properties(js).list.find((x) => x.hash === C1010.garage); garage = g ? { owned: g.owned, state: g.catalog } : null; } catch (e) {}
+    return { posts: !!L, opened: at(C1010.open) >= 0 ? (Number(L[at(C1010.open)].$0x56350faf) >>> 0) : null, closed: at(C1010.close) >= 0,
+      car: ownedLinks(js).some((o) => o.preset >>> 0 === C1010.preset), garage, canGive: !!L && !!(BUILDS.specials || []).find((x) => x.preset >>> 0 === C1010.preset) };
+  }
+  function give1010(js, seed = Date.now()) {
+    const st = collab1010(js), done = [];
+    if (!st.posts) throw new Error("this save has no post table (the 1010 post appears from Chapter 3)");
+    if (!st.canGive) throw new Error("the 1010 Cheetah's look isn't in this editor's data");
+    if (st.garage && !st.garage.owned) { giveProperty(js, C1010.garage, { ledger: false }); done.push("Southside Storage"); }
+    if (!st.car) { const r = addVehicle(js, C1010.model, "outside", seed, `special:${C1010.preset}`); done.push(`${r.model} (plate ${r.plate.trim()})`); }
+    const pp = postsPath(js), L = pp.reduce((o, k) => o && o[k], js.doc());
+    const io = L.findIndex((x) => x && parseInt(x.$0x08a36043.$data, 16) >>> 0 === C1010.open);
+    if (io >= 0 && !((Number(L[io].$0x56350faf) >>> 0) & 1)) { const [kk, a, z] = js.span(pp.concat(io, "$0x56350faf")); js.replaceSpan(kk, a, z, enc.encode(String((Number(L[io].$0x56350faf) | 1) >>> 0))); }
+    if (!st.closed) {
+      let ic = C1010.closeSlot; const empty = (i) => L[i] && parseInt(L[i].$0x08a36043.$data, 16) >>> 0 === 0;
+      if (!empty(ic)) ic = L.findIndex((x, i) => i > io && empty(i));
+      if (ic < 0) throw new Error("no free slot in the post table for 1010's closing post");
+      const [k1, a1, z1] = js.span(pp.concat(ic, "$0x08a36043", "$data")); js.replaceSpan(k1, a1, z1, enc.encode(JSON.stringify("0x7ee3eb93")));
+      const L2 = pp.reduce((o, k) => o && o[k], js.doc()); const [k2, a2, z2] = js.span(pp.concat(ic, "$0x56350faf")); js.replaceSpan(k2, a2, z2, enc.encode("131074"));
+      void L2; done.push("1010's closing post");
+    }
+    return done;
+  }
   function reofferEvent(js, key) { const e = missedEvents(js).find((x) => x.key === key); if (!e || e.slot < 0) throw new Error("that post isn't in this save (it appears from Chapter 3)");
     if (e.state === "played") throw new Error(`${e.name} was already played in this save`);
     const [kk, a, z] = js.span(postsPath(js).concat(e.slot, "$0x56350faf")); js.replaceSpan(kk, a, z, enc.encode(String((e.flags | 1) >>> 0))); return e.name; }
@@ -3571,7 +3606,7 @@ const G6 = (() => {
     new DataView(res.buffer).setBigUint64(w.sizeAt, BigInt(out.length), true);
     return res;
   }
-  return { NICK, itemClash, addSafe, nickname, setNickname, ganadoState, restoreGanado, removeVehicle, setVehicleNames, realName, nameVehicles, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; }, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment,
+  return { NICK, collab1010, give1010, itemClash, addSafe, nickname, setNickname, ganadoState, restoreGanado, removeVehicle, setVehicleNames, realName, nameVehicles, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; }, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment,
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle, canRegister, addVehicle, addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle, vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
