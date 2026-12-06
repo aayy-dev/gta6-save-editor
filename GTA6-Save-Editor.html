@@ -4874,15 +4874,15 @@ function toolsCard(js) {
 }
 /* Criminal profile tiers. Names from the game's text (Save Garage's notes); the boundaries are provisional 25-point tiers
    that fit every value read in game so far (0, +4, +9 Professional; -25, -27 Hardened; -56.7, -59.8 Violent). */
-const PROFILE_TIERS = [["Professional", -25, 0.25], ["Hardened", -50, -25], ["Violent", -75, -50], ["Psycho", -100, -75], ["Irredeemable", -100, -100]];
-const profileTier = (v) => (v > -25 ? 0 : v > -50 ? 1 : v > -75 ? 2 : v > -100 ? 3 : 4);
+const PROFILE_TIERS = [["Professional", -25, 0.25], ["Hardened", -50, -25], ["Violent", -75, -50], ["Psycho", -100, -75], ["Irredeemable", -125, -100]];
+const profileTier = (v) => (v > -25 ? 0 : v > -50 ? 1 : v > -75 ? 2 : v >= -100 ? 3 : 4); // -100 read Psycho in game (6 Dec)
 function profileBox(who, v) {
   v = Number(v); const t = profileTier(v), [name, lo, hi] = PROFILE_TIERS[t];
   const edge = t === 0 ? `${(v - lo).toFixed(1)} above Hardened` : t === 4 ? "the bottom" : `${(hi - v).toFixed(1)} below ${PROFILE_TIERS[t - 1][0]} · ${(v - lo).toFixed(1)} above ${PROFILE_TIERS[t + 1][0]}`;
   return `<div class="profbox"><p style="margin:12px 0 4px"><b>Criminal profile</b>: ${name} <span class="dim">(${v.toFixed(2)}; ${edge})</span></p>
-<div class="row"><select data-act="profiletier" data-who="${who}" aria-label="Criminal profile category">${PROFILE_TIERS.map(([n], i) => `<option value="${i}"${i === t ? " selected" : ""}>${n}</option>`).join("")}</select>
+<div class="row"><select data-act="profiletier" data-who="${who}" aria-label="Criminal profile category">${PROFILE_TIERS.map(([n], i) => `<option value="${i}"${i === t ? " selected" : ""}${i === 4 ? " disabled" : ""}>${n}${i === 4 ? " (below −100: not reachable yet)" : ""}</option>`).join("")}</select>
 <input type="range" min="-100" max="0.25" step="0.25" value="${v}" data-act="profileslide" data-who="${who}" aria-label="Exact criminal profile" style="flex:1;min-width:160px"><input class="q" data-act="profile" data-who="${who}" value="${v}" inputmode="decimal" style="width:6em" aria-label="Exact criminal profile value"></div>
-<p class="hint">The game shows a category; the number is where in it the character sits (−100 to 0.25). Picking a category puts the character in its middle. Tier edges are a best fit to values seen in game, not confirmed.</p></div>`;
+<p class="hint">The game shows a category; the number is where in it the character sits (−100 to 0.25). Picking a category puts the character in its middle. Tier edges are a best fit to values seen in game; −100 reads Psycho, so Irredeemable is below what the editor writes.</p></div>`;
 }
 const REL_LEVELS = ["Running on Empty", "Partners in Crime", "Crazy in Love", "Hot Together"]; // Neon Tide's names, levels 0 to 3
 /* Nicknames: the game's two word lists (first word, second word). The game itself has paired a first-list word in the
