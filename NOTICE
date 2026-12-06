@@ -120,3 +120,31 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 Giving properties (G6.properties / G6.giveProperty and their catalogue) is a port of Save Garage 1.48's properties.give
 (engine/garage.py, engine/garagedata.py; NotHGM, GPL-3.0); several garage names there were read in game by ricothebold.
+
+Story garments (data/story_garments.json) and the strength, saved-outfit, relationship-level and missed-event fixes come
+from Save Garage 1.49.0's itemcatalog.py, levels.py and related modules (NotHGM, GPL-3.0).
+
+Paint jobs (data/paint_jobs.json): each model's paint job ids, sticker counts and street-car shares, from GTA VI Explorer
+(https://six.mics.dev/vehicle-mods), which reads them from the game's vehicle data. Used as data, with credit.
+
+ATTRIBUTION TERMS (additional terms under section 7(b) of the GNU General Public License v3.0)
+
+These terms cover the material StarOcean101 wrote or compiled for this project: the editor's own code in src/ and
+GTA6-Save-Editor.html, and the data StarOcean101 collected from game-written saves (among them the car templates and
+vehicle records, the vehicle lists and pictures arranged by the game's menu, the name and label tables as assembled
+here, the learned standouts, and the paint-job and story-item lists as packaged here). Material from other projects
+keeps its own terms, listed above.
+
+If you copy, fork, port or redistribute any of that material, in whole or in part, or use it as data in another
+program, tool, website or dataset, you must:
+  1. keep the line "Created by StarOcean101" and a link to
+     https://github.com/Starocean101/Grand-theft-auto-6-game-save-editor- in your copy's notices (a NOTICE, README,
+     licence or credits file); and
+  2. show the same credit where your program or site credits its sources (an About page, credits screen or
+     documentation), naming what you used.
+These are reasonable author attributions under section 7(b). A copy that removes them doesn't meet the licence.
+
+Police and emergency looks (data/police_variants.json) and the story-garment and watch list (data/story_garments.json):
+from NotHGM's Save Garage 1.50.0-1.51.0 (engine/garagepolicevariants.py, engine/itemcatalog.py), GPL-3.0 with its NOTICE
+terms, built on someasshole's research and the game's vehicle data. Outfit-hiding pieces: Save Garage (equip.HIDES) and
+synthetixvoicemedia-hub/G6SE (GPL-3.0). Tracker findings: someasshole, via Save Garage 1.50.0.

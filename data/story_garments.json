@@ -1,0 +1,1043 @@
+{
+"source": "Save Garage 1.51.0 engine/itemcatalog.py (NotHGM, GPL-3.0 with its NOTICE terms): the 147 garments the story gives (tag story) and the 26 luxury watches hideouts give (tag watch), kept out of Add all; sn = when the game gives it",
+"garments": [
+[
+"00663c84",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_sockssports_mr1_000_003"
+],
+[
+"00eb36e5",
+"L",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_hoodiepullover_fr1_011_010"
+],
+[
+"02c11ce8",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_tshirtpolo_mr1_015_008"
+],
+[
+"063f7dd9",
+"L",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_basebottomssports_fr1_001_007"
+],
+[
+"080c9f97",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_pantsleggings_fr1_008_007"
+],
+[
+"0a233319",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_shoessneakers_mr1_000_005"
+],
+[
+"0c6e1c09",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_dresscocktail_fr1_005_009"
+],
+[
+"0ca46b36",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_hatcapcasual_mr1_009_010"
+],
+[
+"0e041161",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_pantstrack_mr1_014_009"
+],
+[
+"0e4ce3c3",
+"J",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_pantsdress_mr1_009_018"
+],
+[
+"0e758813",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_dresssun_fr1_005_013"
+],
+[
+"0eb4140c",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+""
+],
+[
+"0ef64932",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_shortssports_mr1_013_010"
+],
+[
+"14f5b874",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_shirtcasual_mr1_017_059"
+],
+[
+"18350895",
+"J",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_shoesflipflops_mr1_000_025"
+],
+[
+"19c0bda9",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_tanktopcasual_fr1_019_004"
+],
+[
+"19df6e2d",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_shadessquare_mr1_011_008"
+],
+[
+"1b95f267",
+"L",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_pantsjeans_fr1_004_001"
+],
+[
+"1e015dba",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_pantscargo_fr1_016_005"
+],
+[
+"239be3cc",
+"J",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_pantstrack_mr1_003_011"
+],
+[
+"28d00594",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_brastrapless_fr1_002_005"
+],
+[
+"295fd6ea",
+"L",
+"Credit Check (Chapter 3) gives one pair of these masks, the pair picked in its planning room (Old People or Caricature); owning them before the mission may clash with that choice",
+"garment_s01_masksnovelty_fr1_027_001"
+],
+[
+"2b2a5e7a",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_bootskneehigh_fr1_001_012"
+],
+[
+"2be6afc3",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_shortsswim_mr1_002_009"
+],
+[
+"2beab321",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+""
+],
+[
+"2c4957b3",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_hoodiepullover_mr1_013_009"
+],
+[
+"2c653a69",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_brabikini_fr1_004_004"
+],
+[
+"2ee206ee",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges: around Thrillbillies, Billy's Mud Club race (a side mission), or Dubious Provenance; owning it before may stop the Mud Club mission starting",
+"garment_s01_tshirtcrewneck_mr1_012_008"
+],
+[
+"3009898d",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+""
+],
+[
+"31747345",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_tanktopcasual_mr1_001_043"
+],
+[
+"31b30392",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_shoescourts_fr1_010_008"
+],
+[
+"324745ad",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_sweatshirtcrewneck_fr1_004_036"
+],
+[
+"3266b406",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_pantsdress_mr1_009_005"
+],
+[
+"3421f55b",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_skirttube_fr1_003_002"
+],
+[
+"3616c698",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_shoesflipflops_mr1_000_003"
+],
+[
+"36f36229",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_tshirtcrewneck_fr1_035_023"
+],
+[
+"36f8c249",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_brabikini_fr1_019_004"
+],
+[
+"3a8aaeef",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges: around Thrillbillies, Billy's Mud Club race (a side mission), or Dubious Provenance; owning it before may stop the Mud Club mission starting",
+"garment_s01_pantsdress_mr1_015_003"
+],
+[
+"3b3c8e1c",
+"L",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_shadeswrap_fr1_011_014"
+],
+[
+"3b8e026d",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_shirtcasual_mr1_017_003"
+],
+[
+"3bd7493f",
+"L",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_swimsuitsport_fr1_004_019"
+],
+[
+"3df2b50d",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_pantstrack_mr1_003_001"
+],
+[
+"3e2ab6ef",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_specssquare_mr1_007_001"
+],
+[
+"3ecf2f6c",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+""
+],
+[
+"4244b86a",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_pantscargo_fr1_022_013"
+],
+[
+"446da60c",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_jacketchore_mr1_004_012"
+],
+[
+"45e381a0",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_shirtcrop_fr1_001_006"
+],
+[
+"46cefaec",
+"J",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_shoesbrogues_mr1_001_010"
+],
+[
+"4cde554c",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_tshirtsports_mr1_001_010"
+],
+[
+"4fd5cabd",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_brabikini_fr1_010_001"
+],
+[
+"5071bd4a",
+"L",
+"Bird in the Hand (Chapter 5, first mission) gives this; owning it before the mission can stop the wardrobe step at its start from opening",
+"garment_s01_pantstactical_fr1_001_006"
+],
+[
+"5159b317",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_shoesflipflops_fr1_011_001"
+],
+[
+"54763c5c",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_jacketdenim_fr1_007_013"
+],
+[
+"57091078",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges: around Thrillbillies, Billy's Mud Club race (a side mission), or Dubious Provenance; owning it before may stop the Mud Club mission starting",
+"garment_s01_shoescourts_fr1_015_009"
+],
+[
+"572496a3",
+"L",
+"Bird in the Hand (Chapter 5, first mission) gives this; owning it before the mission can stop the wardrobe step at its start from opening",
+"garment_s01_bootscombat_fr1_001_002"
+],
+[
+"5845b63a",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_shoesflipflops_fr1_001_022"
+],
+[
+"588726dd",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_pantschinos_mr1_006_004"
+],
+[
+"5b9b6240",
+"J",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_sweatshirtcrewneck_mr1_004_005"
+],
+[
+"5cb1abb2",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_shoessneakers_mr1_062_011"
+],
+[
+"5dda37fc",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_undiesthong_fr1_005_005"
+],
+[
+"5df2cdca",
+"L",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_tshirtcrop_fr1_002_016"
+],
+[
+"60c5bbf0",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_shoessneakers_mr1_057_031"
+],
+[
+"635f2675",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_shortsswim_mr1_004_017"
+],
+[
+"692a9f4d",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_shirtcasual_mr1_017_039"
+],
+[
+"69318308",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_undiesgstring_fr1_004_005"
+],
+[
+"6970846a",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges: around Thrillbillies, Billy's Mud Club race (a side mission), or Dubious Provenance; owning it before may stop the Mud Club mission starting",
+"garment_s01_dressmini_fr1_020_005"
+],
+[
+"6a4fcd11",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_shoesflipflops_mr1_015_006"
+],
+[
+"6a97658e",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_tanktopcasual_mr1_001_044"
+],
+[
+"6ab504ea",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_pantscargo_fr1_022_003"
+],
+[
+"6acd0b77",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_swimsuithalter_fr1_004_001"
+],
+[
+"6e7f7bae",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_tshirtcrewneck_mr1_012_117"
+],
+[
+"715f6fd5",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_skirttube_fr1_003_005"
+],
+[
+"7260c7bb",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+""
+],
+[
+"735ad275",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_shirtdress_mr1_000_031"
+],
+[
+"78331986",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_bodicebustier_fr1_006_007"
+],
+[
+"78e5ea26",
+"J",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_shoessneakers_mr1_004_002"
+],
+[
+"7bfeb245",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_jacketcardigan_fr1_006_002"
+],
+[
+"7da2183b",
+"L",
+"Credit Check (Chapter 3) gives one pair of these masks, the pair picked in its planning room (Old People or Caricature); owning them before the mission may clash with that choice",
+"garment_s01_masksnovelty_fr1_055_001"
+],
+[
+"7ed8f429",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_hoodiepullover_fr1_004_001"
+],
+[
+"80646787",
+"J",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_shadeswrap_mr1_002_006"
+],
+[
+"83a43efd",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_shadesrectangle_mr1_000_007"
+],
+[
+"840f48ac",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_skirtpencil_fr1_003_001"
+],
+[
+"84807af7",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_tanktopcropped_fr1_023_004"
+],
+[
+"84cde3a0",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_shortsswim_mr1_002_025"
+],
+[
+"85c10cd2",
+"L",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_brasports_fr1_000_013"
+],
+[
+"86094201",
+"L",
+"Bird in the Hand (Chapter 5, first mission) gives this; owning it before the mission can stop the wardrobe step at its start from opening",
+"garment_s01_tshirtcrewneck_fr1_000_005"
+],
+[
+"86907e3f",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_shoessandals_fr1_008_003"
+],
+[
+"8a18fa6c",
+"L",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_shoescourts_fr1_000_002"
+],
+[
+"8c8642bf",
+"J",
+"Fresh Evidence gives these (reported by a player; the game wears them in two of Jason's outfits); owning them before the mission may clash with it. Not tested on a PS5",
+""
+],
+[
+"8d2fbcf5",
+"L",
+"Climbing the Cellerichain (Andy's Cellerica side mission; Chapter 2 or later in the saves checked) gives this cap in its essentials kit; owning it before may clash with that step",
+"garment_s01_hatcapcasual_fr1_009_003"
+],
+[
+"8da49816",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_dressmini_fr1_017_005"
+],
+[
+"8e967c99",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_shirtcrop_fr1_011_002"
+],
+[
+"8ea27e46",
+"L",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_shoesflipflops_fr1_007_010"
+],
+[
+"94d10f9b",
+"L",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_shoessneakers_fr1_004_002"
+],
+[
+"94dc8fc6",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_shortscasual_fr1_000_021"
+],
+[
+"967d4685",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+""
+],
+[
+"96ca337c",
+"J",
+"Credit Check (Chapter 3) gives one pair of these masks, the pair picked in its planning room (Old People or Caricature); owning them before the mission may clash with that choice",
+"garment_s01_masksnovelty_mr1_027_001"
+],
+[
+"98f34eb2",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_tshirtcrewneck_mr1_026_008"
+],
+[
+"99834301",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_pantstrack_fr1_008_006"
+],
+[
+"9c4880c9",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges: around Thrillbillies, Billy's Mud Club race (a side mission), or Dubious Provenance; owning it before may stop the Mud Club mission starting",
+"garment_s01_shoescanvas_mr1_001_001"
+],
+[
+"9e2f7319",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_shoesflipflops_mr1_006_008"
+],
+[
+"9e2ff786",
+"J",
+"Bird in the Hand (Chapter 5, first mission) gives this; owning it before the mission can stop the wardrobe step at its start from opening",
+"garment_s01_pantstactical_mr1_001_005"
+],
+[
+"a0eac6b2",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_pantsjeans_fr1_020_001"
+],
+[
+"a1e59519",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_dressmini_fr1_013_004"
+],
+[
+"a3201269",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_pantsjeans_mr1_045_008"
+],
+[
+"a33189a1",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_bodicecorset_fr1_001_008"
+],
+[
+"a5ac3cfb",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_pantsjeans_fr1_044_031"
+],
+[
+"a66d06e4",
+"J",
+"Bird in the Hand (Chapter 5, first mission) gives this; owning it before the mission can stop the wardrobe step at its start from opening",
+"garment_s01_bootshiking_mr1_000_001"
+],
+[
+"ac0c448a",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges: around Thrillbillies, Billy's Mud Club race (a side mission), or Dubious Provenance; owning it before may stop the Mud Club mission starting",
+"garment_s01_jacketsuit_mr1_000_005"
+],
+[
+"ac5c6ab0",
+"J",
+"Credit Check (Chapter 3) gives one pair of these masks, the pair picked in its planning room (Old People or Caricature); owning them before the mission may clash with that choice",
+"garment_s01_masksnovelty_mr1_053_001"
+],
+[
+"aec558f3",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges: around Thrillbillies, Billy's Mud Club race (a side mission), or Dubious Provenance; owning it before may stop the Mud Club mission starting",
+"garment_s01_shadessquare_mr1_020_001"
+],
+[
+"af27cfab",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_basebottomssports_fr1_001_003"
+],
+[
+"b49856c4",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_tanktopcasual_fr1_034_003"
+],
+[
+"b5eedcd7",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_tanktopsports_mr1_001_019"
+],
+[
+"bb5ae258",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_shortschinos_mr1_001_016"
+],
+[
+"bd1cca53",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_swimsuithalter_fr1_005_001"
+],
+[
+"bed2fd9f",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_shoesflipflops_fr1_001_019"
+],
+[
+"beec3933",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_pantscargo_mr1_019_002"
+],
+[
+"c1ad6678",
+"L",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_tanktopcropped_fr1_017_007"
+],
+[
+"c2087f54",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_pantscargo_mr1_002_007"
+],
+[
+"c609ab01",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_shortsswim_mr1_003_012"
+],
+[
+"ce38ac7f",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_jacketdenim_fr1_007_007"
+],
+[
+"ce737f21",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_tshirtcrewneck_mr1_022_025"
+],
+[
+"d39bb5c1",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_shirtcasual_mr1_017_055"
+],
+[
+"d4526d76",
+"L",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+""
+],
+[
+"d4abd12b",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_shadesround_fr1_005_005"
+],
+[
+"d59310a4",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_shadesrectangle_fr1_006_001"
+],
+[
+"d88c531c",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+""
+],
+[
+"da4980bf",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_pantsjeans_mr1_045_004"
+],
+[
+"da92f3d7",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_shortsjeans_fr1_008_002"
+],
+[
+"dae69af9",
+"L",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_shortscasual_fr1_000_015"
+],
+[
+"e3c07ceb",
+"L",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+""
+],
+[
+"e7097c92",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_undiesswimming_fr1_024_009"
+],
+[
+"e75209b5",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_pantscargo_fr1_020_004"
+],
+[
+"e801bee6",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_hatbucket_mr1_005_003"
+],
+[
+"ecdc9233",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_pantschinos_mr1_004_014"
+],
+[
+"edd918f6",
+"J",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_shortstrack_mr1_006_011"
+],
+[
+"f1c72ab8",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_pantsdress_mr1_009_016"
+],
+[
+"f3922468",
+"J",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_shortstrack_mr1_006_012"
+],
+[
+"f41cffd6",
+"L",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_shadeswrap_fr1_011_010"
+],
+[
+"f622a7d4",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_shirtcasual_mr1_038_036"
+],
+[
+"f661a732",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_shadessquare_mr1_011_006"
+],
+[
+"f81cf70e",
+"J",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_tshirtcrewneck_mr1_019_004"
+],
+[
+"f927f34a",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges: around Thrillbillies, Billy's Mud Club race (a side mission), or Dubious Provenance; owning it before may stop the Mud Club mission starting",
+"garment_s01_tshirthenley_mr1_000_005"
+],
+[
+"fa7c816b",
+"J",
+"Given in Chapter 2 or 3, after Slam Dunk and before Hidden Charges",
+"garment_s01_shortscargo_mr1_009_011"
+],
+[
+"fbb41b17",
+"J",
+"Given early in Chapter 4, after Hidden Charges and before Too Much Baggage",
+"garment_s01_tshirtcrewneck_mr1_012_051"
+],
+[
+"fec167a3",
+"J",
+"Given at the end of Chapter 4 or the start of Chapter 5, just before Bird in the Hand",
+"garment_s01_jacketsuit_mr1_000_026"
+],
+[
+"0f864f0d",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_fr1_000_003"
+],
+[
+"147077f4",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_fr1_002_001"
+],
+[
+"1ccf08bd",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_fr1_002_003"
+],
+[
+"1dbc24ac",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_fr1_001_001"
+],
+[
+"2c012721",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_fr1_002_002"
+],
+[
+"3ca00518",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_mr1_002_001"
+],
+[
+"484bb7db",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_mr1_000_001"
+],
+[
+"4a5c93b6",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_fr1_000_001"
+],
+[
+"4fe62ba4",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_mr1_002_002"
+],
+[
+"5bee36d9",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_fr1_000_002"
+],
+[
+"617aea39",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_mr1_000_002"
+],
+[
+"7b0f8c4a",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_fr1_001_001"
+],
+[
+"7df8abe8",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_fr1_000_001"
+],
+[
+"89072839",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_fr1_001_002"
+],
+[
+"9287928c",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_mr1_002_002"
+],
+[
+"96bcbc6a",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_mr1_001_001"
+],
+[
+"98d147cd",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_fr1_001_003"
+],
+[
+"a01e4c13",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_mr1_002_003"
+],
+[
+"a7c2bd02",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_mr1_002_001"
+],
+[
+"c4b12183",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_mr1_000_001"
+],
+[
+"d05adc09",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_fr1_002_001"
+],
+[
+"d683c528",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_mr1_000_002"
+],
+[
+"d9bfe381",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_fr1_000_004"
+],
+[
+"ddaa75d6",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_mr1_001_001"
+],
+[
+"de00e343",
+"J",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchblancgiroux_mr1_000_003"
+],
+[
+"fe46ac8e",
+"L",
+"Luxury watch: gang hideouts hand these out, and owning one first may stop a hideout watch counting as picked up",
+"garment_s01_watchcrowex_fr1_000_002"
+]
+]
+}

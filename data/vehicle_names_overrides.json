@@ -1,0 +1,145 @@
+{
+  "_about": "Phone names that the rules in tools/make-vehicle-names.cjs don't get right, by model id (models) or standout id (standouts). [first word, second word or null]; each word must be game text. allowLong: names allowed past the phone's ~26 characters. skipModels: not named (no engine).",
+  "models": {
+    "Pulsebike": [
+      "Pulsebike",
+      null
+    ],
+    "wymankitcar": [
+      "Kit Car",
+      null
+    ],
+    "AMBULANCE2": [
+      "Ambulance",
+      null
+    ],
+    "ambulance": [
+      "Ambulance",
+      null
+    ],
+    "bison4": [
+      "'95 Bison",
+      "Truck"
+    ],
+    "mobilityscooter": [
+      "Boomazoom",
+      "Scooter"
+    ],
+    "crake": [
+      "Crake",
+      "Helicopter"
+    ],
+    "patriot3": [
+      "'92 Patriot",
+      "Military"
+    ],
+    "caddy2": [
+      "Caddy",
+      null
+    ],
+    "dominatorbuggy": [
+      "'67 Dominator Buggy",
+      null
+    ],
+    "seashark": [
+      "Seashark",
+      "Hydroblast"
+    ],
+    "Azure": [
+      "Seashark",
+      "Azure"
+    ],
+    "Sedna": [
+      "Seashark",
+      "Sedna"
+    ],
+    "montagnepolice": [
+      "Montagne",
+      "Police"
+    ],
+    "stockade": [
+      "'99 Stockade",
+      "Police"
+    ],
+    "landstalker2": [
+      "Landstalker XL",
+      "Police"
+    ],
+    "firetruk2": [
+      "Pumper",
+      "Fire Truck"
+    ],
+    "TRAINCAR2": [
+      "AML C2",
+      null
+    ],
+    "bmx": [
+      "BMX",
+      "Bicycle"
+    ],
+    "tribike": [
+      "Aerobike",
+      "Bicycle"
+    ],
+    "towtruck": [
+      "'80 Yankee",
+      "Tow Truck"
+    ],
+    "buccaneer": [
+      "'65 Buccaneer",
+      "Muscle"
+    ],
+    "seacab": [
+      "Seacab",
+      "Boat"
+    ],
+    "coach": [
+      "Dashound",
+      "Bus"
+    ],
+    "rentalbus": [
+      "Rental Bus",
+      null
+    ],
+    "bus2": [
+      "Bus",
+      null
+    ],
+    "airbus": [
+      "Airport Bus",
+      null
+    ],
+    "vigero3": [
+      "Vigero ZX Convertible",
+      null
+    ],
+    "arcturus": [
+      "'93 Arcturus",
+      "Coupe"
+    ],
+    "benson": [
+      "'97 Benson",
+      "Truck"
+    ],
+    "lazer": [
+      "P-996 LAZER",
+      "Jet"
+    ],
+    "buffalo6": [
+      "'19 Buffalo",
+      "Sedan"
+    ],
+    "zion2": [
+      "APOC",
+      "Coupe"
+    ]
+  },
+  "standouts": {},
+  "allowLong": [
+    "Wyman's '67 Dominator Buggy"
+  ],
+  "skipModels": [
+    "inflatabletowring"
+  ],
+  "_noName": "Not named (no game text for the model): devanity ('59 DeVanity). The phone shows the game's own name for those."
+}
