@@ -3821,28 +3821,42 @@ const G6 = (() => {
     return null;
   }
   /* The emulator a PC save was taken from, by how its paths start: "victory", "mandy", "larpcity" or "direct". */
-  function pcLayout(entries) {
+  /* The emulator a PC save was taken from: "victory", "mandy", "larpcity" or "direct". A "blobs" file means LarpCity.
+     A folder taken from an emulator's disk (fromFolder) is a larp-style data folder however deep it was picked (its
+     paths may start at saves/ or at the user folder too); only a zip's paths tell a VIctory export (saves/...) and a
+     Mandy backup (<user>/...) from a data-folder copy (7952987A/...). */
+  function pcLayout(entries, { fromFolder = false } = {}) {
     const { containers } = pcContainers(entries), p = (containers[0] || {}).prefix || "";
+    if (containers.some((c) => c.files.blobs)) return "larpcity";
+    if (fromFolder) return "direct";
     if (/(^|\/)saves\/0009000000000001\//i.test(p) && !/7952987A\/saves\//i.test(p)) return "victory";
     if (/^0009000000000001\//.test(p)) return "mandy";
-    return containers.some((c) => c.files.blobs) ? "larpcity" : "direct";
+    return "direct";
   }
   /* Opens a PC save: its story saves decrypted ({ name, jsav, asav, title, time, list }), the other containers (the
-     profile, kept for a Victory or Mandy zip; the game settings are left out, as Victory keeps its own), and notes. */
+     profile, kept for a Victory or Mandy zip; the game settings are left out, as Victory keeps its own), notes, and the
+     names of containers that couldn't be read (lost), so an import that replaces the whole folder can refuse. A slot found
+     twice (two copies of the save folder) keeps the newer save. A save whose header names another slot than its folder is
+     skipped. Loose ASAV files (a "0" picked on its own) count only when they sit outside any slot folder. */
   async function openPc(keys, entries) {
     const { containers, bad } = pcContainers(entries), notes = bad.map((n) => `${n}: its files don't agree with each other (damaged, or saved while copying), skipped`);
-    let list = containers;
-    if (!list.some((c) => /^SARC\d+$/.test(c.name))) // loose files: a "0" (or any ASAV) picked on its own
-      list = entries.map((e) => ({ e, h: asavHeader(e.data) })).filter((x) => x.h && x.h.version === 2 && /^SARC\d+$/.test(x.h.slot)).map((x) => ({ prefix: "", name: x.h.slot, folder: pcFolder(x.h.slot), version: 1, files: { 0: x.e.data } }));
-    const slots = [], keep = [];
+    const lost = [...bad];
+    const loose = entries.filter((e) => !PC_PATH.test(e.name.replace(/\\/g, "/"))).map((e) => ({ e, h: asavHeader(e.data) })).filter((x) => x.h && x.h.version === 2 && /^SARC\d+$/.test(x.h.slot))
+      .map((x) => ({ prefix: "", name: x.h.slot, folder: pcFolder(x.h.slot), version: 1, files: { 0: x.e.data } }));
+    const list = containers.concat(containers.some((c) => /^SARC\d+$/.test(c.name)) ? [] : loose);
+    const by = new Map(), keep = [];
     for (const c of list) {
-      if (!/^SARC\d+$/.test(c.name)) { if (!/^SettingsProfileSettings/.test(c.name)) keep.push(c); continue; }
+      if (!/^SARC\d+$/.test(c.name)) { if (!/^SettingsProfileSettings/.test(c.name)) { if (keep.some((k) => k.name === c.name)) notes.push(`${c.name} was found twice; the first copy is kept`); else keep.push(c); } continue; }
       const h = asavHeader(c.files["0"]);
-      if (!h || h.version !== 2) { notes.push(`${c.name}: not a PC save (header version ${h ? h.version : "?"}), skipped`); continue; }
-      try { const asav = c.files["0"].slice(0, h.stored); slots.push({ name: c.name, jsav: await openAsav(keys, asav), asav, title: h.title, time: h.time, list: h.list, version: c.version }); }
-      catch (err) { notes.push(`${c.name}: couldn't be opened (${err.message}), skipped`); }
+      if (!h || h.version !== 2) { notes.push(`${c.name}: not a PC save (header version ${h ? h.version : "?"}), skipped`); lost.push(c.name); continue; }
+      if (h.slot !== c.name) { notes.push(`${c.name}: the save inside says it is ${h.slot}, skipped`); lost.push(c.name); continue; }
+      let jsav; try { jsav = await openAsav(keys, c.files["0"].slice(0, h.stored)); } catch (err) { notes.push(`${c.name}: couldn't be opened (${err.message}), skipped`); lost.push(c.name); continue; }
+      const s = { name: c.name, jsav, asav: c.files["0"].slice(0, h.stored), title: h.title, time: h.time, list: h.list, version: c.version }, old = by.get(c.name);
+      if (old) notes.push(`${c.name} was found twice; the newer save is used`);
+      if (!old || s.time > old.time) by.set(c.name, s);
     }
-    return { slots, keep, notes };
+    const slots = [...by.values()].sort((x, y) => x.name.localeCompare(y.name));
+    return { slots, keep, notes, lost: lost.filter((n) => !by.has(n)) };
   }
   /* The zip entries for a PC emulator. slots: [{ name, f0 }] (f0 = a version-2 ASAV). keep: containers to carry over
      unchanged (a Victory or Mandy import replaces the whole save folder). target:
@@ -3887,20 +3901,27 @@ const G6 = (() => {
      other files stay as they are. Returns { entries, done, skipped: [{ name, why }] }. */
   function ps5FromTemplate(tpl, slots) {
     if (!tpl.some((e) => /(^|\/)sdimg_/i.test(e.name))) throw new Error("that isn't a PS5 save: choose the decrypted zip Garlic Saves gave you for your own PS5 save");
-    const out = tpl.map((e) => ({ ...e })), done = [], skipped = [];
+    const out = tpl.map((e) => ({ ...e })), done = [], skipped = [], norm = (n) => n.replace(/\\/g, "/");
     for (const s of slots) {
       if (s.name === PC.AUTOSAVE) { skipped.push({ name: s.name, why: "the autosave isn't written to a PS5 save (edited autosaves have crashed PS5s)" }); continue; }
-      const dirOf = (n) => n.replace(/\\/g, "/").replace(/\/[^/]*$/, "");
-      const main = out.find((e) => new RegExp(`(^|/)sdimg_SAVEDATA${s.name}/${s.name}$`).test(e.name.replace(/\\/g, "/")));
-      if (!main) { skipped.push({ name: s.name, why: `your PS5 save has no ${s.name} slot yet: save once in that slot on the PS5, decrypt again and use that zip` }); continue; }
-      const dir = dirOf(main.name), h = asavHeader(s.asav), at = (f) => out.find((e) => e.name.replace(/\\/g, "/") === `${dir}/${f}`);
-      main.data = magic(main.data) === "ASAV" ? s.asav : s.jsav;
-      const ch = at("chives.dat"); if (ch && slayerAsav(ch.data)) ch.data = replaceChivesAsav(ch.data, s.asav);
-      const sf = at("sce_sys/param.sfo"); if (sf) { let d = sfoSet(sf.data, "SUBTITLE", h.title) || sf.data; d = sfoSet(d, "SAVEDATA_LIST_PARAM", h.list) || d; sf.data = d; }
+      // the slot's main folder and any PS5 backup copy of it (sdimg_sce_bu_*), each file wherever the zip holds it twice
+      const homes = out.filter((e) => { const n = norm(e.name), m = /(^|\/)(sdimg_[^/]+)\/([^/]+)$/.exec(n); if (!m || m[3] !== s.name) return false;
+        if (m[2] === `sdimg_SAVEDATA${s.name}`) return true; const h = asavHeader(e.data); return /^sdimg_sce_bu/i.test(m[2]) && (!h || h.slot === s.name); });
+      if (!homes.some((e) => new RegExp(`(^|/)sdimg_SAVEDATA${s.name}/${s.name}$`).test(norm(e.name)))) { skipped.push({ name: s.name, why: `your PS5 save has no ${s.name} slot yet: save once in that slot on the PS5, decrypt again and use that zip` }); continue; }
+      const h = asavHeader(s.asav);
+      for (const dir of new Set(homes.map((e) => norm(e.name).replace(/\/[^/]*$/, "")))) {
+        for (const e of out) {
+          const n = norm(e.name); if (!n.startsWith(dir + "/")) continue; const f = n.slice(dir.length + 1);
+          if (f === s.name) e.data = magic(e.data) === "ASAV" ? s.asav : s.jsav;
+          else if (f === "chives.dat" && slayerAsav(e.data)) e.data = replaceChivesAsav(e.data, s.asav);
+          else if (f === "sce_sys/param.sfo") { let d = sfoSet(e.data, "SUBTITLE", h.title) || e.data; d = sfoSet(d, "SAVEDATA_LIST_PARAM", h.list) || d; e.data = d; }
+        }
+      }
       done.push(s.name);
     }
     return { entries: out, done, skipped };
   }
+
   return { NICK, policeLook, vehicleDirt, washVehicle, washAll, dirtSummary, collab1010, give1010, itemClash, addSafe, nickname, setNickname, ganadoState, restoreGanado, removeVehicle, setVehicleNames, realName, nameVehicles, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, PC, pcFolder, pcManifest, pcHeaderFile, asavHeader, sealAsav, retargetAsav, chivesAsav, replaceChivesAsav, pcContainers, detectPlatform, pcLayout, openPc, pcExport, sfoSet, ps5FromTemplate, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; }, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment,
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle: noTrackersAfter(importVehicle), canRegister, addVehicle: noTrackersAfter(addVehicle), addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle: noTrackersAfter(replaceVehicle, (n, a) => n === a[0]), vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {

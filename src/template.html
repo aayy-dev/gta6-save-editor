@@ -1022,14 +1022,14 @@ function note(t, kind) { const n = $("#note"); n.textContent = t || ""; n.classN
 const PCNAME = { victory: "VIctory", mandy: "Mandy", larpcity: "LarpCity", direct: "PC emulator" };
 /* A PC save opens as the slots a PS5 zip has, so every section works the same: each story save decrypted, under the
    name its PS5 file would have (the autosave, slot SARC0015, as memory.dat). e.pc keeps the original for the download. */
-async function openPcEntries(raw) {
+async function openPcEntries(raw, fromFolder) {
   busy("Opening the PC save…", "Decrypting each story save");
   try {
     let keys; try { keys = await saveKeys(); } catch (e) { throw new Error(`This is a PC save. Opening it needs the save key file once (${e.message}): check the internet connection and try again.`); }
     const P = await G6.openPc(keys, raw);
     if (!P.slots.length) throw new Error(`No story save in this PC save could be opened.${P.notes.length ? " " + P.notes.join("; ") + "." : ""}`);
     const entries = P.slots.map((s) => ({ name: s.name === G6.PC.AUTOSAVE ? "sdimg_sce_sdmemory/memory.dat" : `sdimg_SAVEDATA${s.name}/${s.name}`, data: s.jsav, pc: s }));
-    return { entries, pc: { layout: G6.pcLayout(raw), keep: P.keep, notes: P.notes } };
+    return { entries, pc: { layout: G6.pcLayout(raw, { fromFolder }), keep: P.keep, notes: P.notes, lost: P.lost } };
   } finally { busy(false); }
 }
 /* What was dropped: the files, or every file inside a dropped folder with its path (a PC save folder, an unzipped PS5 save). */
@@ -1057,13 +1057,14 @@ async function load(files) {
       else entries.push({ name: (f.path || f.webkitRelativePath || f.name).replace(/\\/g, "/"), data: u8 });
     }
     entries = entries.filter((e) => !/(^|\/)__MACOSX\//.test(e.name));
+    const picked = list.map((f) => (f.path || f.webkitRelativePath || "").replace(/\\/g, "/")).filter(Boolean), fromFolder = picked.length > 0, folderName = fromFolder ? picked[0].split("/")[0] : "";
     if (!entries.length) throw new Error("Nothing to read in that file.");
     // A PS5 save folder picked or dropped whole: its own name starts every path, so take it off (a zip has none).
     const top = entries[0].name.split("/")[0];
-    if (entries.every((e) => e.name.startsWith(top + "/")) && entries.some((e) => /^sdimg_/i.test(e.name.split("/")[1] || ""))) { entries.forEach((e) => { e.name = e.name.slice(top.length + 1); }); zip = zip || top; }
+    if (fromFolder && entries.every((e) => e.name.startsWith(top + "/")) && entries.some((e) => /^sdimg_/i.test(e.name.split("/")[1] || ""))) entries.forEach((e) => { e.name = e.name.slice(top.length + 1); });
     const platform = G6.detectPlatform(entries);
     let pc = null;
-    if (platform === "pc") ({ entries, pc } = await openPcEntries(entries));
+    if (platform === "pc") ({ entries, pc } = await openPcEntries(entries, fromFolder));
     entries.forEach((e) => { e.kind = G6.kind(e.data); });
     S.info = {};
     entries.forEach((e) => { if (/param\.sfo$/i.test(e.name)) { const s = G6.sfo(e.data); if (s) S.info[folder(e.name)] = s; } });
@@ -1071,7 +1072,7 @@ async function load(files) {
     if (URL.revokeObjectURL) Object.values(S.icons || {}).forEach((u) => URL.revokeObjectURL(u));
     S.icons = {};
     if (URL.createObjectURL) entries.forEach((e) => { if (/icon0\.png$/i.test(e.name)) S.icons[folder(e.name)] = URL.createObjectURL(new Blob([e.data], { type: "image/png" })); });
-    Object.assign(S, { entries, platform: platform || "ps5", pc, zip: zip || (pc && list.length > 1 && list[0].path ? (list[0].path.split("/")[0] || "PC save") : list.length > 1 ? `${list.length} loose files` : list[0].name), work: {}, log: [], rec: 0, preview: null, hits: [], plates: {}, savedAt: null, savedRev: undefined });
+    Object.assign(S, { entries, platform: platform || "ps5", pc, zip: zip || folderName || (list.length > 1 ? `${list.length} loose files` : list[0].name), work: {}, log: [], rec: 0, preview: null, hits: [], plates: {}, savedAt: null, savedRev: undefined });
     const js = entries.filter((e) => e.kind === "jsav");
     // With more than one save, nothing is edited until the user picks one; the autosave is never picked for them.
     const slots = js.filter((e) => !isAuto(e.name));
@@ -2154,7 +2155,7 @@ function editingBar() {
 function savedAt(e) {
   if (e.pc) return e.pc.time;
   const h = S.entries.find((x) => x.name === `${folder(e.name)}/chives.dat`);
-  if (h && h.data.length > 68 && String.fromCharCode(...h.data.slice(0, 7)) === "SLAYER1") { const t = new DataView(h.data.buffer, h.data.byteOffset).getUint32(64, true); if (t > 1.6e9 && t < Date.now() / 1000 + 86400 * 366) return t; }
+  if (h) { const a = G6.chivesAsav(h.data), t = a ? G6.asavHeader(a).time : 0; if (t > 1.6e9 && t < Date.now() / 1000 + 86400 * 366) return t; }
   try { const js = work(e.name).obj, i = js.doc().ScriptSaveBlocks.findIndex((b) => b.$0x24d043f2 && b.$0x24d043f2.$0xec2a7ce9); const t = Number(js.text(["ScriptSaveBlocks", i, "$0x24d043f2", "$0xec2a7ce9", "$0x45a134ec", "$0xdee94c27", "$0xebeb1c7f"])); return t > 1.6e9 && t < Date.now() / 1000 + 86400 * 366 ? t : null; } catch (x) { return null; }
 }
 const byNewest = (a, b) => isAuto(a.name) - isAuto(b.name) || (savedAt(b) || 0) - (savedAt(a) || 0);
@@ -2385,12 +2386,21 @@ const EMUHINT = {
 };
 const prefGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
 const prefSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+let dlSync = () => {};
+/* The player's own decrypted PS5 save, for a PC save going to a PS5 (picked in the dialog or dropped on it). */
+async function pickTemplate(f) {
+  try { const en = await G6.readZip(new Uint8Array(await f.arrayBuffer()));
+    if (G6.detectPlatform(en) !== "ps5" || !en.some((e) => /(^|\/)sdimg_SAVEDATASARC\d+\/SARC\d+$/.test(e.name))) throw new Error("that isn't a decrypted PS5 save zip from Garlic Saves");
+    S.ps5tpl = { name: f.name, entries: en }; S.ps5tplErr = ""; }
+  catch (e) { S.ps5tpl = null; S.ps5tplErr = `Not used: ${e.message}`; }
+  dlSync();
+}
 /* Asks where the download goes: { ps5, pc, emu, pack, tpl } or null when cancelled. */
 function askFormat() {
   return new Promise((res) => {
     const d = $("#dldlg"), pcSrc = S.platform === "pc";
     $("#dlfrom").textContent = `Opened as a ${platformLabel()}.`;
-    const pick = prefGet("g6.dlfor", pcSrc ? "pc" : "ps5"), radios = [...d.querySelectorAll('input[name="dlfor"]')];
+    const pick = prefGet(`g6.dlfor.${S.platform}`, pcSrc ? "pc" : "ps5"), radios = [...d.querySelectorAll('input[name="dlfor"]')];
     radios.forEach((r) => { r.checked = r.value === pick; });
     $("#dlemu").value = pcSrc ? S.pc.layout : prefGet("g6.dlemu", "victory");
     let pack = prefGet("g6.dlpack", "two");
@@ -2399,20 +2409,17 @@ function askFormat() {
       $("#dlpc").hidden = f === "ps5"; $("#dlps5").hidden = !(pcSrc && f !== "pc"); $("#dlboth").hidden = f !== "both";
       $("#dlemuhint").textContent = EMUHINT[emu] + (pcSrc && S.pc.keep.length && (emu === "victory" || emu === "mandy") ? " Your profile from the opened save goes in too." : "");
       d.querySelectorAll("[data-dlpack]").forEach((b) => b.classList.toggle("on", b.dataset.dlpack === pack));
-      $("#dltplname").textContent = S.ps5tpl ? S.ps5tpl.name : "None chosen";
+      $("#dltplname").textContent = S.ps5tpl ? S.ps5tpl.name : S.ps5tplErr || "None chosen";
       $("#dlgo").disabled = !$("#dlps5").hidden && !S.ps5tpl;
     };
     radios.forEach((r) => { r.onchange = sync; }); $("#dlemu").onchange = sync;
     d.querySelectorAll("[data-dlpack]").forEach((b) => { b.onclick = () => { pack = b.dataset.dlpack; sync(); }; });
-    $("#dltpl").onchange = async (ev) => { const f = ev.target.files[0]; ev.target.value = ""; if (!f) return;
-      try { const u8 = new Uint8Array(await f.arrayBuffer()), en = await G6.readZip(u8);
-        if (G6.detectPlatform(en) !== "ps5" || !en.some((e) => /(^|\/)sdimg_SAVEDATASARC\d+\/SARC\d+$/.test(e.name))) throw new Error("that isn't a decrypted PS5 save zip from Garlic Saves");
-        S.ps5tpl = { name: f.name, entries: en }; } catch (e) { S.ps5tpl = null; $("#dltplname").textContent = `Not used: ${e.message}`; $("#dlgo").disabled = true; return; }
-      sync(); };
+    $("#dltpl").onchange = (ev) => { const f = ev.target.files[0]; ev.target.value = ""; if (f) pickTemplate(f); };
+    dlSync = sync;
     const done = (v) => { d.close(); $("#dlgo").onclick = $("#dlcancel").onclick = d.oncancel = null; res(v); };
     $("#dlcancel").onclick = () => done(null); d.oncancel = () => done(null);
     $("#dlgo").onclick = () => { const f = radios.find((r) => r.checked).value, emu = $("#dlemu").value;
-      prefSet("g6.dlfor", f); prefSet("g6.dlpack", pack); if (!pcSrc) prefSet("g6.dlemu", emu);
+      prefSet(`g6.dlfor.${S.platform}`, f); prefSet("g6.dlpack", pack); if (!pcSrc) prefSet("g6.dlemu", emu);
       done({ ps5: f !== "pc", pc: f !== "ps5", emu, pack, tpl: S.ps5tpl }); };
     sync(); d.showModal();
   });
@@ -2427,6 +2434,8 @@ async function pcFiles(out, emu) {
     if (S.platform === "pc") {
       for (const o of out) { const e = S.entries.find((x) => x.name === o.name); if (!e || !e.pc) continue;
         slots.push({ name: e.pc.name, f0: sameBytes(o.data, e.pc.jsav) ? e.pc.asav : await G6.sealAsav(keys, e.pc.asav, o.data) }); }
+      if ((emu === "victory" || emu === "mandy") && S.pc.lost.length) throw new Error(`${PCNAME[emu]} replaces its whole save folder on import, and ${S.pc.lost.join(", ")} couldn't be read from the opened save, so it would be lost. Choose LarpCity or another larp build (they only add files), or open a clean copy of the save.`);
+      if (!slots.length) throw new Error("There's no story save here to write for PC.");
       return G6.pcExport(slots, { target: emu, keep: S.pc.keep });
     }
     for (const o of out) {
@@ -2436,6 +2445,7 @@ async function pcFiles(out, emu) {
       let inside = null; try { inside = await G6.openAsav(keys, a); } catch (e) {}
       slots.push({ name: G6.asavHeader(a).slot, f0: inside && sameBytes(inside, o.data) ? await G6.retargetAsav(keys, a, 2) : await G6.sealAsav(keys, a, o.data, { version: 2 }) });
     }
+    if (!slots.length) throw new Error("There's no decrypted story save here to write for PC (a PC save is made from Garlic's decrypted zip, with its chives.dat files).");
     return G6.pcExport(slots, { target: emu });
   } finally { busy(false); }
 }
@@ -2466,12 +2476,13 @@ async function download() {
       if (w && w.dirty) { data = w.type === "jsav" ? w.obj.toBytes() : w.obj.buf; if (w.type === "jsav") G6.verify(data); }
       out.push({ name: en.name, data, time: en.time, date: en.date });
     }
-    const base = (S.zip.replace(/\.zip$/i, "") || "gta6-save") + "-edited", zips = [], next = [], warn = [];
+    const base = (S.zip.replace(/\.zip$/i, "") || "gta6-save") + "-edited", zips = [], next = [], warn = [], left = [];
     if (want.ps5) {
       if (S.platform === "pc") {
         const R = await ps5FromPc(out, want.tpl);
         if (!R.done.length) throw new Error(`None of the PC saves fit your PS5 save: ${R.skipped.map((x) => `${x.name}: ${x.why}`).join("; ")}.`);
         if (R.skipped.length) warn.push(`Not in the PS5 zip: ${R.skipped.map((x) => `${x.name} (${x.why})`).join("; ")}.`);
+        R.skipped.forEach((x) => { if (dirty.some((n) => (S.entries.find((e) => e.name === n) || {}).pc && S.entries.find((e) => e.name === n).pc.name === x.name)) left.push(x.name); });
         zips.push({ name: `${base}-PS5.zip`, entries: R.entries });
       } else {
         const enc = await refreshChives(out, dirty); if (enc.failed) warn.push(enc.failed);
@@ -2484,10 +2495,14 @@ async function download() {
     for (const z of zips) z.data = await G6.writeZip(z.entries, true);
     const files = want.ps5 && want.pc && want.pack === "one" ? [{ name: `${base}-PS5-and-PC.zip`, data: await G6.writeZip(zips.map((z) => ({ name: z.name, data: z.data })), false) }] : zips;
     const saved = [];
-    for (const f of files) { if (!(await saveBlob(f.name, new Blob([f.data], { type: "application/zip" })))) break; saved.push(f.name); }
+    try { for (const f of files) { if (saved.length) await new Promise((r) => setTimeout(r, 900)); if (!(await saveBlob(f.name, new Blob([f.data], { type: "application/zip" })))) break; saved.push(f.name); } }
+    catch (e) { if (!saved.length) throw e; warn.push(`${files[saved.length].name} wasn't saved (${(e && e.message) || "cancelled"}).`); }
     if (!saved.length) return;
-    savedFlash(); S.savedAt = S.log[S.log.length - 1] || null; S.savedRev = S.rev || 0; bar();
-    note(`Saved ${saved.join(" and ")}. Next: ${next.join("; ")}.${warn.length ? " " + warn.join(" ") : ""}`, warn.length ? "bad" : "good");
+    const all = saved.length === files.length && !left.length;
+    if (all) { savedFlash(); S.savedAt = S.log[S.log.length - 1] || null; S.savedRev = S.rev || 0; bar(); }
+    if (left.length) warn.push(`Your edits to ${left.join(", ")} aren't in any download, so they still count as unsaved.`);
+    const two = saved.length > 1 && !dl ? " If your browser asks, allow this page to download more than one file." : "";
+    note(`Saved ${saved.join(" and ")}.${two} Next: ${next.join("; ")}.${warn.length ? " " + warn.join(" ") : ""}`, warn.length ? "bad" : "good");
   } catch (e) {
     busy(false);
     const m = { declined: "Download cancelled.", rate_limited: "A save prompt is already open; try again in a moment.", host_unavailable: "This Claude app can't save files. Open this page in Chrome (claude.ai) to download." }[e && e.code];
@@ -2689,7 +2704,9 @@ $("#openbtn").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.ke
 document.addEventListener("keydown", (e) => { if (e.target.classList && e.target.classList.contains("dropzone") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); $("#file").click(); } });
 document.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("drop"); });
 document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("drop"); });
-document.addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.remove("drop"); if (!e.dataTransfer.files.length) return; const p = droppedFiles(e.dataTransfer); note("Reading…"); p.then(load, (x) => note(`Couldn't read what was dropped: ${x.message}`, "bad")); });
+document.addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.remove("drop"); if (!e.dataTransfer.files.length) return;
+  if (document.querySelector("dialog[open]")) { // never replace the open save from behind a dialog
+    if ($("#dldlg").open && !$("#dlps5").hidden) pickTemplate(e.dataTransfer.files[0]); return; } const p = droppedFiles(e.dataTransfer); note("Reading…"); p.then(load, (x) => note(`Couldn't read what was dropped: ${x.message}`, "bad")); });
 
 /* Keep the whole section list visible above the bottom bar, wherever the page is scrolled. */
 function fitNav() { const n = $("#tabs"); if (innerWidth <= 900) { n.style.maxHeight = n.style.height = ""; return; } const top = Math.max(12, n.getBoundingClientRect().top); n.style.maxHeight = n.style.height = Math.max(160, innerHeight - $("#bar").offsetHeight - top - 12) + "px"; }

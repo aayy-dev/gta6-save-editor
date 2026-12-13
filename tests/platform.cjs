@@ -98,6 +98,34 @@ function editCash(jsav, v) { const js = new G6.Jsav(jsav); G6.setCash(js, 1, v);
   ok(R.entries.filter((e) => e.name.startsWith("sdimg_SAVEDATASARC0001/")).every((e) => same(e.data, ps5.find((x) => x.name === e.name).data)), "PC -> PS5: other slots are untouched");
   let threw = false; try { G6.ps5FromTemplate(pc, []); } catch (e) { threw = true; } ok(threw, "PC -> PS5: a PC zip is refused as the template");
 
+  // ---- review fixes: layout of folders picked from disk, duplicates, slot mismatch, loose files, sce_bu copies, autosave
+  const flat = pc.filter((e) => !e.name.endsWith("/"));
+  const withBlobs = flat.concat(flat.filter((e) => /SARC\d+~[^/]+\/v\d+\/0$/.test(e.name)).map((e) => ({ name: e.name.replace(/0$/, "blobs"), data: Uint8Array.of(2, 0, 0, 0) })));
+  ok(G6.pcLayout(withBlobs) === "larpcity", "a saves/ folder with blobs is LarpCity, not VIctory");
+  ok(G6.pcLayout(flat.map((e) => ({ ...e, name: e.name.replace(/^saves\//, "") }))) === "mandy" && G6.pcLayout(flat.map((e) => ({ ...e, name: e.name.replace(/^saves\//, "") })), { fromFolder: true }) === "direct", "a 0009... folder from disk is a data folder; the same paths in a zip are Mandy");
+  ok(G6.pcLayout(flat, { fromFolder: true }) === "direct", "a saves/ folder from disk without blobs is a data folder");
+  const twice = flat.concat(flat.map((e) => ({ ...e, name: "backup/" + e.name })));
+  const T2 = await G6.openPc(K, twice);
+  ok(T2.slots.length === P.slots.length && T2.notes.some((n) => /found twice/.test(n)), "a slot found twice opens once, with a note");
+  const s8 = pcSlot0.name.match(/(SARC\d+)~/)[1], wrong = flat.map((e) => ({ ...e, name: e.name.replace(`${s8}~`, "SARC0001~") }));
+  const fix1 = wrong.map((e) => (/SARC0001~[^/]+\/v\d+\/manifest$/.test(e.name) ? { ...e, data: G6.pcManifest("SARC0001") } : e)).map((e) => ({ ...e, name: e.name.replace(/SARC0001~[0-9a-f]{16}/, G6.pcFolder("SARC0001")) }));
+  const M = await G6.openPc(K, fix1);
+  ok(!M.slots.length && M.notes.some((n) => /says it is/.test(n)) && M.lost.includes("SARC0001"), "a save whose header names another slot is skipped and counted as lost");
+  const allBad = flat.map((e) => (e.name === pcSlot0.name.replace(/0$/, "1") ? { ...e, data: new Uint8Array(296) } : e));
+  const B = await G6.openPc(K, allBad);
+  ok(B.slots.length === 0 && B.lost.includes(s8), "an inconsistent slot isn't reopened as a loose file");
+  // sce_bu backup copy and a param.sfo that differs from the PC save: both follow
+  const sfoPath = `sdimg_SAVEDATA${ps.name}/sce_sys/param.sfo`, tpl2 = ps5.map((e) => (e.name === sfoPath ? { ...e, data: G6.sfoSet(G6.sfoSet(e.data, "SUBTITLE", "Old title"), "SAVEDATA_LIST_PARAM", 1) } : e));
+  const bu = ps5.filter((e) => e.name.startsWith(`sdimg_SAVEDATA${ps.name}/`)).map((e) => ({ ...e, name: e.name.replace(`sdimg_SAVEDATA${ps.name}/`, `sdimg_sce_bu_${ps.name}/`) }));
+  const R2 = G6.ps5FromTemplate(tpl2.concat(bu), [{ name: ps.name, jsav: pcEdited, asav: v1 }]);
+  const sf2 = G6.sfo(R2.entries.find((e) => e.name === sfoPath).data);
+  ok(sf2.SUBTITLE !== "Old title" && sf2.SAVEDATA_LIST_PARAM === ps.list, "PC -> PS5: param.sfo is rewritten from the PC save (not left as the template had it)");
+  ok(same(R2.entries.find((e) => e.name === `sdimg_sce_bu_${ps.name}/${ps.name}`).data, pcEdited) && same(await G6.openAsav(K, G6.chivesAsav(R2.entries.find((e) => e.name === `sdimg_sce_bu_${ps.name}/chives.dat`).data)), pcEdited), "PC -> PS5: the PS5 backup copy of the slot gets the same save");
+  // PS5 autosave (memory.dat) -> PC
+  const mch = ps5.find((e) => e.name === "sdimg_sce_sdmemory/chives.dat"), ma = G6.chivesAsav(mch.data), mh = G6.asavHeader(ma);
+  const m2 = await G6.retargetAsav(K, ma, 2);
+  ok(mh.slot === "SARC0015" && m2.length === mh.stored && same(await G6.openAsav(K, m2), ps5.find((e) => e.name === "sdimg_sce_sdmemory/memory.dat").data), "the PS5 autosave goes to PC at its real length and decrypts to memory.dat");
+
   console.log(`${passes} passed, ${fails} failed`);
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
