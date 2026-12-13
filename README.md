@@ -84,7 +84,7 @@ challenges, stunts, animals, weapons, vehicles). Ported from Save Garage 1.36.2 
 some collectibles can't be set from the save.
 
 ## Map, characters and guns
-- Map: reveal the 722 map areas Save Garage knows (of 889) and mark 28 kinds of places discovered.
+- Map: reveal all 889 map areas (the 52 named regions from Save Garage, the cells from a fully explored game-written save) and mark 28 kinds of places discovered.
 - Jason & Lucia: capacities (health, stamina, melee stamina, focus), strength/cardio/focus levels, special meter,
   skills, criminal profile, relationship, time of day, health and armour.
 - Ammo tab: add the guns each character is missing, with their standard kit and parts.
@@ -128,6 +128,7 @@ code or data from this repository, please tell them about this credit requiremen
   - **Trackers:** cars this editor adds carry no tracker, and a **Remove tracker** button takes one off a car already in a save (word and row), so a mod shop works on it (PS5-tested by someasshole and Save Garage).
   - **Dirt:** cars this editor adds start clean, and **Wash** (one car) and **Wash all** set the dirt a save holds to 0. A save holds dirt only for cars you've driven; for the rest the game picks a random amount each time it spawns the car, and Wash writes a clean value it may later drop. Found from a PC autosave; not tested in game.
   - **Police names:** with real names, a car in a police look is named "Police" + its model (Police Tempesta), or model + "Police" when the model starts with a year ('19 Buffalo Police). Not tested in game.
+  - **Game-made police cars:** twenty-two police cars read from a game-written save after sitting in them (Valiant Tempesta, Enforcer Coquette, Vice Beach Police '19 Buffalo x2, Gauntlet Hellfire x2 and Bison 1800, Capri Police '19 Buffalo, Gauntlet Hellfire and Landstalker XL, Vice City Police Montagne and Lowline, Belville Police Landstalker XL x2 and '19 Buffalo, Key Lento Police Lowline and Montagne, Watson Bay Police '95 Bison 900, Lummox County Sheriff Granger, Stanier G2 and Bison 1800, and Kelly County Sheriff Bison 1800) can be added as versions of their model. They keep what the game wrote: its police spec, every part and the plate; only the tracker is taken off. Not tested in game. A PS5 test of other police-spec cars found they take no fuel and no mods, so the older police looks on the normal spec stay as they were. `tools/add-captured-looks.cjs` adds more from new captures.
   - **Police and emergency looks:** the game's Law & Order cars (Enforcer Coquette and Valiant Tempesta, both PS5-tested; Alpha Bison) and 18 police, ambulance and fire configurations, 5 of them slicktops ('19 Buffalo slicktop PS5-tested), written as Save Garage writes them.
   - **Story clothes:** Add all now leaves out 147 story garments and the 26 luxury watches hideouts give (button to add them anyway).
   - **Outfits:** pieces that make the game hide a saved outfit (Jason's sports gloves, hiking boots and green vest; Lucia's military vest and work boots) are left out when filling a slot.
