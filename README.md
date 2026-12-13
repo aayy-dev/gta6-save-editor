@@ -1,4 +1,4 @@
-# GTA VI Save Editor (PS5)
+# GTA VI Save Editor (PS5 and PC)
 
 Created by **StarOcean101**.
 
@@ -10,16 +10,18 @@ Created by **StarOcean101**.
 > That one file *is* the whole GTA 6 save editor. Tap the link above to download the newest version, then open it in any browser on your phone, tablet or computer. Nothing to install, and it works offline. (The same file is also at [GTA6-Save-Editor.html](GTA6-Save-Editor.html) in this repository, but downloads from there aren't counted.)
 > Everything else in this repository (`src`, `data`, `tools`, `research`) is only the source it's built from. You don't need any of it to use the editor.
 
-A single-page, offline save editor for **Grand Theft Auto VI** on PS5 (title ID `PPSA01547`).
-Open `GTA6-Save-Editor.html` in any browser. Nothing is uploaded anywhere: the zip is read and rebuilt in your browser.
+A single-page, offline save editor for **Grand Theft Auto VI** story saves, from a PS5 (title ID `PPSA01547`) or a PC emulator (VIctory-style saves: VIctory, Mandy, LarpCity, VODKA and the other larp builds).
+Open `GTA6-Save-Editor.html` in any browser. Nothing is uploaded anywhere: the save is read and rebuilt in your browser.
 
 ## How to use
 
-1. Export your saves from the PS5 (e.g. with GarlicTransfer) and run them through **Garlic Saves → Decrypt**.
-2. Open `GTA6-Save-Editor.html` and load the decrypted zip (`…_dec.zip`).
-3. If the zip holds several saves, pick one on the **Files** tab (each shows its save picture, money and vehicles).
-4. Make your changes, then **Download edited zip**.
-5. Run the edited zip through **Garlic Saves → Encrypt** (and **Resign** if the save isn't from your account), copy it back, fully close the game and load it.
+1. Get your save. **PS5:** export your saves (e.g. with GarlicTransfer) and run them through **Garlic Saves → Decrypt**. **PC:** VIctory's F1 › EXPORT SAVE zip, a Mandy backup, or your emulator's save folder (`data\7952987A\saves`).
+2. Open `GTA6-Save-Editor.html` and load it (**Open save**, or drop a zip or folder on the page). The editor tells a PS5 save from a PC one by itself; a PC save is decrypted in the page (the key values are fetched once from a pinned, SHA-256-checked file).
+3. If it holds several saves, pick one on the **Files** tab (each shows its money, vehicles and date).
+4. Make your changes, then **Download…** and choose **PS5**, **PC** or **both** (two zips, or one zip holding both). For PC, pick the emulator: VIctory (F1 › IMPORT SAVE), Mandy (Saves › Restore), or LarpCity / VODKA / other larp builds (unzip into the data folder; the saves get a version above the game's own so they load). A PC save going to a PS5 is written into your own decrypted PS5 save, which the download asks for: a PS5 save holds files only your account can make, so only slots your PS5 save already has are filled. Every edited save gets today's date.
+5. **PS5:** run the edited zip through **Garlic Saves → Encrypt** (and **Resign** if the save isn't from your account), copy it back, fully close the game and load it. **PC:** follow the step the download names for your emulator.
+
+PS5 → PC and PC → PC are built the way Noamb15's gta6-save-to-anything converts (same container, only the platform header, checksum and trailer change). Neither direction has been tested in game from this editor yet.
 
 Always keep your original zip as a backup.
 

@@ -3711,19 +3711,197 @@ const G6 = (() => {
     const w = slayerAsav(chives); if (!w) throw new Error("chives.dat has no save container");
     const tpl = chives.subarray(w.start, w.start + w.size), tdv = new DataView(tpl.buffer, tpl.byteOffset, tpl.byteLength);
     if (tdv.getUint32(0x10, true) !== 0x180 || tdv.getUint32(0x14, true) !== ASAV_HDR) throw new Error("chives.dat's save uses a layout this editor doesn't know");
+    return replaceChivesAsav(chives, await sealAsav(keys, tpl, jsav, { now }));
+  }
+
+  /* ---------------- PS5 and PC (VIctory-style) saves ----------------
+     A story save is the same ASAV container on both: the same key, the same LZ4 + AES-256-CTR body. Only the platform
+     parts differ: the header version (0x04: 1 = PS5, 2 = Xbox, which every PC emulator runs), so the header checksum and
+     the 32-byte trailer, and the files around it. Facts and layout from Noamb15's gta6-save-to-anything (MIT):
+     asav.rs convert, victory.rs, ps5_to_victory.rs, victory_to_ps5.rs, re-implemented here.
+       PS5 (Garlic's decrypted zip): sdimg_SAVEDATASARCnnnn/{SARCnnnn (the decrypted JSAV), chives.dat (a SLAYER1 file
+         around the encrypted ASAV), sce_sys/param.sfo, ...}; the autosave (slot SARC0015) is sdimg_sce_sdmemory/memory.dat.
+       PC: <data>/7952987A/saves/0009000000000001/00000000-0000-0000-0000-00007952987a/<Name>~<FNV-1a 64 of Name>/v<N>/
+         {0 = the ASAV, 1 = a 296-byte "Save Game Header", manifest, and for LarpCity "blobs"}; the highest complete v<N>
+         is the one the emulators load. */
+  const PC = { TITLE: "7952987A", USER: "0009000000000001", SCID: "00000000-0000-0000-0000-00007952987a", AUTOSAVE: "SARC0015" };
+  function fnv1a64(s) { let h = 0xcbf29ce484222325n; for (const c of enc.encode(s)) h = ((h ^ BigInt(c)) * 0x100000001b3n) & 0xffffffffffffffffn; return h; }
+  const pcFolder = (name) => `${name}~${fnv1a64(name).toString(16).padStart(16, "0")}`;
+  function pcManifest(name) {
+    const parts = [name, name, "Save Game Data", "Save Game Header"].map((s) => enc.encode(s)), out = new Uint8Array(parts.reduce((t, p) => t + 4 + p.length, 0)), dv = new DataView(out.buffer);
+    let at = 0; for (const p of parts) { dv.setUint32(at, p.length, true); out.set(p, at + 4); at += 4 + p.length; } return out;
+  }
+  function joaatSigned(u8, seed) { let x = seed >>> 0;
+    for (const c of u8) { x = (x + ((c << 24) >> 24)) >>> 0; x = (x + (x << 10)) >>> 0; x = (x ^ (x >>> 6)) >>> 0; }
+    x = (x + (x << 3)) >>> 0; x = (x ^ (x >>> 11)) >>> 0; return (x + (x << 15)) >>> 0; }
+  /* File "1" of a PC slot: the 296-byte "Save Game Header" for the ASAV f0. */
+  function pcHeaderFile(f0) {
+    const f1 = new Uint8Array(0x128), dv = new DataView(f1.buffer);
+    dv.setUint32(0, 6, true); dv.setUint32(4, f0.length, true); dv.setUint32(8, joaatSigned(f0, 0), true);
+    f1.set(f0.subarray(0x20, 0x28), 0x10); f1.set(f0.subarray(0x154, 0x158), 0x18); f1.set(f0.subarray(0x18, 0x1c), 0x1c); f1.set(f0.subarray(0x1c, 0x20), 0x20); f1.set(f0.subarray(0x28, 0x128), 0x24);
+    let h = 0; for (const [a, b] of [[0x10, 0x18], [0x24, 0x124], [0x18, 0x1c], [0x1c, 0x20], [0x20, 0x24], [0x08, 0x0c]]) h = joaatSigned(f1.subarray(a, b), h);
+    dv.setUint32(0x0c, h, true); return f1;
+  }
+  const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+  /* An ASAV header: version (1 PS5, 2 PC), flags, time, title (what the load menu shows), slot, list (the load menu's
+     percent, also SAVEDATA_LIST_PARAM in param.sfo), stored length. null when it isn't one. */
+  function asavHeader(raw) {
+    if (!raw || raw.length < ASAV_HDR || magic(raw) !== "ASAV") return null;
+    const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+    if (dv.getUint32(0x14, true) !== ASAV_HDR) return null;
+    let title = ""; for (let i = 0x28; i < 0x128; i += 2) { const c = dv.getUint16(i, true); if (!c) break; title += String.fromCharCode(c); }
+    let slot = ""; for (let i = 0x128; i < 0x160 && raw[i]; i++) slot += String.fromCharCode(raw[i]);
+    return { version: dv.getUint32(4, true), flags: dv.getUint32(0x10, true), time: Number(dv.getBigUint64(0x20, true)), title, slot,
+      list: dv.getUint32(0x154, true), stored: dv.getUint32(0x168, true), checksumOk: dv.getUint32(0x160, true) === asavChecksum(raw) };
+  }
+  /* A new ASAV for jsav: the template's header (slot, title, kind, list) with new sizes, `version` if given, the time made
+     newer (now, and at least one second past the template's), a new checksum and trailer. Decrypted again and compared. */
+  async function sealAsav(keys, tpl, jsav, opt = {}) {
+    const tdv = new DataView(tpl.buffer, tpl.byteOffset, tpl.byteLength);
+    if (tdv.getUint32(0x10, true) !== 0x180 || tdv.getUint32(0x14, true) !== ASAV_HDR) throw new Error("the save uses a layout this editor doesn't know");
     const comp = lz4Compress(jsav), pad = 16 - (comp.length % 16), padded = new Uint8Array(comp.length + pad); padded.set(comp); padded.fill(pad, comp.length);
     const ct = await aesCtr(keys, padded), out = new Uint8Array(ASAV_HDR + ct.length + ASAV_TAG), dv = new DataView(out.buffer);
     out.set(tpl.subarray(0, ASAV_HDR)); out.set(ct, ASAV_HDR);
+    if (opt.version) dv.setUint32(4, opt.version, true);
     dv.setUint32(0x18, ASAV_HDR + comp.length, true); dv.setUint32(0x1c, ASAV_HDR + jsav.length, true); dv.setUint32(0x168, out.length, true);
-    const old = Number(tdv.getBigUint64(0x20, true)); dv.setBigUint64(0x20, BigInt(Math.max(Math.floor(now), old + 1)), true);
+    const old = Number(tdv.getBigUint64(0x20, true)), now = opt.now === undefined ? Date.now() / 1000 : opt.now;
+    dv.setBigUint64(0x20, BigInt(Math.max(Math.floor(now), old + 1)), true);
     dv.setUint32(0x160, asavChecksum(out), true);
     out.set(sha256Resume(keys.outer, sha256Resume(keys.inner, out.subarray(0, out.length - ASAV_TAG))), out.length - ASAV_TAG);
-    const back = await openAsav(keys, out); if (back.length !== jsav.length || back.some((b, i) => b !== jsav[i])) throw new Error("the re-encrypted save didn't decrypt back to the edited one");
-    const res = new Uint8Array(chives.length - w.size + out.length); res.set(chives.subarray(0, w.start)); res.set(out, w.start); res.set(chives.subarray(w.start + w.size), w.start + out.length);
-    new DataView(res.buffer).setBigUint64(w.sizeAt, BigInt(out.length), true);
+    const back = await openAsav(keys, out); if (!same(back, jsav)) throw new Error("the re-encrypted save didn't decrypt back to the edited one");
+    return out;
+  }
+  /* The same save for the other platform (asav.rs convert): the encrypted body is kept byte for byte; the version, the
+     header checksum and the trailer are new. Decrypted again and compared with the original. */
+  async function retargetAsav(keys, raw, version) {
+    const h = asavHeader(raw); if (!h || h.flags !== 0x180 || !h.checksumOk) throw new Error(`${h ? h.slot : "the save"} isn't a story save this editor understands`);
+    const before = await openAsav(keys, raw), f = raw.slice(0, h.stored), dv = new DataView(f.buffer);
+    dv.setUint32(4, version, true); dv.setUint32(0x160, asavChecksum(f), true);
+    f.set(sha256Resume(keys.outer, sha256Resume(keys.inner, f.subarray(0, f.length - ASAV_TAG))), f.length - ASAV_TAG);
+    if (!same(await openAsav(keys, f), before)) throw new Error(`${h.slot}: the converted save failed its check`);
+    return f;
+  }
+  /* The ASAV a chives.dat holds (to its stored length), or null. */
+  function chivesAsav(chives) { const w = slayerAsav(chives); if (!w) return null; const h = asavHeader(chives.subarray(w.start, w.start + w.size)); return h ? chives.slice(w.start, w.start + Math.min(h.stored, w.size)) : null; }
+  /* chives.dat with its ASAV replaced (the SLAYER1 entry's size follows). */
+  function replaceChivesAsav(chives, asavBytes) {
+    const w = slayerAsav(chives); if (!w) throw new Error("chives.dat has no save container");
+    const res = new Uint8Array(chives.length - w.size + asavBytes.length); res.set(chives.subarray(0, w.start)); res.set(asavBytes, w.start); res.set(chives.subarray(w.start + w.size), w.start + asavBytes.length);
+    new DataView(res.buffer).setBigUint64(w.sizeAt, BigInt(asavBytes.length), true);
     return res;
   }
-  return { NICK, policeLook, vehicleDirt, washVehicle, washAll, dirtSummary, collab1010, give1010, itemClash, addSafe, nickname, setNickname, ganadoState, restoreGanado, removeVehicle, setVehicleNames, realName, nameVehicles, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; }, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment,
+
+  /* PC containers in a list of files ({name, data}), wherever the save folder starts in the paths: a Victory export
+     (saves/<user>/<scid>/...), a Mandy backup (<user>/<scid>/...), a copy of an emulator's data folder (7952987A/saves/...)
+     or the save folder itself. Each container's newest complete version whose files agree with each other. */
+  const PC_PATH = /^(.*?)([^/]+)~([0-9a-f]{16})\/v(\d+)\/([^/]+)$/i;
+  function pcContainers(entries) {
+    const by = new Map();
+    for (const e of entries) {
+      const m = PC_PATH.exec(e.name.replace(/\\/g, "/")); if (!m || !e.data) continue;
+      const key = m[1] + m[2] + "~" + m[3].toLowerCase(); let c = by.get(key);
+      if (!c) by.set(key, (c = { prefix: m[1], name: m[2], folder: `${m[2]}~${m[3].toLowerCase()}`, versions: new Map() }));
+      const v = Number(m[4]); if (!c.versions.has(v)) c.versions.set(v, {}); c.versions.get(v)[m[5]] = e.data;
+    }
+    const good = [], bad = [];
+    for (const c of by.values()) {
+      const pick = [...c.versions.keys()].sort((a, b) => b - a).find((v) => { const f = c.versions.get(v);
+        return f["0"] && f["1"] && f.manifest && f["0"].length >= ASAV_HDR && same(f["1"], pcHeaderFile(f["0"])) && same(f.manifest, pcManifest(c.name)); });
+      if (pick === undefined || c.folder !== pcFolder(c.name)) bad.push(c.name);
+      else good.push({ prefix: c.prefix, name: c.name, folder: c.folder, version: pick, files: c.versions.get(pick) });
+    }
+    good.sort((a, b) => a.name.localeCompare(b.name)); return { containers: good, bad };
+  }
+  /* Which platform a set of files is: "ps5" (Garlic's zip, decrypted or not), "pc", or null. */
+  function detectPlatform(entries) {
+    if (entries.some((e) => /(^|\/)sdimg_/i.test(e.name))) return "ps5";
+    const { containers } = pcContainers(entries);
+    if (containers.some((c) => /^SARC\d+$/.test(c.name) && (asavHeader(c.files["0"]) || {}).version === 2)) return "pc";
+    if (entries.some((e) => { const h = asavHeader(e.data); return h && h.version === 2 && /^SARC\d+$/.test(h.slot); })) return "pc";
+    return null;
+  }
+  /* The emulator a PC save was taken from, by how its paths start: "victory", "mandy", "larpcity" or "direct". */
+  function pcLayout(entries) {
+    const { containers } = pcContainers(entries), p = (containers[0] || {}).prefix || "";
+    if (/(^|\/)saves\/0009000000000001\//i.test(p) && !/7952987A\/saves\//i.test(p)) return "victory";
+    if (/^0009000000000001\//.test(p)) return "mandy";
+    return containers.some((c) => c.files.blobs) ? "larpcity" : "direct";
+  }
+  /* Opens a PC save: its story saves decrypted ({ name, jsav, asav, title, time, list }), the other containers (the
+     profile, kept for a Victory or Mandy zip; the game settings are left out, as Victory keeps its own), and notes. */
+  async function openPc(keys, entries) {
+    const { containers, bad } = pcContainers(entries), notes = bad.map((n) => `${n}: its files don't agree with each other (damaged, or saved while copying), skipped`);
+    let list = containers;
+    if (!list.some((c) => /^SARC\d+$/.test(c.name))) // loose files: a "0" (or any ASAV) picked on its own
+      list = entries.map((e) => ({ e, h: asavHeader(e.data) })).filter((x) => x.h && x.h.version === 2 && /^SARC\d+$/.test(x.h.slot)).map((x) => ({ prefix: "", name: x.h.slot, folder: pcFolder(x.h.slot), version: 1, files: { 0: x.e.data } }));
+    const slots = [], keep = [];
+    for (const c of list) {
+      if (!/^SARC\d+$/.test(c.name)) { if (!/^SettingsProfileSettings/.test(c.name)) keep.push(c); continue; }
+      const h = asavHeader(c.files["0"]);
+      if (!h || h.version !== 2) { notes.push(`${c.name}: not a PC save (header version ${h ? h.version : "?"}), skipped`); continue; }
+      try { const asav = c.files["0"].slice(0, h.stored); slots.push({ name: c.name, jsav: await openAsav(keys, asav), asav, title: h.title, time: h.time, list: h.list, version: c.version }); }
+      catch (err) { notes.push(`${c.name}: couldn't be opened (${err.message}), skipped`); }
+    }
+    return { slots, keep, notes };
+  }
+  /* The zip entries for a PC emulator. slots: [{ name, f0 }] (f0 = a version-2 ASAV). keep: containers to carry over
+     unchanged (a Victory or Mandy import replaces the whole save folder). target:
+       victory   F1 > IMPORT SAVE: saves/<user>/<scid>/<slot>/v1/..., folder entries included
+       mandy     Leonida launcher's Saves > Restore: <user>/<scid>/<slot>/v1/..., no folder entries
+       larpcity  unzipped into the data folder: 7952987A/saves/..., version = now (above any the game made), with blobs
+       direct    the same for VODKA and the other larp builds, without blobs */
+  function pcExport(slots, { target = "victory", keep = [], now = Date.now() / 1000 } = {}) {
+    const direct = target === "larpcity" || target === "direct", root = direct ? `${PC.TITLE}/saves/${PC.USER}/${PC.SCID}/` : target === "mandy" ? `${PC.USER}/${PC.SCID}/` : `saves/${PC.USER}/${PC.SCID}/`;
+    const ver = direct ? `v${Math.max(1, Math.floor(now))}` : "v1", files = [];
+    if (!direct) for (const c of keep) for (const [n, d] of Object.entries(c.files)) files.push({ name: `${root}${c.folder}/v${c.version}/${n}`, data: d });
+    for (const s of slots) {
+      const base = `${root}${pcFolder(s.name)}/${ver}/`;
+      files.push({ name: base + "0", data: s.f0 }, { name: base + "1", data: pcHeaderFile(s.f0) });
+      if (target === "larpcity") files.push({ name: base + "blobs", data: Uint8Array.of(2, 0, 0, 0) });
+      files.push({ name: base + "manifest", data: pcManifest(s.name) });
+    }
+    if (target !== "victory") return files;
+    const dirs = [...new Set(files.flatMap((f) => { const p = f.name.split("/"); return p.slice(1).map((_, i) => p.slice(0, i + 1).join("/") + "/"); }))].sort();
+    return dirs.map((d) => ({ name: d, data: new Uint8Array(0) })).concat(files);
+  }
+  /* param.sfo: one text (0x0204) or 4-byte number (0x0404) field changed in place, within its maximum length. */
+  function sfoSet(u8, key, value) {
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    if (u8.length < 20 || dv.getUint32(0, true) !== 0x46535000) return null;
+    const ks = dv.getUint32(8, true), ds = dv.getUint32(12, true), n = dv.getUint32(16, true);
+    for (let i = 0; i < n; i++) {
+      const o = 20 + 16 * i, ko = dv.getUint16(o, true), fmt = dv.getUint16(o + 2, true), max = dv.getUint32(o + 8, true), at = ds + dv.getUint32(o + 12, true);
+      let ke = ks + ko; while (u8[ke]) ke++; if (dec.decode(u8.subarray(ks + ko, ke)) !== key) continue;
+      const out = u8.slice(), odv = new DataView(out.buffer);
+      if (fmt === 0x0404 && typeof value === "number") { odv.setUint32(at, value >>> 0, true); return out; }
+      if (fmt !== 0x0204 || typeof value !== "string") return null;
+      let b = enc.encode(value); while (b.length + 1 > max) { value = [...value].slice(0, -1).join(""); b = enc.encode(value); }
+      out.fill(0, at, at + max); out.set(b, at); odv.setUint32(o + 4, b.length + 1, true); return out;
+    }
+    return null;
+  }
+  /* A PS5 save from PC saves, built on the player's own decrypted PS5 save (a PS5 save holds files only their account
+     can make). slots: [{ name, jsav, asav (version 1) }]. Each slot the template has gets the save (the decrypted
+     SARCnnnn, or the ASAV where the template keeps it that way), its chives.dat and what the PS5 load menu shows
+     (param.sfo SUBTITLE and SAVEDATA_LIST_PARAM). The autosave and slots the template lacks are skipped. The template's
+     other files stay as they are. Returns { entries, done, skipped: [{ name, why }] }. */
+  function ps5FromTemplate(tpl, slots) {
+    if (!tpl.some((e) => /(^|\/)sdimg_/i.test(e.name))) throw new Error("that isn't a PS5 save: choose the decrypted zip Garlic Saves gave you for your own PS5 save");
+    const out = tpl.map((e) => ({ ...e })), done = [], skipped = [];
+    for (const s of slots) {
+      if (s.name === PC.AUTOSAVE) { skipped.push({ name: s.name, why: "the autosave isn't written to a PS5 save (edited autosaves have crashed PS5s)" }); continue; }
+      const dirOf = (n) => n.replace(/\\/g, "/").replace(/\/[^/]*$/, "");
+      const main = out.find((e) => new RegExp(`(^|/)sdimg_SAVEDATA${s.name}/${s.name}$`).test(e.name.replace(/\\/g, "/")));
+      if (!main) { skipped.push({ name: s.name, why: `your PS5 save has no ${s.name} slot yet: save once in that slot on the PS5, decrypt again and use that zip` }); continue; }
+      const dir = dirOf(main.name), h = asavHeader(s.asav), at = (f) => out.find((e) => e.name.replace(/\\/g, "/") === `${dir}/${f}`);
+      main.data = magic(main.data) === "ASAV" ? s.asav : s.jsav;
+      const ch = at("chives.dat"); if (ch && slayerAsav(ch.data)) ch.data = replaceChivesAsav(ch.data, s.asav);
+      const sf = at("sce_sys/param.sfo"); if (sf) { let d = sfoSet(sf.data, "SUBTITLE", h.title) || sf.data; d = sfoSet(d, "SAVEDATA_LIST_PARAM", h.list) || d; sf.data = d; }
+      done.push(s.name);
+    }
+    return { entries: out, done, skipped };
+  }
+  return { NICK, policeLook, vehicleDirt, washVehicle, washAll, dirtSummary, collab1010, give1010, itemClash, addSafe, nickname, setNickname, ganadoState, restoreGanado, removeVehicle, setVehicleNames, realName, nameVehicles, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, PC, pcFolder, pcManifest, pcHeaderFile, asavHeader, sealAsav, retargetAsav, chivesAsav, replaceChivesAsav, pcContainers, detectPlatform, pcLayout, openPc, pcExport, sfoSet, ps5FromTemplate, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; }, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment,
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle: noTrackersAfter(importVehicle), canRegister, addVehicle: noTrackersAfter(addVehicle), addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle: noTrackersAfter(replaceVehicle, (n, a) => n === a[0]), vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;

@@ -306,6 +306,22 @@ dialog.vpkdlg::backdrop{background:rgba(8,4,20,.72);backdrop-filter:blur(2px)}
 .findings .error b{color:var(--bad)}.findings .warn b{color:var(--warn)}.findings .info b{color:var(--dim)}
 dialog.modal{max-width:min(720px,92vw);background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px}
 dialog.modal::backdrop{background:rgba(0,0,0,.45)}
+#dldlg{width:min(560px,92vw)}
+#dldlg h3{margin:0 0 4px}
+.dlopts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.dlopt{display:flex;gap:8px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:var(--surface2)}
+.dlopt:has(input:checked){border-color:var(--accent);background:var(--accentbg)}
+.dlopt input{margin:3px 0 0;accent-color:var(--accent)}
+.dlopt b{display:block}.dlopt small{display:block;color:var(--muted,inherit);opacity:.8;font-size:12px;line-height:1.35;margin-top:2px}
+.dlsub{border-top:1px solid var(--line);padding:10px 0 2px;margin-top:4px}
+.dlsub[hidden]{display:none}
+.dlsub label.field{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-weight:600}
+.dlsub select{flex:1 1 220px;min-width:0}
+.dlsub .hint{margin:8px 0 0}
+.dltpl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.dzwrap{display:flex;flex-direction:column;align-items:center;gap:10px}
+.dzwrap .dropzone{align-self:stretch}
+@media (max-width:560px){.dlopts{grid-template-columns:1fr}}
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.q{width:7.5em}}
 
 /* light mode: cards lift off the page a little */
@@ -847,16 +863,17 @@ dialog.modal::backdrop{background:rgba(8,4,24,.62)}
 <header class="band top">
   <div class="wrap head">
     <div>
-      <h1>GTA VI Save Editor<small>PS5 story saves</small></h1>
-      <p id="status" class="status">Open the zip Garlic Saves gave you (PPSA01547). It's read and rebuilt in this page; nothing is uploaded.</p>
+      <h1>GTA VI Save Editor<small>PS5 and PC story saves</small></h1>
+      <p id="status" class="status">Open a PS5 save (Garlic's decrypted zip) or a PC save (VIctory export, Mandy backup or save folder). Nothing is uploaded.</p>
     </div>
     <div class="open">
       <select id="target" aria-label="Save file to edit" hidden></select>
       <div class="segs" id="modesw" role="group" aria-label="Editor mode"><button type="button" class="seg" data-mode="simple" title="The everyday edits, with the game's limits">Simple</button><button type="button" class="seg" data-mode="advanced" title="Exact amounts, single item rows, attachments, settings">Advanced</button></div>
       <button type="button" class="btn danger" id="dangerbtn" hidden title="Unlock edits whose limits or effects are unknown">Danger mode: off</button>
       <button type="button" class="btn" id="themebtn" title="Switch between dark and light">Light mode</button>
-      <label class="btn primary" for="file" tabindex="0" id="openbtn">Open save zip</label>
+      <label class="btn primary" for="file" tabindex="0" id="openbtn">Open save</label>
       <input id="file" type="file" multiple hidden>
+      <input id="folder" type="file" webkitdirectory hidden>
       
     </div>
   </div>
@@ -875,6 +892,17 @@ dialog.modal::backdrop{background:rgba(8,4,24,.62)}
 
 <div class="busy" id="busy" hidden role="status" aria-live="assertive"><div><span id="busytext">Working…</span><small id="busysub"></small></div></div>
 <dialog class="modal" id="checkdlg"><h3 id="checktitle">Save check</h3><div id="checkbody"></div><div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" type="button" id="checkcancel">Cancel</button><button class="btn primary" type="button" id="checkok">Download anyway</button></div></dialog>
+<dialog class="modal" id="dldlg" aria-labelledby="dltitle"><h3 id="dltitle">Download the edited save</h3><p class="hint" id="dlfrom" style="margin:0"></p>
+<div class="dlopts" role="radiogroup" aria-label="Download for">
+<label class="dlopt"><input type="radio" name="dlfor" value="ps5"><span><b>PS5</b><small>A decrypted zip for Garlic's Encrypt</small></span></label>
+<label class="dlopt"><input type="radio" name="dlfor" value="pc"><span><b>PC</b><small>A VIctory-style save for an emulator</small></span></label>
+<label class="dlopt"><input type="radio" name="dlfor" value="both"><span><b>Both</b><small>A PS5 zip and a PC zip</small></span></label>
+</div>
+<div class="dlsub" id="dlpc"><label class="field">PC emulator <select id="dlemu"><option value="victory">VIctory (F1 › Import save)</option><option value="mandy">Mandy (Leonida launcher › Saves › Restore)</option><option value="larpcity">LarpCity (copy into its data folder)</option><option value="direct">VODKA, MiniXS and other larp builds (copy into the data folder)</option></select></label><p class="hint" id="dlemuhint"></p></div>
+<div class="dlsub" id="dlps5"><p class="hint" style="margin:0">A PS5 save holds files only your PS5 account can make, so a PC save is written into your own decrypted PS5 save (the zip Garlic Saves gave you). Each slot your PS5 save has is replaced; slots it doesn't have are skipped.</p><div class="dltpl"><label class="btn small" for="dltpl" tabindex="0">Choose your PS5 save zip</label><input type="file" id="dltpl" accept=".zip,application/zip" hidden><span id="dltplname" class="dim">None chosen</span></div></div>
+<div class="dlsub" id="dlboth"><label class="field">Both as <span class="segs" role="group" aria-label="Both as"><button type="button" class="seg" data-dlpack="two">Two zips</button><button type="button" class="seg" data-dlpack="one">One zip holding both</button></span></label></div>
+<p class="hint" style="margin-top:10px">Edited saves get today's date, so the game's load menu lists them first.</p>
+<div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" type="button" id="dlcancel">Cancel</button><button class="btn primary" type="button" id="dlgo">Download</button></div></dialog>
 <aside class="drawer" id="logpanel" hidden aria-label="Changes">
   <div class="dhead"><h3 id="logtitle" tabindex="-1">Changes</h3><div class="segs"><button type="button" class="seg" data-logview="time">Timeline</button><button type="button" class="seg" data-logview="section">By section</button></div><button type="button" class="btn small" id="logclose">Close</button></div>
   <div id="logbody"></div>
@@ -888,7 +916,7 @@ dialog.modal::backdrop{background:rgba(8,4,24,.62)}
     <button class="btn undo" id="undolast" type="button" disabled title="Undo the last change (Ctrl+Z)">↶ Undo</button>
     <button class="btn" id="logbtn" type="button" disabled aria-expanded="false" aria-controls="logpanel">Changes</button>
     <button class="btn" id="reset" type="button" disabled>Reset</button>
-    <button class="btn primary" id="dl" type="button" disabled>Download edited zip</button>
+    <button class="btn primary" id="dl" type="button" disabled>Download…</button>
   </div>
 </div>
 
@@ -4623,19 +4651,197 @@ const G6 = (() => {
     const w = slayerAsav(chives); if (!w) throw new Error("chives.dat has no save container");
     const tpl = chives.subarray(w.start, w.start + w.size), tdv = new DataView(tpl.buffer, tpl.byteOffset, tpl.byteLength);
     if (tdv.getUint32(0x10, true) !== 0x180 || tdv.getUint32(0x14, true) !== ASAV_HDR) throw new Error("chives.dat's save uses a layout this editor doesn't know");
+    return replaceChivesAsav(chives, await sealAsav(keys, tpl, jsav, { now }));
+  }
+
+  /* ---------------- PS5 and PC (VIctory-style) saves ----------------
+     A story save is the same ASAV container on both: the same key, the same LZ4 + AES-256-CTR body. Only the platform
+     parts differ: the header version (0x04: 1 = PS5, 2 = Xbox, which every PC emulator runs), so the header checksum and
+     the 32-byte trailer, and the files around it. Facts and layout from Noamb15's gta6-save-to-anything (MIT):
+     asav.rs convert, victory.rs, ps5_to_victory.rs, victory_to_ps5.rs, re-implemented here.
+       PS5 (Garlic's decrypted zip): sdimg_SAVEDATASARCnnnn/{SARCnnnn (the decrypted JSAV), chives.dat (a SLAYER1 file
+         around the encrypted ASAV), sce_sys/param.sfo, ...}; the autosave (slot SARC0015) is sdimg_sce_sdmemory/memory.dat.
+       PC: <data>/7952987A/saves/0009000000000001/00000000-0000-0000-0000-00007952987a/<Name>~<FNV-1a 64 of Name>/v<N>/
+         {0 = the ASAV, 1 = a 296-byte "Save Game Header", manifest, and for LarpCity "blobs"}; the highest complete v<N>
+         is the one the emulators load. */
+  const PC = { TITLE: "7952987A", USER: "0009000000000001", SCID: "00000000-0000-0000-0000-00007952987a", AUTOSAVE: "SARC0015" };
+  function fnv1a64(s) { let h = 0xcbf29ce484222325n; for (const c of enc.encode(s)) h = ((h ^ BigInt(c)) * 0x100000001b3n) & 0xffffffffffffffffn; return h; }
+  const pcFolder = (name) => `${name}~${fnv1a64(name).toString(16).padStart(16, "0")}`;
+  function pcManifest(name) {
+    const parts = [name, name, "Save Game Data", "Save Game Header"].map((s) => enc.encode(s)), out = new Uint8Array(parts.reduce((t, p) => t + 4 + p.length, 0)), dv = new DataView(out.buffer);
+    let at = 0; for (const p of parts) { dv.setUint32(at, p.length, true); out.set(p, at + 4); at += 4 + p.length; } return out;
+  }
+  function joaatSigned(u8, seed) { let x = seed >>> 0;
+    for (const c of u8) { x = (x + ((c << 24) >> 24)) >>> 0; x = (x + (x << 10)) >>> 0; x = (x ^ (x >>> 6)) >>> 0; }
+    x = (x + (x << 3)) >>> 0; x = (x ^ (x >>> 11)) >>> 0; return (x + (x << 15)) >>> 0; }
+  /* File "1" of a PC slot: the 296-byte "Save Game Header" for the ASAV f0. */
+  function pcHeaderFile(f0) {
+    const f1 = new Uint8Array(0x128), dv = new DataView(f1.buffer);
+    dv.setUint32(0, 6, true); dv.setUint32(4, f0.length, true); dv.setUint32(8, joaatSigned(f0, 0), true);
+    f1.set(f0.subarray(0x20, 0x28), 0x10); f1.set(f0.subarray(0x154, 0x158), 0x18); f1.set(f0.subarray(0x18, 0x1c), 0x1c); f1.set(f0.subarray(0x1c, 0x20), 0x20); f1.set(f0.subarray(0x28, 0x128), 0x24);
+    let h = 0; for (const [a, b] of [[0x10, 0x18], [0x24, 0x124], [0x18, 0x1c], [0x1c, 0x20], [0x20, 0x24], [0x08, 0x0c]]) h = joaatSigned(f1.subarray(a, b), h);
+    dv.setUint32(0x0c, h, true); return f1;
+  }
+  const same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+  /* An ASAV header: version (1 PS5, 2 PC), flags, time, title (what the load menu shows), slot, list (the load menu's
+     percent, also SAVEDATA_LIST_PARAM in param.sfo), stored length. null when it isn't one. */
+  function asavHeader(raw) {
+    if (!raw || raw.length < ASAV_HDR || magic(raw) !== "ASAV") return null;
+    const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+    if (dv.getUint32(0x14, true) !== ASAV_HDR) return null;
+    let title = ""; for (let i = 0x28; i < 0x128; i += 2) { const c = dv.getUint16(i, true); if (!c) break; title += String.fromCharCode(c); }
+    let slot = ""; for (let i = 0x128; i < 0x160 && raw[i]; i++) slot += String.fromCharCode(raw[i]);
+    return { version: dv.getUint32(4, true), flags: dv.getUint32(0x10, true), time: Number(dv.getBigUint64(0x20, true)), title, slot,
+      list: dv.getUint32(0x154, true), stored: dv.getUint32(0x168, true), checksumOk: dv.getUint32(0x160, true) === asavChecksum(raw) };
+  }
+  /* A new ASAV for jsav: the template's header (slot, title, kind, list) with new sizes, `version` if given, the time made
+     newer (now, and at least one second past the template's), a new checksum and trailer. Decrypted again and compared. */
+  async function sealAsav(keys, tpl, jsav, opt = {}) {
+    const tdv = new DataView(tpl.buffer, tpl.byteOffset, tpl.byteLength);
+    if (tdv.getUint32(0x10, true) !== 0x180 || tdv.getUint32(0x14, true) !== ASAV_HDR) throw new Error("the save uses a layout this editor doesn't know");
     const comp = lz4Compress(jsav), pad = 16 - (comp.length % 16), padded = new Uint8Array(comp.length + pad); padded.set(comp); padded.fill(pad, comp.length);
     const ct = await aesCtr(keys, padded), out = new Uint8Array(ASAV_HDR + ct.length + ASAV_TAG), dv = new DataView(out.buffer);
     out.set(tpl.subarray(0, ASAV_HDR)); out.set(ct, ASAV_HDR);
+    if (opt.version) dv.setUint32(4, opt.version, true);
     dv.setUint32(0x18, ASAV_HDR + comp.length, true); dv.setUint32(0x1c, ASAV_HDR + jsav.length, true); dv.setUint32(0x168, out.length, true);
-    const old = Number(tdv.getBigUint64(0x20, true)); dv.setBigUint64(0x20, BigInt(Math.max(Math.floor(now), old + 1)), true);
+    const old = Number(tdv.getBigUint64(0x20, true)), now = opt.now === undefined ? Date.now() / 1000 : opt.now;
+    dv.setBigUint64(0x20, BigInt(Math.max(Math.floor(now), old + 1)), true);
     dv.setUint32(0x160, asavChecksum(out), true);
     out.set(sha256Resume(keys.outer, sha256Resume(keys.inner, out.subarray(0, out.length - ASAV_TAG))), out.length - ASAV_TAG);
-    const back = await openAsav(keys, out); if (back.length !== jsav.length || back.some((b, i) => b !== jsav[i])) throw new Error("the re-encrypted save didn't decrypt back to the edited one");
-    const res = new Uint8Array(chives.length - w.size + out.length); res.set(chives.subarray(0, w.start)); res.set(out, w.start); res.set(chives.subarray(w.start + w.size), w.start + out.length);
-    new DataView(res.buffer).setBigUint64(w.sizeAt, BigInt(out.length), true);
+    const back = await openAsav(keys, out); if (!same(back, jsav)) throw new Error("the re-encrypted save didn't decrypt back to the edited one");
+    return out;
+  }
+  /* The same save for the other platform (asav.rs convert): the encrypted body is kept byte for byte; the version, the
+     header checksum and the trailer are new. Decrypted again and compared with the original. */
+  async function retargetAsav(keys, raw, version) {
+    const h = asavHeader(raw); if (!h || h.flags !== 0x180 || !h.checksumOk) throw new Error(`${h ? h.slot : "the save"} isn't a story save this editor understands`);
+    const before = await openAsav(keys, raw), f = raw.slice(0, h.stored), dv = new DataView(f.buffer);
+    dv.setUint32(4, version, true); dv.setUint32(0x160, asavChecksum(f), true);
+    f.set(sha256Resume(keys.outer, sha256Resume(keys.inner, f.subarray(0, f.length - ASAV_TAG))), f.length - ASAV_TAG);
+    if (!same(await openAsav(keys, f), before)) throw new Error(`${h.slot}: the converted save failed its check`);
+    return f;
+  }
+  /* The ASAV a chives.dat holds (to its stored length), or null. */
+  function chivesAsav(chives) { const w = slayerAsav(chives); if (!w) return null; const h = asavHeader(chives.subarray(w.start, w.start + w.size)); return h ? chives.slice(w.start, w.start + Math.min(h.stored, w.size)) : null; }
+  /* chives.dat with its ASAV replaced (the SLAYER1 entry's size follows). */
+  function replaceChivesAsav(chives, asavBytes) {
+    const w = slayerAsav(chives); if (!w) throw new Error("chives.dat has no save container");
+    const res = new Uint8Array(chives.length - w.size + asavBytes.length); res.set(chives.subarray(0, w.start)); res.set(asavBytes, w.start); res.set(chives.subarray(w.start + w.size), w.start + asavBytes.length);
+    new DataView(res.buffer).setBigUint64(w.sizeAt, BigInt(asavBytes.length), true);
     return res;
   }
-  return { NICK, policeLook, vehicleDirt, washVehicle, washAll, dirtSummary, collab1010, give1010, itemClash, addSafe, nickname, setNickname, ganadoState, restoreGanado, removeVehicle, setVehicleNames, realName, nameVehicles, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; }, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment,
+
+  /* PC containers in a list of files ({name, data}), wherever the save folder starts in the paths: a Victory export
+     (saves/<user>/<scid>/...), a Mandy backup (<user>/<scid>/...), a copy of an emulator's data folder (7952987A/saves/...)
+     or the save folder itself. Each container's newest complete version whose files agree with each other. */
+  const PC_PATH = /^(.*?)([^/]+)~([0-9a-f]{16})\/v(\d+)\/([^/]+)$/i;
+  function pcContainers(entries) {
+    const by = new Map();
+    for (const e of entries) {
+      const m = PC_PATH.exec(e.name.replace(/\\/g, "/")); if (!m || !e.data) continue;
+      const key = m[1] + m[2] + "~" + m[3].toLowerCase(); let c = by.get(key);
+      if (!c) by.set(key, (c = { prefix: m[1], name: m[2], folder: `${m[2]}~${m[3].toLowerCase()}`, versions: new Map() }));
+      const v = Number(m[4]); if (!c.versions.has(v)) c.versions.set(v, {}); c.versions.get(v)[m[5]] = e.data;
+    }
+    const good = [], bad = [];
+    for (const c of by.values()) {
+      const pick = [...c.versions.keys()].sort((a, b) => b - a).find((v) => { const f = c.versions.get(v);
+        return f["0"] && f["1"] && f.manifest && f["0"].length >= ASAV_HDR && same(f["1"], pcHeaderFile(f["0"])) && same(f.manifest, pcManifest(c.name)); });
+      if (pick === undefined || c.folder !== pcFolder(c.name)) bad.push(c.name);
+      else good.push({ prefix: c.prefix, name: c.name, folder: c.folder, version: pick, files: c.versions.get(pick) });
+    }
+    good.sort((a, b) => a.name.localeCompare(b.name)); return { containers: good, bad };
+  }
+  /* Which platform a set of files is: "ps5" (Garlic's zip, decrypted or not), "pc", or null. */
+  function detectPlatform(entries) {
+    if (entries.some((e) => /(^|\/)sdimg_/i.test(e.name))) return "ps5";
+    const { containers } = pcContainers(entries);
+    if (containers.some((c) => /^SARC\d+$/.test(c.name) && (asavHeader(c.files["0"]) || {}).version === 2)) return "pc";
+    if (entries.some((e) => { const h = asavHeader(e.data); return h && h.version === 2 && /^SARC\d+$/.test(h.slot); })) return "pc";
+    return null;
+  }
+  /* The emulator a PC save was taken from, by how its paths start: "victory", "mandy", "larpcity" or "direct". */
+  function pcLayout(entries) {
+    const { containers } = pcContainers(entries), p = (containers[0] || {}).prefix || "";
+    if (/(^|\/)saves\/0009000000000001\//i.test(p) && !/7952987A\/saves\//i.test(p)) return "victory";
+    if (/^0009000000000001\//.test(p)) return "mandy";
+    return containers.some((c) => c.files.blobs) ? "larpcity" : "direct";
+  }
+  /* Opens a PC save: its story saves decrypted ({ name, jsav, asav, title, time, list }), the other containers (the
+     profile, kept for a Victory or Mandy zip; the game settings are left out, as Victory keeps its own), and notes. */
+  async function openPc(keys, entries) {
+    const { containers, bad } = pcContainers(entries), notes = bad.map((n) => `${n}: its files don't agree with each other (damaged, or saved while copying), skipped`);
+    let list = containers;
+    if (!list.some((c) => /^SARC\d+$/.test(c.name))) // loose files: a "0" (or any ASAV) picked on its own
+      list = entries.map((e) => ({ e, h: asavHeader(e.data) })).filter((x) => x.h && x.h.version === 2 && /^SARC\d+$/.test(x.h.slot)).map((x) => ({ prefix: "", name: x.h.slot, folder: pcFolder(x.h.slot), version: 1, files: { 0: x.e.data } }));
+    const slots = [], keep = [];
+    for (const c of list) {
+      if (!/^SARC\d+$/.test(c.name)) { if (!/^SettingsProfileSettings/.test(c.name)) keep.push(c); continue; }
+      const h = asavHeader(c.files["0"]);
+      if (!h || h.version !== 2) { notes.push(`${c.name}: not a PC save (header version ${h ? h.version : "?"}), skipped`); continue; }
+      try { const asav = c.files["0"].slice(0, h.stored); slots.push({ name: c.name, jsav: await openAsav(keys, asav), asav, title: h.title, time: h.time, list: h.list, version: c.version }); }
+      catch (err) { notes.push(`${c.name}: couldn't be opened (${err.message}), skipped`); }
+    }
+    return { slots, keep, notes };
+  }
+  /* The zip entries for a PC emulator. slots: [{ name, f0 }] (f0 = a version-2 ASAV). keep: containers to carry over
+     unchanged (a Victory or Mandy import replaces the whole save folder). target:
+       victory   F1 > IMPORT SAVE: saves/<user>/<scid>/<slot>/v1/..., folder entries included
+       mandy     Leonida launcher's Saves > Restore: <user>/<scid>/<slot>/v1/..., no folder entries
+       larpcity  unzipped into the data folder: 7952987A/saves/..., version = now (above any the game made), with blobs
+       direct    the same for VODKA and the other larp builds, without blobs */
+  function pcExport(slots, { target = "victory", keep = [], now = Date.now() / 1000 } = {}) {
+    const direct = target === "larpcity" || target === "direct", root = direct ? `${PC.TITLE}/saves/${PC.USER}/${PC.SCID}/` : target === "mandy" ? `${PC.USER}/${PC.SCID}/` : `saves/${PC.USER}/${PC.SCID}/`;
+    const ver = direct ? `v${Math.max(1, Math.floor(now))}` : "v1", files = [];
+    if (!direct) for (const c of keep) for (const [n, d] of Object.entries(c.files)) files.push({ name: `${root}${c.folder}/v${c.version}/${n}`, data: d });
+    for (const s of slots) {
+      const base = `${root}${pcFolder(s.name)}/${ver}/`;
+      files.push({ name: base + "0", data: s.f0 }, { name: base + "1", data: pcHeaderFile(s.f0) });
+      if (target === "larpcity") files.push({ name: base + "blobs", data: Uint8Array.of(2, 0, 0, 0) });
+      files.push({ name: base + "manifest", data: pcManifest(s.name) });
+    }
+    if (target !== "victory") return files;
+    const dirs = [...new Set(files.flatMap((f) => { const p = f.name.split("/"); return p.slice(1).map((_, i) => p.slice(0, i + 1).join("/") + "/"); }))].sort();
+    return dirs.map((d) => ({ name: d, data: new Uint8Array(0) })).concat(files);
+  }
+  /* param.sfo: one text (0x0204) or 4-byte number (0x0404) field changed in place, within its maximum length. */
+  function sfoSet(u8, key, value) {
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    if (u8.length < 20 || dv.getUint32(0, true) !== 0x46535000) return null;
+    const ks = dv.getUint32(8, true), ds = dv.getUint32(12, true), n = dv.getUint32(16, true);
+    for (let i = 0; i < n; i++) {
+      const o = 20 + 16 * i, ko = dv.getUint16(o, true), fmt = dv.getUint16(o + 2, true), max = dv.getUint32(o + 8, true), at = ds + dv.getUint32(o + 12, true);
+      let ke = ks + ko; while (u8[ke]) ke++; if (dec.decode(u8.subarray(ks + ko, ke)) !== key) continue;
+      const out = u8.slice(), odv = new DataView(out.buffer);
+      if (fmt === 0x0404 && typeof value === "number") { odv.setUint32(at, value >>> 0, true); return out; }
+      if (fmt !== 0x0204 || typeof value !== "string") return null;
+      let b = enc.encode(value); while (b.length + 1 > max) { value = [...value].slice(0, -1).join(""); b = enc.encode(value); }
+      out.fill(0, at, at + max); out.set(b, at); odv.setUint32(o + 4, b.length + 1, true); return out;
+    }
+    return null;
+  }
+  /* A PS5 save from PC saves, built on the player's own decrypted PS5 save (a PS5 save holds files only their account
+     can make). slots: [{ name, jsav, asav (version 1) }]. Each slot the template has gets the save (the decrypted
+     SARCnnnn, or the ASAV where the template keeps it that way), its chives.dat and what the PS5 load menu shows
+     (param.sfo SUBTITLE and SAVEDATA_LIST_PARAM). The autosave and slots the template lacks are skipped. The template's
+     other files stay as they are. Returns { entries, done, skipped: [{ name, why }] }. */
+  function ps5FromTemplate(tpl, slots) {
+    if (!tpl.some((e) => /(^|\/)sdimg_/i.test(e.name))) throw new Error("that isn't a PS5 save: choose the decrypted zip Garlic Saves gave you for your own PS5 save");
+    const out = tpl.map((e) => ({ ...e })), done = [], skipped = [];
+    for (const s of slots) {
+      if (s.name === PC.AUTOSAVE) { skipped.push({ name: s.name, why: "the autosave isn't written to a PS5 save (edited autosaves have crashed PS5s)" }); continue; }
+      const dirOf = (n) => n.replace(/\\/g, "/").replace(/\/[^/]*$/, "");
+      const main = out.find((e) => new RegExp(`(^|/)sdimg_SAVEDATA${s.name}/${s.name}$`).test(e.name.replace(/\\/g, "/")));
+      if (!main) { skipped.push({ name: s.name, why: `your PS5 save has no ${s.name} slot yet: save once in that slot on the PS5, decrypt again and use that zip` }); continue; }
+      const dir = dirOf(main.name), h = asavHeader(s.asav), at = (f) => out.find((e) => e.name.replace(/\\/g, "/") === `${dir}/${f}`);
+      main.data = magic(main.data) === "ASAV" ? s.asav : s.jsav;
+      const ch = at("chives.dat"); if (ch && slayerAsav(ch.data)) ch.data = replaceChivesAsav(ch.data, s.asav);
+      const sf = at("sce_sys/param.sfo"); if (sf) { let d = sfoSet(sf.data, "SUBTITLE", h.title) || sf.data; d = sfoSet(d, "SAVEDATA_LIST_PARAM", h.list) || d; sf.data = d; }
+      done.push(s.name);
+    }
+    return { entries: out, done, skipped };
+  }
+  return { NICK, policeLook, vehicleDirt, washVehicle, washAll, dirtSummary, collab1010, give1010, itemClash, addSafe, nickname, setNickname, ganadoState, restoreGanado, removeVehicle, setVehicleNames, realName, nameVehicles, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, PC, pcFolder, pcManifest, pcHeaderFile, asavHeader, sealAsav, retargetAsav, chivesAsav, replaceChivesAsav, pcContainers, detectPlatform, pcLayout, openPc, pcExport, sfoSet, ps5FromTemplate, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; }, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment,
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle: noTrackersAfter(importVehicle), canRegister, addVehicle: noTrackersAfter(addVehicle), addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle: noTrackersAfter(replaceVehicle, (n, a) => n === a[0]), vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
@@ -4852,32 +5058,69 @@ if (inClaude) window.claude.use("downloads").then((x) => { dl = x; dlState = x ?
 
 function note(t, kind) { const n = $("#note"); n.textContent = t || ""; n.className = kind || ""; }
 
+/* PC saves, by the emulator they came from (what pcLayout reads from their paths). */
+const PCNAME = { victory: "VIctory", mandy: "Mandy", larpcity: "LarpCity", direct: "PC emulator" };
+/* A PC save opens as the slots a PS5 zip has, so every section works the same: each story save decrypted, under the
+   name its PS5 file would have (the autosave, slot SARC0015, as memory.dat). e.pc keeps the original for the download. */
+async function openPcEntries(raw) {
+  busy("Opening the PC save…", "Decrypting each story save");
+  try {
+    let keys; try { keys = await saveKeys(); } catch (e) { throw new Error(`This is a PC save. Opening it needs the save key file once (${e.message}): check the internet connection and try again.`); }
+    const P = await G6.openPc(keys, raw);
+    if (!P.slots.length) throw new Error(`No story save in this PC save could be opened.${P.notes.length ? " " + P.notes.join("; ") + "." : ""}`);
+    const entries = P.slots.map((s) => ({ name: s.name === G6.PC.AUTOSAVE ? "sdimg_sce_sdmemory/memory.dat" : `sdimg_SAVEDATA${s.name}/${s.name}`, data: s.jsav, pc: s }));
+    return { entries, pc: { layout: G6.pcLayout(raw), keep: P.keep, notes: P.notes } };
+  } finally { busy(false); }
+}
+/* What was dropped: the files, or every file inside a dropped folder with its path (a PC save folder, an unzipped PS5 save). */
+async function droppedFiles(dt) {
+  const items = [...(dt.items || [])].map((i) => (i.webkitGetAsEntry ? i.webkitGetAsEntry() : null)).filter(Boolean);
+  if (!items.some((x) => x.isDirectory)) return [...dt.files];
+  const out = [];
+  const walk = async (en, pre) => {
+    if (en.isFile) { const f = await new Promise((r, j) => en.file(r, j)); out.push({ name: en.name, path: pre + en.name, data: new Uint8Array(await f.arrayBuffer()) }); return; }
+    const rd = en.createReader(); let batch;
+    do { batch = await new Promise((r, j) => rd.readEntries(r, j)); for (const k of batch) await walk(k, `${pre}${en.name}/`); } while (batch.length);
+  };
+  for (const en of items) await walk(en, "");
+  return out;
+}
+
 async function load(files) {
   try {
     note("Reading…");
     const list = [...files];
     let entries = [], zip = "";
     for (const f of list) {
-      const u8 = new Uint8Array(await f.arrayBuffer());
+      const u8 = f.data || new Uint8Array(await f.arrayBuffer());
       if (u8[0] === 0x50 && u8[1] === 0x4b) { entries = entries.concat(await G6.readZip(u8)); zip = zip || f.name; }
-      else entries.push({ name: f.name, data: u8 });
+      else entries.push({ name: (f.path || f.webkitRelativePath || f.name).replace(/\\/g, "/"), data: u8 });
     }
+    entries = entries.filter((e) => !/(^|\/)__MACOSX\//.test(e.name));
     if (!entries.length) throw new Error("Nothing to read in that file.");
+    // A PS5 save folder picked or dropped whole: its own name starts every path, so take it off (a zip has none).
+    const top = entries[0].name.split("/")[0];
+    if (entries.every((e) => e.name.startsWith(top + "/")) && entries.some((e) => /^sdimg_/i.test(e.name.split("/")[1] || ""))) { entries.forEach((e) => { e.name = e.name.slice(top.length + 1); }); zip = zip || top; }
+    const platform = G6.detectPlatform(entries);
+    let pc = null;
+    if (platform === "pc") ({ entries, pc } = await openPcEntries(entries));
     entries.forEach((e) => { e.kind = G6.kind(e.data); });
     S.info = {};
     entries.forEach((e) => { if (/param\.sfo$/i.test(e.name)) { const s = G6.sfo(e.data); if (s) S.info[folder(e.name)] = s; } });
+    entries.forEach((e) => { if (e.pc) S.info[folder(e.name)] = { SUBTITLE: e.pc.title, SAVEDATA_LIST_PARAM: e.pc.list }; });
     if (URL.revokeObjectURL) Object.values(S.icons || {}).forEach((u) => URL.revokeObjectURL(u));
     S.icons = {};
     if (URL.createObjectURL) entries.forEach((e) => { if (/icon0\.png$/i.test(e.name)) S.icons[folder(e.name)] = URL.createObjectURL(new Blob([e.data], { type: "image/png" })); });
-    Object.assign(S, { entries, zip: zip || (list.length > 1 ? `${list.length} loose files` : list[0].name), work: {}, log: [], rec: 0, preview: null, hits: [], plates: {}, savedAt: null, savedRev: undefined });
+    Object.assign(S, { entries, platform: platform || "ps5", pc, zip: zip || (pc && list.length > 1 && list[0].path ? (list[0].path.split("/")[0] || "PC save") : list.length > 1 ? `${list.length} loose files` : list[0].name), work: {}, log: [], rec: 0, preview: null, hits: [], plates: {}, savedAt: null, savedRev: undefined });
     const js = entries.filter((e) => e.kind === "jsav");
     // With more than one save, nothing is edited until the user picks one; the autosave is never picked for them.
     const slots = js.filter((e) => !isAuto(e.name));
     S.file = slots.length === 1 ? slots[0].name : "";
     const locked = entries.some((e) => e.kind === "locked");
     setTab("overview"); S.base = {};
-    if (js.length) note(slots.length > 1 ? `${slots.length} saves in ${S.zip}. Pick the one to edit.` : slots.length ? `Loaded ${S.zip}: editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.` : "This zip only has the autosave (memory.dat). Editing it has crashed PS5s: export a manual save slot with Garlic instead (or use danger mode under Advanced).", slots.length ? "good" : "bad");
-    else note(locked ? "These saves still have GTA 6's second layer on. Run them through Garlic's Decrypt again first." : entries.some((e) => /^sdimg_/i.test(folder(e.name)) || /^sdimg_/i.test(e.name)) ? "This zip is still encrypted. Open it in Garlic Saves (the PS5 save tool), choose Decrypt, then open the zip it gives you here." : "That isn't a GTA 6 save zip. Open the zip Garlic Saves (the PS5 save tool) gave you after Decrypt: it has folders named sdimg_SAVEDATASARC0000 and so on.", "bad");
+    const from = pc ? `${PCNAME[pc.layout] || "PC"} save` : "PS5 save", pcNotes = pc && pc.notes.length ? ` Skipped: ${pc.notes.join("; ")}.` : "";
+    if (js.length) note((slots.length > 1 ? `${slots.length} saves in ${S.zip} (${from}). Pick the one to edit.` : slots.length ? `Loaded ${S.zip} (${from}): editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.` : "This save only has the autosave. Editing it has crashed PS5s: use a manual save slot instead (or danger mode under Advanced).") + pcNotes, slots.length && !pcNotes ? "good" : slots.length ? "" : "bad");
+    else note(locked ? "These saves still have GTA 6's second layer on. Run them through Garlic's Decrypt again first." : entries.some((e) => /^sdimg_/i.test(folder(e.name)) || /^sdimg_/i.test(e.name)) ? "This zip is still encrypted. Open it in Garlic Saves (the PS5 save tool), choose Decrypt, then open the zip it gives you here." : "That isn't a GTA 6 save. Open the zip Garlic Saves (the PS5 save tool) gave you after Decrypt (folders named sdimg_SAVEDATASARC0000 and so on), or a PC save: VIctory's F1 › EXPORT SAVE zip, a Mandy backup, or the emulator's save folder (folders named SARC0000~… with v1, v2… inside).", "bad");
     
     render();
   } catch (e) { note(e.message, "bad"); }
@@ -4990,7 +5233,7 @@ function header() {
     const i = S.info[folder(S.file)] || {};
     $("#status").textContent = `${S.zip} · editing ${short(S.file)}${i.SUBTITLE ? ` (“${i.SUBTITLE}”)` : ""}${i.ACCOUNT_ID ? ` · account ${i.ACCOUNT_ID}` : ""}`;
   }
-  $("#openbtn").textContent = S.entries.length ? "Open another" : "Open save zip";
+  $("#openbtn").textContent = S.entries.length ? "Open another" : "Open save";
 }
 
 function band() {
@@ -5094,11 +5337,11 @@ function previewTab(tab) {
 }
 function intro() {
   return `<div class="welcome"><ol class="steps vsteps">
-<li><b>Export and decrypt.</b> Export your save from the PS5 and decrypt it with Garlic Saves (second layer included). You get a zip with folders named <span class="mono">sdimg_SAVEDATASARC0000</span> and so on.</li>
-<li><b>Open it here.</b> Open that zip with <b>Open save zip</b> or drop it on this page. It's read in this page; nothing is uploaded. Every part of the save has its own section on the left.</li>
-<li><b>Download and put it back.</b> Download the edited zip, encrypt it with Garlic and put it back on the PS5. Keep your original zip, and try a small change before a big one. The save check runs before every download.</li>
+<li><b>Get your save.</b> <b>PS5:</b> export it and decrypt it with Garlic Saves (second layer included); you get a zip with folders named <span class="mono">sdimg_SAVEDATASARC0000</span> and so on. <b>PC:</b> VIctory's F1 › EXPORT SAVE zip, a Mandy backup, or your emulator's save folder (<span class="mono">data\\7952987A\\saves</span>).</li>
+<li><b>Open it here.</b> Open it with <b>Open save</b> or drop it on this page; the editor tells a PS5 save from a PC one by itself. It's read in this page; nothing is uploaded. Every part of the save has its own section on the left.</li>
+<li><b>Download for PS5, PC or both.</b> The download asks which. A PS5 zip goes through Garlic's Encrypt; a PC zip goes into your emulator. Keep your original, and try a small change before a big one. The save check runs before every download.</li>
 </ol>
-<label class="dropzone" for="file" tabindex="0"><span class="dzbig">Open save zip</span><span>or drop it anywhere on this page</span><span class="dim">The decrypted zip from Garlic Saves</span></label></div>`;
+<div class="dzwrap"><label class="dropzone" for="file" tabindex="0"><span class="dzbig">Open save</span><span>or drop a zip or a folder anywhere on this page</span><span class="dim">A decrypted PS5 zip from Garlic Saves, or a PC emulator save</span></label><button type="button" class="btn small" data-act="openfolder">Open a save folder instead</button></div></div>`;
 }
 /* The figures the Overview shows for one save. Each part is read on its own, so one unreadable part doesn't hide the rest. */
 function summary(js) {
@@ -5135,7 +5378,7 @@ function pOverview(js) {
   const inv = jl(now.inv || [], (z) => recName(z.rec)).map((z) => { const b = (was.inv || []).find((y) => y.rec === z.rec); return z.error ? "" : line(`${recName(z.rec)}'s items`, `${z.items.toLocaleString("en-US")} of ${G6.ITEM_CAP.toLocaleString("en-US")}`, b && !b.error ? `${b.items.toLocaleString("en-US")} of ${G6.ITEM_CAP.toLocaleString("en-US")}` : null); }).join("");
   const guns = jl(now.guns || [], (x) => x[0]).map(([who, n, t]) => { const b = (was.guns || []).find((y) => y[0] === who); return line(`${who === "lucia" ? "Lucia" : "Jason"}'s guns`, `${n} of ${t}`, b ? `${b[1]} of ${b[2]}` : null); }).join("");
   const mine = S.log.filter((l) => l.file === S.file), cats = [...new Set(mine.map((l) => l.cat || "Other"))];
-  return `<section class="card ovtop"><div><h2 style="margin:0;display:flex;align-items:center;gap:12px;flex-wrap:wrap">${esc(isAuto(S.file) ? "Autosave" : i.SUBTITLE || short(S.file))}${S.entries.filter((e) => e.kind === "jsav").length > 1 ? '<button type="button" class="btn small" data-tab="files" style="margin:0">Change save</button>' : ""}</h2><p class="dim" style="margin:4px 0 0">${chapterOf(S.file) ? `Chapter ${chapterOf(S.file)} · ` : ""}${esc(short(S.file))}${i.ACCOUNT_ID ? ` · account ${esc(i.ACCOUNT_ID)}` : ""} · ${esc(S.zip)}</p></div>
+  return `<section class="card ovtop"><div><h2 style="margin:0;display:flex;align-items:center;gap:12px;flex-wrap:wrap">${esc(isAuto(S.file) ? "Autosave" : i.SUBTITLE || short(S.file))}<span class="chip t" title="Read from the files; the download asks which platform to save for">${platformLabel()}</span>${S.entries.filter((e) => e.kind === "jsav").length > 1 ? '<button type="button" class="btn small" data-tab="files" style="margin:0">Change save</button>' : ""}</h2><p class="dim" style="margin:4px 0 0">${chapterOf(S.file) ? `Chapter ${chapterOf(S.file)} · ` : ""}${esc(short(S.file))}${i.ACCOUNT_ID ? ` · account ${esc(i.ACCOUNT_ID)}` : ""} · ${esc(S.zip)}</p></div>
 <div class="ovpct"><span class="dim">100% completion</span><b>${now.pct == null ? "—" : pct(now.pct)}</b>${w(now.pct, was.pct, pct)}</div></section>
 <div class="ovgrid">
 ${card("money", "Money", money)}
@@ -5949,6 +6192,7 @@ function editingBar() {
 /* When a slot was saved: the time in its chives.dat header (what the load menu sorts by), else the save's own
    save time (ScriptInitialSpawn, a few seconds earlier in every game-written save). Seconds since 1970, or null. */
 function savedAt(e) {
+  if (e.pc) return e.pc.time;
   const h = S.entries.find((x) => x.name === `${folder(e.name)}/chives.dat`);
   if (h && h.data.length > 68 && String.fromCharCode(...h.data.slice(0, 7)) === "SLAYER1") { const t = new DataView(h.data.buffer, h.data.byteOffset).getUint32(64, true); if (t > 1.6e9 && t < Date.now() / 1000 + 86400 * 366) return t; }
   try { const js = work(e.name).obj, i = js.doc().ScriptSaveBlocks.findIndex((b) => b.$0x24d043f2 && b.$0x24d043f2.$0xec2a7ce9); const t = Number(js.text(["ScriptSaveBlocks", i, "$0x24d043f2", "$0xec2a7ce9", "$0x45a134ec", "$0xdee94c27", "$0xebeb1c7f"])); return t > 1.6e9 && t < Date.now() / 1000 + 86400 * 366 ? t : null; } catch (x) { return null; }
@@ -5997,7 +6241,7 @@ function pFiles() {
   const mine = S.log.filter((l) => l.file === S.file && l.fn), others = saves.filter((e) => e.kind === "jsav" && e.name !== S.file && (!isAuto(e.name) || DANGER()));
   const copy = mine.length && others.length ? `<section class="card"><h3>Copy edits</h3><div class="hint desc"><p>Repeats the ${mine.length} change${mine.length === 1 ? "" : "s"} you made to ${esc(short(S.file))} on the other save${others.length === 1 ? "" : "s"} in this zip (${others.map((e) => esc(short(e.name))).join(", ")}), in the same order.</p><p class="foot">A change that doesn't fit a save is skipped and noted in the change log. Changes that pick a car or row by position can land on a different one: check the result.</p></div>${others.some((e) => isAuto(e.name)) ? '<label class="check" style="margin:0 0 10px"><input type="checkbox" id="copyauto"> Also change the autosave (memory.dat). Off by default: an oversized or edited autosave is a known cause of crashes.</label>' : ""}<button class="btn primary" type="button" data-act="copyedits">Copy ${mine.length} change${mine.length === 1 ? "" : "s"}</button></section>` : "";
   const chk = !S.file ? `<section class="card"><h3>Pick the save to edit</h3><p class="hint">Choose the slot you play on below; every change goes into that slot only.</p></section>` : `<section class="card"><h3>Save check</h3><div class="hint desc"><p>Looks for things seen crashing or misbehaving on a PS5:</p><ul><li>broken car records</li><li>a damaged stats table</li><li>an oversized autosave slot</li><li>IDs shared between Jason and Lucia</li><li>and more</li></ul><p class="foot">Runs automatically before you download your edited save.</p></div><div class="row"><button class="btn" type="button" data-act="runcheck">Check ${esc(short(S.file || ""))}</button></div>${S.checkOut ? findingsHtml(S.checkOut) : ""}</section>`;
-  return `<div class="split right"><div class="sidecol">${chk}${copy}</div><div class="maincol"><section class="card"><h3>Saves in this zip</h3>${saves.length ? `${saveTable(saves)}<p class="hint" style="margin-top:8px">The download keeps every save; only the ones you change are different. If the account isn't yours, Resign the encrypted result in Garlic before loading it.</p>` : ""}
+  return `<div class="split right"><div class="sidecol">${chk}${copy}</div><div class="maincol"><section class="card"><h3>Saves in this zip</h3>${saves.length ? `${saveTable(saves)}<p class="hint" style="margin-top:8px">${S.platform === "pc" ? `Opened as a ${esc(platformLabel())}: each story save is listed under the name its PS5 file has. The download keeps every save; only the ones you change are different, and it asks whether to save for PS5, PC or both.` : "The download keeps every save; only the ones you change are different. If the account isn't yours, Resign the encrypted result in Garlic before loading it."}</p>` : ""}
 <details style="margin-top:14px"><summary>All files</summary><div class="scroll"><table><thead><tr><th>File</th><th class="num">Size</th><th>What it is</th><th>Edited</th></tr></thead><tbody>${S.entries.map((e) => `<tr><td class="mono">${esc(e.name)}</td><td class="num">${e.data.length.toLocaleString()}</td><td>${kinds[e.kind] || ""}</td><td>${S.work[e.name] && S.work[e.name].dirty ? '<span class="chip t">yes</span>' : ""}</td></tr>`).join("")}</tbody></table></div></details><p class="hint" style="margin-top:14px">Credits and licenses are in the Credits section.</p></section></div></div>`;
 }
 function pCredits() {
@@ -6010,6 +6254,7 @@ function pCredits() {
 <p><b>GTA-VI-61-CheatCodes-Unlocker</b> by EizoVoid: the story-cheat list, as used by Save Garage.</p>
 <p><b>GTA VI Story Workbench</b> by Twiggy4K (MIT): 4,500 decoded stat, item and key names in Find & set and the tables.</p>
 <p><b>SaveRift</b> GTA VI catalog (Apache-2.0): car names, makers and classes. Notice: “SaveRift GTA VI game connector and public catalog scaffold. Copyright 2026 SaveRift contributors. Licensed under the Apache License, Version 2.0.” Malygos of SaveRift also shared the vehicle research behind Garlic Saves' car generator.</p>
+<p><b>Noamb15</b>, gta6-save-to-anything (MIT): how a PS5 story save and a PC (VIctory-style) one differ, and the PC slot files, which the PS5 and PC downloads follow.</p>
 <p><b>Garlic Saves</b>: decrypting and encrypting saves, and the car list and vehicle records our 105 copied vehicles come from (built in Garlic's generator and sent in by StarOcean101).</p>
 <p><b>Basic Menu</b> by XeMo (github.com/OnlyMoisties/basic-menu-src), used with the author's permission: seven more vehicle model names (Annihilator, Jetmax, Dump, Journey, Guardian TX2 and two bus variants) and a check of the car list against the game's 254 spawnable models.</p>
 <p><b>Reusing this editor?</b> It's free under the GNU GPL v3.0 with one added term: credit StarOcean101 and link <a href="https://github.com/Starocean101/Grand-theft-auto-6-game-save-editor-">the repository</a> in your notices and wherever you list your sources.</p>
@@ -6092,7 +6337,7 @@ function bar() {
   $("#count").classList.toggle("saved", S.savedRev !== undefined && !u);
   $("#reset").disabled = !n;
   $("#dl").disabled = !S.entries.length || dlState === "pending" || dlState === "none";
-  $("#dl").textContent = dlState === "none" ? "Open in a browser to save" : "Download edited zip";
+  $("#dl").textContent = dlState === "none" ? "Open in a browser to save" : "Download…";
   $("#undolast").disabled = !n || !last.before;
   $("#undolast").title = last ? `Undo: ${last.text} (Ctrl+Z)` : "Nothing to undo";
   $("#logbtn").disabled = !n; $("#logbtn").textContent = n ? `Changes (${n})` : "Changes";
@@ -6159,7 +6404,7 @@ async function refreshChives(out, dirty) {
   const isSlot = (n) => /(^|\/)sdimg_SAVEDATASARC\d+\/SARC\d+$/.test(n), slots = out.map((o) => o.name).filter(isSlot), edited = new Set(dirty.filter(isSlot));
   if (!slots.length) return { done: 0 };
   let keys; try { busy("Encrypting the edited saves…"); keys = await saveKeys(); }
-  catch (e) { busy(false); return edited.size ? { failed: `The encrypted copy inside chives.dat wasn't updated (${e.message}; it needs the internet once). Garlic → PS5 is fine; a Victory converter would use the unedited save.` } : { done: 0 }; }
+  catch (e) { busy(false); return edited.size ? { failed: `The encrypted copy inside chives.dat wasn't updated (${e.message}; it needs the internet once). Garlic → PS5 is fine; a PC converter would use the unedited save.` } : { done: 0 }; }
   const bad = [], same = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
   for (const n of slots) {
     const cn = n.replace(/[^/]+$/, "chives.dat"), ce = out.find((o) => o.name === cn), se = out.find((o) => o.name === n);
@@ -6168,13 +6413,92 @@ async function refreshChives(out, dirty) {
     try { ce.data = await G6.encryptIntoChives(keys, ce.data, se.data); } catch (e) { bad.push(`${short(n)}: ${e.message}`); }
   }
   busy(false);
-  return bad.length ? { failed: `Couldn't update the encrypted copy for ${bad.join("; ")}. A Victory converter would use the unedited save there.` } : { done: slots.length };
+  return bad.length ? { failed: `Couldn't update the encrypted copy for ${bad.join("; ")}. A PC converter would use the unedited save there.` } : { done: slots.length };
+}
+/* ---- Download: the platform is asked here, not when the save is opened. ---- */
+const platformLabel = () => (S.platform === "pc" ? `PC save · ${PCNAME[(S.pc || {}).layout] || "emulator"}` : "PS5 save");
+const EMUHINT = {
+  victory: "Put the zip in the Saves folder next to the game, then F1 › IMPORT SAVE and restart. VIctory replaces its whole save folder on import, so export your VIctory saves first (F1 › EXPORT SAVE) if you want to keep others.",
+  mandy: "Close the game. In the Leonida launcher open Saves › Restore and pick this zip; Mandy backs up your current saves first.",
+  larpcity: "Close the game and back up its data folder. Unzip into LarpCity's data folder (the one holding 7952987A) and keep the files already there: the saves get a version number above the game's own, so they are the ones it loads.",
+  direct: "Close the game and back up its data folder. Unzip into the emulator's data folder (the one holding 7952987A) and keep the files already there: the saves get a version number above the game's own, so they are the ones it loads.",
+};
+const prefGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+const prefSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+/* Asks where the download goes: { ps5, pc, emu, pack, tpl } or null when cancelled. */
+function askFormat() {
+  return new Promise((res) => {
+    const d = $("#dldlg"), pcSrc = S.platform === "pc";
+    $("#dlfrom").textContent = `Opened as a ${platformLabel()}.`;
+    const pick = prefGet("g6.dlfor", pcSrc ? "pc" : "ps5"), radios = [...d.querySelectorAll('input[name="dlfor"]')];
+    radios.forEach((r) => { r.checked = r.value === pick; });
+    $("#dlemu").value = pcSrc ? S.pc.layout : prefGet("g6.dlemu", "victory");
+    let pack = prefGet("g6.dlpack", "two");
+    const sync = () => {
+      const f = (radios.find((r) => r.checked) || {}).value, emu = $("#dlemu").value;
+      $("#dlpc").hidden = f === "ps5"; $("#dlps5").hidden = !(pcSrc && f !== "pc"); $("#dlboth").hidden = f !== "both";
+      $("#dlemuhint").textContent = EMUHINT[emu] + (pcSrc && S.pc.keep.length && (emu === "victory" || emu === "mandy") ? " Your profile from the opened save goes in too." : "");
+      d.querySelectorAll("[data-dlpack]").forEach((b) => b.classList.toggle("on", b.dataset.dlpack === pack));
+      $("#dltplname").textContent = S.ps5tpl ? S.ps5tpl.name : "None chosen";
+      $("#dlgo").disabled = !$("#dlps5").hidden && !S.ps5tpl;
+    };
+    radios.forEach((r) => { r.onchange = sync; }); $("#dlemu").onchange = sync;
+    d.querySelectorAll("[data-dlpack]").forEach((b) => { b.onclick = () => { pack = b.dataset.dlpack; sync(); }; });
+    $("#dltpl").onchange = async (ev) => { const f = ev.target.files[0]; ev.target.value = ""; if (!f) return;
+      try { const u8 = new Uint8Array(await f.arrayBuffer()), en = await G6.readZip(u8);
+        if (G6.detectPlatform(en) !== "ps5" || !en.some((e) => /(^|\/)sdimg_SAVEDATASARC\d+\/SARC\d+$/.test(e.name))) throw new Error("that isn't a decrypted PS5 save zip from Garlic Saves");
+        S.ps5tpl = { name: f.name, entries: en }; } catch (e) { S.ps5tpl = null; $("#dltplname").textContent = `Not used: ${e.message}`; $("#dlgo").disabled = true; return; }
+      sync(); };
+    const done = (v) => { d.close(); $("#dlgo").onclick = $("#dlcancel").onclick = d.oncancel = null; res(v); };
+    $("#dlcancel").onclick = () => done(null); d.oncancel = () => done(null);
+    $("#dlgo").onclick = () => { const f = radios.find((r) => r.checked).value, emu = $("#dlemu").value;
+      prefSet("g6.dlfor", f); prefSet("g6.dlpack", pack); if (!pcSrc) prefSet("g6.dlemu", emu);
+      done({ ps5: f !== "pc", pc: f !== "ps5", emu, pack, tpl: S.ps5tpl }); };
+    sync(); d.showModal();
+  });
+}
+const sameBytes = (a, b) => a === b || (a.length === b.length && a.every((x, i) => x === b[i]));
+/* The PC files for the edited saves. From a PC save: each edited slot is sealed again with its own header (date now),
+   the others are kept byte for byte. From a PS5 save: each slot's chives.dat copy goes over as it is when it holds the
+   edited save, else the edited save is sealed with that header; either way as version 2. */
+async function pcFiles(out, emu) {
+  busy("Building the PC save…"); const keys = await saveKeys(), slots = [];
+  try {
+    if (S.platform === "pc") {
+      for (const o of out) { const e = S.entries.find((x) => x.name === o.name); if (!e || !e.pc) continue;
+        slots.push({ name: e.pc.name, f0: sameBytes(o.data, e.pc.jsav) ? e.pc.asav : await G6.sealAsav(keys, e.pc.asav, o.data) }); }
+      return G6.pcExport(slots, { target: emu, keep: S.pc.keep });
+    }
+    for (const o of out) {
+      if (!/(^|\/)(sdimg_SAVEDATA(SARC\d+)\/\3|sdimg_sce_sdmemory\/memory\.dat)$/.test(o.name) || G6.kind(o.data) !== "jsav") continue;
+      const ch = out.find((x) => x.name === o.name.replace(/[^/]+$/, "chives.dat")), a = ch && G6.chivesAsav(ch.data);
+      if (!a) throw new Error(`${short(o.name)} has no chives.dat to take its header from`);
+      let inside = null; try { inside = await G6.openAsav(keys, a); } catch (e) {}
+      slots.push({ name: G6.asavHeader(a).slot, f0: inside && sameBytes(inside, o.data) ? await G6.retargetAsav(keys, a, 2) : await G6.sealAsav(keys, a, o.data, { version: 2 }) });
+    }
+    return G6.pcExport(slots, { target: emu });
+  } finally { busy(false); }
+}
+/* A PS5 zip from the PC save, on the player's own PS5 save. */
+async function ps5FromPc(out, tpl) {
+  busy("Building the PS5 save…"); const keys = await saveKeys(), slots = [];
+  try {
+    for (const o of out) { const e = S.entries.find((x) => x.name === o.name); if (!e || !e.pc) continue;
+      slots.push({ name: e.pc.name, jsav: o.data, asav: sameBytes(o.data, e.pc.jsav) ? await G6.retargetAsav(keys, e.pc.asav, 1) : await G6.sealAsav(keys, e.pc.asav, o.data, { version: 1 }) }); }
+    return G6.ps5FromTemplate(tpl.entries, slots);
+  } finally { busy(false); }
+}
+async function saveBlob(fname, blob) {
+  if (dl) { await dl.save({ filename: fname, data: blob }); return true; }
+  if (inClaude) return false;
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); return true;
 }
 async function download() {
   try {
     const dirty = S.entries.filter((e) => S.work[e.name] && S.work[e.name].dirty && S.work[e.name].type === "jsav").map((e) => e.name);
     if (dirty.length) { busy("Checking the save…"); await nextFrame(); const R = runChecks(dirty); busy(false);
       if (R.some((r) => r.F.some((f) => f.level !== "info")) && !(await askChecks(R))) { note("Download cancelled."); return; } }
+    const want = await askFormat(); if (!want) { note("Download cancelled."); return; }
     const out = [];
     for (const en of S.entries) {
       const w = S.work[en.name];
@@ -6182,16 +6506,30 @@ async function download() {
       if (w && w.dirty) { data = w.type === "jsav" ? w.obj.toBytes() : w.obj.buf; if (w.type === "jsav") G6.verify(data); }
       out.push({ name: en.name, data, time: en.time, date: en.date });
     }
-    const enc = await refreshChives(out, dirty);
+    const base = (S.zip.replace(/\.zip$/i, "") || "gta6-save") + "-edited", zips = [], next = [], warn = [];
+    if (want.ps5) {
+      if (S.platform === "pc") {
+        const R = await ps5FromPc(out, want.tpl);
+        if (!R.done.length) throw new Error(`None of the PC saves fit your PS5 save: ${R.skipped.map((x) => `${x.name}: ${x.why}`).join("; ")}.`);
+        if (R.skipped.length) warn.push(`Not in the PS5 zip: ${R.skipped.map((x) => `${x.name} (${x.why})`).join("; ")}.`);
+        zips.push({ name: `${base}-PS5.zip`, entries: R.entries });
+      } else {
+        const enc = await refreshChives(out, dirty); if (enc.failed) warn.push(enc.failed);
+        zips.push({ name: want.pc ? `${base}-PS5.zip` : `${base}.zip`, entries: out });
+      }
+      next.push("PS5: Garlic's Encrypt, then put it on the PS5");
+    }
+    if (want.pc) { zips.push({ name: `${base}-PC-${PCNAME[want.emu].replace(/\s+/g, "")}.zip`, entries: await pcFiles(out, want.emu) }); next.push(`PC: ${EMUHINT[want.emu].split(". ")[0].replace(/\.$/, "")}`); }
     note("Building zip…");
-    const zip = await G6.writeZip(out, true);
-    const fname = (S.zip.replace(/\.zip$/i, "") || "gta6-save") + "-edited.zip";
-    const blob = new Blob([zip], { type: "application/zip" });
-    savedFlash(); const mark = () => { S.savedAt = S.log[S.log.length - 1] || null; S.savedRev = S.rev || 0; bar(); };
-    const tail = enc.failed ? ` ${enc.failed}` : "";
-    if (dl) { await dl.save({ filename: fname, data: blob }); mark(); note(`Saved ${fname}. Next: Garlic's Encrypt, or a Victory converter.${tail}`, enc.failed ? "bad" : "good"); }
-    else if (!inClaude) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); mark(); note(`Saved ${fname}. Next: Garlic's Encrypt, or a Victory converter.${tail}`, enc.failed ? "bad" : "good"); }
+    for (const z of zips) z.data = await G6.writeZip(z.entries, true);
+    const files = want.ps5 && want.pc && want.pack === "one" ? [{ name: `${base}-PS5-and-PC.zip`, data: await G6.writeZip(zips.map((z) => ({ name: z.name, data: z.data })), false) }] : zips;
+    const saved = [];
+    for (const f of files) { if (!(await saveBlob(f.name, new Blob([f.data], { type: "application/zip" })))) break; saved.push(f.name); }
+    if (!saved.length) return;
+    savedFlash(); S.savedAt = S.log[S.log.length - 1] || null; S.savedRev = S.rev || 0; bar();
+    note(`Saved ${saved.join(" and ")}. Next: ${next.join("; ")}.${warn.length ? " " + warn.join(" ") : ""}`, warn.length ? "bad" : "good");
   } catch (e) {
+    busy(false);
     const m = { declined: "Download cancelled.", rate_limited: "A save prompt is already open; try again in a moment.", host_unavailable: "This Claude app can't save files. Open this page in Chrome (claude.ai) to download." }[e && e.code];
     note(m || (e && e.message) || "Couldn't save the file.", "bad");
   }
@@ -6232,6 +6570,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "fixstrength") { edit(S.file, (js) => (G6.repairJasonStrength(js) ? "Jason's strength repaired: level 3, progress 12" : "Jason's strength was already fine")); }
   else if (t.dataset.act === "relforce") { const lv = Number($("#relforce").value); if (!confirm(`Set the relationship to level ${lv + 1} (${REL_LEVELS[lv]}), score 100? The story's lock stays on.\n\nTested on the PC build; not yet on a PS5. You can undo this from Changes.`)) return;
     edit(S.file, (js) => { const r = G6.forceRelationship(js, lv, 100); return `Relationship: level ${Number(r.before.relLevel) + 1} → ${lv + 1} (${REL_LEVELS[lv]}), score ${r.before.relationship} → 100`; }); }
+  else if (t.dataset.act === "openfolder") { $("#folder").click(); }
   else if (t.dataset.act === "relmax") { edit(S.file, (js) => { const lv = G6.relationshipLevel(js); G6.setRelationship(js, 100, true); return `Relationship → 100 (4/4), past the story's cap, as Garlic Saves' edit does${lv !== null && lv < 3 ? ", and level " + lv + " → 3 (Hot Together)" : ""}`; }); }
   else if (t.dataset.act === "unlockvariants") { edit(S.file, (js) => { const r = G6.unlockVariants(js); return `Weapon variants: ${r.rows} added to Jason and Lucia's guns, ${r.listed} marked unlocked in the Progress menu, ${r.equippable} made equippable${r.stats ? `, ${r.stats} more counted on the Stats screen` : ""}`; }); }
   else if (t.dataset.act === "streetart") { edit(S.file, (js) => { const r = G6.completeStreetArt(js); return `AHOL street art: ${r.found} spots marked found${r.category ? ", map category completed" : ""}`; }); }
@@ -6341,7 +6680,7 @@ document.addEventListener("click", (ev) => {
 });
 document.addEventListener("change", (ev) => {
   const t = ev.target, a = t.dataset.act;
-  if (t.id === "file") { if (t.files.length) load(t.files); t.value = ""; }
+  if (t.id === "file" || t.id === "folder") { if (t.files.length) load(t.files); t.value = ""; }
   else if (t.id === "target") { if (!t.value) return; S.file = t.value; S.rec = 0; S.preview = null; S.hits = []; S.plates = {}; S.checkOut = null; S.plateLog = ""; S.findQ = ""; note(`Editing ${(S.info[folder(S.file)] || {}).SUBTITLE || short(S.file)}.`, "good"); render(); }
   else if (/^addammo\d$/.test(t.id)) { const q = $(`#addammoq${t.id.slice(-1)}`); if (q) q.value = t.selectedOptions[0].dataset.q; }
   else if (a === "pocketset") { const { who, item } = t.dataset, q = Math.floor(Number(t.value)); if (!(q >= 1)) { note("An amount is at least 1."); return; } edit(S.file, (js) => { const r = G6.addPocketItem(js, who, Number(item), q); return `${who === "lucia" ? "Lucia" : "Jason"}: ${r.name} ${r.qty}${r.qty < q ? " (the game's limit)" : ""}`; }); }
@@ -6390,7 +6729,7 @@ $("#openbtn").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.ke
 document.addEventListener("keydown", (e) => { if (e.target.classList && e.target.classList.contains("dropzone") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); $("#file").click(); } });
 document.addEventListener("dragover", (e) => { e.preventDefault(); document.body.classList.add("drop"); });
 document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) document.body.classList.remove("drop"); });
-document.addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.remove("drop"); if (e.dataTransfer.files.length) load(e.dataTransfer.files); });
+document.addEventListener("drop", (e) => { e.preventDefault(); document.body.classList.remove("drop"); if (!e.dataTransfer.files.length) return; const p = droppedFiles(e.dataTransfer); note("Reading…"); p.then(load, (x) => note(`Couldn't read what was dropped: ${x.message}`, "bad")); });
 
 /* Keep the whole section list visible above the bottom bar, wherever the page is scrolled. */
 function fitNav() { const n = $("#tabs"); if (innerWidth <= 900) { n.style.maxHeight = n.style.height = ""; return; } const top = Math.max(12, n.getBoundingClientRect().top); n.style.maxHeight = n.style.height = Math.max(160, innerHeight - $("#bar").offsetHeight - top - 12) + "px"; }
@@ -6525,7 +6864,7 @@ window.addEventListener("beforeunload", (e) => { if (unsavedCount() > 0) { e.pre
     const hero = `<section class="card ovhero${now.pct != null && now.pct >= 99.995 ? " allfull" : ""}">
 <div class="hring">${ring(now.pct == null ? 0 : now.pct, 100, { size: 132, big: now.pct == null ? "—" : pct(now.pct), small: "complete", aria: now.pct == null ? "Completion unknown" : `100% completion: ${pct(now.pct)}` })}${was(now.pct, base.pct, pct)}</div>
 <div class="hid"><div class="eyebrow">Open save${chap ? ` · Chapter ${chap}` : ""}</div><h2>${esc(name)}${multi ? '<button type="button" class="btn small" data-tab="files">Change save</button>' : ""}</h2>
-<p class="hmeta"><span>${esc(short(S.file))}</span>${i.ACCOUNT_ID ? `<span>account ${esc(i.ACCOUNT_ID)}</span>` : ""}<span>${esc(S.zip || "")}</span></p></div>
+<p class="hmeta"><span title="Read from the files; the download asks which platform to save for">${esc(platformLabel())}</span><span>${esc(short(S.file))}</span>${i.ACCOUNT_ID ? `<span>account ${esc(i.ACCOUNT_ID)}</span>` : ""}<span>${esc(S.zip || "")}</span></p></div>
 <div class="kpis">${chk ? kpi("BuckMe", usd(chk.a.total)) : ""}${sav ? kpi("Family Savings", usd(sav.a.total)) : ""}${kpi("Vehicles", now.cars == null ? "—" : `${now.cars}<small> of ${VEH_MAX}</small>`)}${kpi("Changes", mine.length)}</div>
 <div class="todos"><span class="tl">Left to do</span>${todo.length ? todo.join("") : `<span class="alldone">${CHK}Everything the editor tracks is complete</span>`}</div></section>`;
 
