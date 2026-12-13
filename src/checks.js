@@ -13,7 +13,7 @@
   const STATS_BASELINE = { "$0x085ee24c": 6479, "$0x40ee3695": 5696 };
   const GAME_SHARED_GUIDS = 1;             // GUIDs the game itself shares between Jason and Lucia
   const AUTOSAVE_LIMIT = 2080000;          // NotHGM's re-pack margin for the 2 MiB autosave slot (savedit.py:27-32)
-  const ITEMS_WARN = 5000, ITEMS_MAX = 5328; // 5,328 = largest Items count loaded on PS5 (NotHGM money.py:96-105)
+  const ITEMS_WARN = 5492, ITEMS_MAX = 5792; // 5,492 = most in a game-written PS5 save; edits may add 300 past it (Save Garage 1.55.0 money.py)
   const CASH_ROWS_WARN = 120;              // working saves have <= 110 cash rows; Garlic's $999M layout has ~676
   const PHONE_MAX = 40;                    // NotHGM garage.py:343, neon-tide save.rs:193
   const NON_ROAD = new Set(["Aircraft", "Military", "Watercraft", "Trains", "Trailers"]);
@@ -71,8 +71,8 @@
         if (twice || missing) add("warn", "ITEMS_INDEX_GAPS", `record ${rec}: ${missing} inventory row${missing === 1 ? " is" : "s are"} missing from the item index and ${twice} listed twice (every game-written save lists each row once)`);
       } catch (e) { /* reported above */ }
       const total = L.reduce((a, l) => a + l.ids.length, 0);
-      if (total > ITEMS_MAX) add("error", "ITEMS_OVER", `record ${rec}: ${total} rows across five lists, above the largest PS5-tested ${ITEMS_MAX}`);
-      else if (total > ITEMS_WARN) add("warn", "ITEMS_HIGH", `record ${rec}: ${total} rows across five lists (PS5-tested up to ${ITEMS_MAX})`);
+      if (total > ITEMS_MAX) add("error", "ITEMS_OVER", `record ${rec}: ${total} rows across five lists, above ${ITEMS_MAX} (300 past the most a game-written save held)`);
+      else if (total > ITEMS_WARN) add("warn", "ITEMS_HIGH", `record ${rec}: ${total} rows across five lists (more than any game-written save seen; the editor allows up to ${ITEMS_MAX})`);
       let cash = 0; try { const v = G6.invRaw(js, rec); for (let i = 0; i < v.n(); i++) if (v.item(i) === G6.MONEY.CASH) cash++; } catch (e) { /* reported above */ }
       if (cash > CASH_ROWS_WARN) add("info", "CASH_ROWS", `record ${rec}: ${cash} money rows (Garlic's $999M layout has ~676; loads and works on PS5 per the edited-v2 re-test, but rows after the first in each box are never spent, per NotHGM)`, { cash });
       void rows;

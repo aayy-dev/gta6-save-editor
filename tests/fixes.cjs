@@ -1,0 +1,98 @@
+#!/usr/bin/env node
+/* Tests for the fixes ported from upstream editors in Dec 2026: the body value, the item cap, full vehicle records,
+   unique record numbers, own parking slots, serials that aren't standout ids, and plate words. Loads the engine with
+   the data the built page carries (run python build.py first) and edits copies of ../ps5-test-saves in memory only.
+   Usage: node tests/fixes.cjs  (exit 1 on a failure) */
+const fs = require("fs"), path = require("path");
+const G6 = require("../src/engine.js");
+const ROOT = path.resolve(__dirname, ".."), SAVE = path.join(ROOT, "..", "ps5-test-saves", "ORIGINAL-stock-9slots_dec.zip");
+let fails = 0, passes = 0;
+const ok = (c, what) => { if (c) passes++; else { fails++; console.log("FAIL", what); } };
+
+// The page's data, read from the built file's JSON script tags, given to the engine the way the page does.
+const html = fs.readFileSync(path.join(ROOT, "GTA6-Save-Editor.html"), "utf8");
+const tag = (id) => { const m = new RegExp(`<script type="application/json" id="${id}">([\\s\\S]*?)</script>`).exec(html); return m ? JSON.parse(m[1]) : null; };
+const SETTERS = { names: "setNames", cars: "setCars", cartpl: "setTemplates", cheatdata: "setCheats", builddata: "setBuilds", policevariants: "setPoliceVariants", weapondata: "setWeapons", wardrobedata: "setWardrobe", vmoddata: "setVehicleMods", itemdata: "setItemData", gvardata: "setGunVariants", compdata: "setCompendium", vnames: "setVehicleNames", storygarments: "setStoryGarments", paintjobs: "setPaintJobs", hashlabels: "setHashLabels" };
+for (const [id, fn] of Object.entries(SETTERS)) { const d = tag(id); if (d && G6[fn]) try { G6[fn](d); } catch (e) {} }
+
+const sections = (raw) => { const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength), out = []; let p = 0x1a;
+  while (p + 12 <= raw.length) { const id = dv.getUint32(p, true), size = dv.getUint32(p + 4, true); if (id === 0xffffffff) break; out.push(id); p += 12 + size; } return out; };
+const rawAt = (js, n) => { const r = js.block(G6.K.VEH_BLOCK).$0x74b31be3[n].$0x08ccb621; return Uint8Array.from(r.$data || r, (x) => x & 255); };
+const partsOf = (u) => { const dv = new DataView(u.buffer, u.byteOffset, u.byteLength), c = dv.getUint32(38, true); return Array.from({ length: c }, (_, i) => dv.getUint32(42 + 4 * i, true)); };
+const numberOf = (u) => u[24] | (u[25] << 8);
+
+(async () => {
+  const zip = await G6.readZip(new Uint8Array(fs.readFileSync(SAVE))), slot = zip.find((e) => e.name === "sdimg_SAVEDATASARC0003/SARC0003").data;
+  const fresh = () => new G6.Jsav(slot);
+
+  // ---- body value
+  const all = zip.filter((e) => G6.kind(e.data) === "jsav").map((e) => new G6.Jsav(e.data));
+  ok(all.every((js) => ["jason", "lucia"].every((w) => { const b = G6.bodyState(js, w); return b && b.ok; })), "every game-written body reads as in step (the model matches the game)");
+  let js = fresh(); const b0 = G6.bodyState(js, "lucia");
+  G6.setLevel(js, "lucia", "muscle", 4); let b = G6.bodyState(js, "lucia");
+  ok(b.strength === 4 && b.weight === 0 && b.body === 16 && b.slots[0] === 100 && b.slots[1] === 40 && b.ok, `Lucia's top strength writes weight 0, body 16, look slots 100/40 (was ${JSON.stringify(b0)})`);
+  G6.setLevel(js, "lucia", "muscle", 1); b = G6.bodyState(js, "lucia");
+  ok(b.body === 4 && b.slots[0] === 60 && b.ok, "a lower strength writes 4 x level + weight and its muscle look");
+  js = fresh(); G6.setLevel(js, "jason", "muscle", 3); b = G6.bodyState(js, "jason");
+  ok(b.body === 12 && b.weight === 0 && b.slots[0] === 100 && b.ok, "Jason's top strength (3) writes body 12, weight 0");
+  // a body left by the old writer (4 x level with the weight dropped) is found and repaired
+  js = fresh(); const pp = js.doc().ScriptSaveBlocks.findIndex((x) => x.$0x24d043f2 && x.$0x24d043f2.$0x46f14889);
+  const recPath = ["ScriptSaveBlocks", pp, "$0x24d043f2", "$0x46f14889", "$0x45a134ec", "$0x149f1b42"];
+  let [k, a, z] = js.span(recPath.concat("$0x98a91935")); js.replaceSpan(k, a, z, new TextEncoder().encode("13"));
+  ok(!G6.bodyState(js, "lucia").ok && G6.repairBody(js, "lucia") === true && G6.bodyState(js, "lucia").ok && G6.repairBody(js, "lucia") === false, "Repair body finds a wrong body value, fixes it, and is a no-op after");
+
+  // ---- item cap
+  ok(G6.ITEM_CAP === 5792, "item cap is 300 past the 5,492 a game-written save held");
+
+  // ---- vehicles: add (copy and build), record form, number, serial, parking slot, plate words
+  js = fresh();
+  const V0 = G6.vehicles(js), n0 = V0.length;
+  const copyable = Object.keys(tag("cartpl") || {}).filter((m) => { try { return G6.vehicleSource && G6.vehicleSource(m) === "copy"; } catch (e) { return false; } });
+  const r1 = G6.addVehicle(js, copyable[0] || "penumbraff", "outside", 111);
+  const r2 = G6.addVehicle(js, copyable[1] || copyable[0], "outside", 222);
+  const V = G6.vehicles(js), added = [V.length - 2, V.length - 1];
+  ok(V.length === n0 + 2, `two cars added (${copyable.slice(0, 2).join(", ")})`);
+  for (const n of added) { const u = rawAt(js, n);
+    const sec = sections(u).join(",");
+    ok(sec === "1,2,3,4,5,6,7,8,9" || !sec.includes("5"), `added record ${n} is a full record, or had no section 5 to expand from, as upstream (sections ${sec})`);
+    const others = V.map((_, i) => i).filter((i) => i !== n).map((i) => numberOf(rawAt(js, i)));
+    ok(numberOf(u) && !others.includes(numberOf(u)), `added record ${n} has a record number no other record has (${numberOf(u)})`); }
+  const serials = G6.standoutSerials(js);
+  ok(serials.length === 0, `no owned row carries a standout id as its serial after adds (${JSON.stringify(serials)})`);
+  ok(G6.parkingClashes(js).length === 0, `added outside cars don't share a parking slot with an equipped car (${JSON.stringify(G6.parkingClashes(js))})`);
+  ok(added.every((n) => !partsOf(rawAt(js, n)).some((p) => G6.PLATE_TEXT_WORDS.has(p >>> 0))), "added cars carry no plate word");
+
+  // ---- plate edit drops a plate word
+  ok(G6.PLATE_TEXT_WORDS.size === 923, "923 plate words");
+  let found = null; for (const s0 of all) { const L = s0.block(G6.K.VEH_BLOCK).$0x74b31be3 || []; for (let i = 0; i < L.length && !found; i++) if (partsOf(rawAt(s0, i)).some((p) => G6.PLATE_TEXT_WORDS.has(p >>> 0))) found = [s0, i]; if (found) break; }
+  if (found) { const [s0, i] = found, j2 = new G6.Jsav(s0.toBytes()); G6.setPlate(j2, i, "TST 123");
+    ok(!partsOf(rawAt(j2, i)).some((p) => G6.PLATE_TEXT_WORDS.has(p >>> 0)) && G6.vehicles(j2)[i].plate.replace(/\s+/g, " ").trim() === "TST 123", "a plate edit drops the car's plate word and keeps the plate"); }
+  else console.log("note: no car in the test saves carries a plate word; the plate-edit drop isn't exercised");
+
+  // ---- record number repair: a second record given the first's number is renumbered by uniqueNumber
+  const u0 = rawAt(js, 0), dup = rawAt(js, added[0]).slice(); dup[24] = u0[24]; dup[25] = u0[25];
+  const fixed = G6.uniqueNumber(js, dup, added[0]);
+  ok(numberOf(fixed) !== numberOf(u0) && numberOf(fixed) !== 0, "a record number another record has is replaced");
+  // a built (short) record with section 5 is expanded, the length word follows, and a full one is left alone
+  const B = tag("builddata"), mid = Object.keys(B.builds).find((m) => { try { return G6.vehicleSource(m) === "build"; } catch (e) { return false; } });
+  const js3 = fresh(); G6.addVehicle(js3, mid, "outside", 333); const ub = rawAt(js3, G6.vehicles(js3).length - 1), dvb = new DataView(ub.buffer);
+  ok(sections(ub).join(",") === "1,2,3,4,5,6,7,8,9" && dvb.getUint32(0, true) === ub.length, `a built car (${mid}) is written as a full record with its length word`);
+  ok(G6.toFullRecord(ub) === ub, "toFullRecord leaves a full record alone");
+
+  // ---- serials: a standout id is recognized; parking clashes are found and fixed
+  const presets = Object.keys((tag("builddata") || {}).presets || {});
+  ok(presets.length > 0 && G6.isStandoutId(parseInt(presets[0], 16)) && !G6.isStandoutId(12345), "standout ids are recognized");
+
+  // ---- swap: the owned row gets a fresh serial (not the model's configuration hash), and the record a unique number
+  const js4 = fresh(), V4 = G6.vehicles(js4), links = G6.ownedLinks(js4);
+  const ni = V4.findIndex((v) => links.some((o) => o.id === v.id) && v.car && v.car.id !== copyable[2]);
+  const k4 = js4.codeIndex(G6.K.PED_BLOCK), serialOf = (j, id) => { const lk = G6.ownedLinks(j).find((o) => o.id === id), O = j.block(G6.K.PED_BLOCK)[G6.K.PEDS][lk.rec].$0x6ebbccb1, c = O.$0x851442d9; return Number((c.$data || c)[lk.i]) >>> 0; };
+  const before = serialOf(js4, V4[ni].id);
+  G6.replaceVehicle(js4, ni, copyable[2]);
+  const after = serialOf(js4, V4[ni].id), tpl = (tag("cartpl") || {})[copyable[2]] || {};
+  ok(after && after !== before && !G6.isStandoutId(after) && after !== (tpl.cfg >>> 0), `a swapped car gets a fresh serial (${before.toString(16)} -> ${after.toString(16)})`);
+  const u4 = rawAt(js4, ni); ok(!G6.vehicles(js4).map((_, i) => i).filter((i) => i !== ni).some((i) => numberOf(rawAt(js4, i)) === numberOf(u4)), "the swapped record's number is unique");
+
+  console.log(`${passes} passed, ${fails} failed`);
+  process.exit(fails ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

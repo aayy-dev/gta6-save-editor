@@ -18,9 +18,10 @@ const G6 = (() => {
     "$0x456ae73c": "u8", "$0xa17a2c2b": "u16", "$0x40ee3695": "u32", "$0x97232209": "int64" };
   const RANGES = { int_array: [-(2n ** 31n), 2n ** 32n - 1n], int64_array: [-(2n ** 63n), 2n ** 64n - 1n],
     short_array: [-(2n ** 15n), 2n ** 16n - 1n], char_array: [-128n, 255n] };
-  // 5,328 Items entries: the largest inventory reported loading and playing on a PS5 (NotHGM money.py:96-105, PR #89).
-  // The old 4,095 - 300 was an editor convention, not a game limit.
-  const ITEM_CAP = 5328;
+  // Items entries per character. A fresh, unedited PS5 save held 5,492 for Lucia, past the 5,328 used here before, so
+  // every edit of it was refused (Save Garage 1.55.0 money.py ITEM_SEEN, Discord). A save the game wrote is one it loads:
+  // edits may add up to 300 past that, and a save already past the cap keeps what it has (only adding is refused).
+  const ITEM_SEEN = 5492, ITEM_CAP = ITEM_SEEN + 300;
   /* Danger mode lifts limits that are only "the most tested so far", never ones known to break a save (plate format,
      wallet and stash caps the game enforces, number sizes the format can't hold). Off unless the user turns it on. */
   let DANGER = false;
@@ -417,7 +418,7 @@ const G6 = (() => {
       kidsOfGuid: (g) => { const pi = parents.indexOf(g); if (pi < 0) return []; const out = []; for (let i = 0; i < c[K.ID].length; i++) if (Number(c[K.CAT][i]) === pi) out.push(i); return out; },
       isParent: (r) => parents.includes(c[K.ID][r]),
       addRow: (pidx, item, slot, q, equipped = false, guid = null) => {
-        if (items.length >= itemCap()) throw new Error(DANGER ? `this character's inventory is at the danger-mode ceiling (${itemCap().toLocaleString("en-US")} items)` : `this character's inventory is full (${ITEM_CAP.toLocaleString("en-US")} items, the most loaded on a PS5 so far; danger mode allows more, untested)`);
+        if (items.length >= itemCap()) throw new Error(DANGER ? `this character's inventory is at the danger-mode ceiling (${itemCap().toLocaleString("en-US")} items)` : `this character's inventory is full (${ITEM_CAP.toLocaleString("en-US")} items: 300 past the 5,492 a game-written save held; danger mode allows more, untested)`);
         const row = c[K.ID].length, gs = guid || pool.take();
         rowOf.set(gs, row);
         c[K.ID].push(gs); c[K.CAT].push(String(pidx)); c[K.ITEM].push(String(item >>> 0)); c[K.OWNER].push(String(slot >>> 0));
@@ -1083,9 +1084,19 @@ const G6 = (() => {
        parked in a garage; 0x10 is only on two story cars), LastRadioStations 0 and no registration row (the game writes
        one only under the three edition cars; registering a stolen car adds none). */
     const serials = new Set(js.tokens(O.$0x851442d9 && O.$0x851442d9.$data ? [...base, OWNED, "$0x851442d9", "$data"] : [...base, OWNED, "$0x851442d9"]).map((x) => Number(x) >>> 0));
-    let serial = joaat(`serial:${v.id}:${seed}`) >>> 0; while (!serial || serials.has(serial)) serial = (serial + 0x9e3779b9) >>> 0; // ex.cfg: a serial the game already gave this car (Register keeps it)
-    const vals = { [K.ID]: g.toString(), [K.CAT]: String(pidx), [K.ITEM]: String(ex.item !== undefined ? ex.item >>> 0 : ITEM_OF_MODEL[mid]), [K.OWNER]: "576059957", [K.QTY]: "1",
-      [K.FLAGS]: out ? "true" : "false", $0x3ac987de: "0", $0xc63eb2eb: "0", $0x851442d9: String(ex.cfg !== undefined ? ex.cfg : serial | 0), $0xb3d46c50: String(ex.nick1 || 0), $0xa5a2cfed: String(ex.nick2 || 0),
+    allSerials(js).forEach((x) => serials.add(x));
+    let serial = joaat(`serial:${v.id}:${seed}`) >>> 0; while (!serial || serials.has(serial) || isStandoutId(serial)) serial = (serial + 0x9e3779b9) >>> 0; // ex.cfg: a serial the game already gave this car (Register keeps it)
+    if (ex.cfg !== undefined && isStandoutId(ex.cfg) && (Number(ex.preset || 0) >>> 0) !== (ex.cfg >>> 0)) delete ex.cfg; // a standout's id as the serial rebuilds the car as that standout
+    /* An outside car takes the lowest slotid_vehicle_<n> no equipped outside car of its owner holds (StarOcean101 a143530,
+       PS5: an added car on vehicle_0 made the game unequip the Trotter already there); with 0-3 all taken it goes in
+       unequipped, as the game leaves extra cars. Neon Tide's cars stay as it writes them. */
+    let slotTok = "576059957", equip = out;
+    if (out && !ex.nt) { const Os = arr(O[K.OWNER]), Oe = arr(O[K.FLAGS]), Ow = arr(O.$0xfb1eff6a), Osp = arr(O.$0xb4ca9f4d), taken = new Set();
+      Os.forEach((sl, i) => { if ((Number(Ow[i]) >>> 0) === (JASON >>> 0) && !(Number(Osp[i]) >>> 0) && (Oe[i] === true || Oe[i] === "true")) taken.add(Number(sl) >>> 0); });
+      let k2 = 0; while (k2 < 4 && taken.has(VSLOT(k2))) k2++;
+      if (k2 < 4) slotTok = String(VSLOT(k2) | 0); else equip = false; }
+    const vals = { [K.ID]: g.toString(), [K.CAT]: String(pidx), [K.ITEM]: String(ex.item !== undefined ? ex.item >>> 0 : ITEM_OF_MODEL[mid]), [K.OWNER]: slotTok, [K.QTY]: "1",
+      [K.FLAGS]: equip ? "true" : "false", $0x3ac987de: "0", $0xc63eb2eb: "0", $0x851442d9: String(ex.cfg !== undefined ? ex.cfg : serial | 0), $0xb3d46c50: String(ex.nick1 || 0), $0xa5a2cfed: String(ex.nick2 || 0),
       $0xd65b1f97: String(v.id | 0), $0x28ce0fff: ex.nt ? "48" : out ? "2080" : "32", $0xfb1eff6a: !ex.nt && out ? String(JASON | 0) : "0", $0xb4ca9f4d: out ? "0" : String(place | 0),
       $0xa0481ea1: "0", $0xcba9e511: String(ex.preset || 0), $0x953769aa: "true", $0x6a775761: String(ex.nt ? streetRadio(js) | 0 : 0) };
     for (const key of Object.keys(O)) if (!(key in vals)) throw new Error(`owned list has an unexpected column ${key}`);
@@ -1160,6 +1171,76 @@ const G6 = (() => {
     return out; };
   function withoutTrackers(raw) { let ps; try { ps = recordParts(raw); } catch (e) { return raw; }
     const keep = ps.filter((p) => !TRACKER_WORDS.has(p >>> 0)); return keep.length === ps.length ? raw : withRecordParts(raw, keep); }
+  /* Plate words (Save Garage 1.53.0 garage.py PLATE WORD, garageplates.py; NotHGM, GPL-3.0 with its NOTICE terms): a
+     record's part list can hold one of the game's 923 plate_text words (slot a622a940), each standing for a fixed plate.
+     The game shows that word's plate and writes it back over the record's plate bytes, so a plate written only there was
+     lost (PS5 Pro, 6 Dec 2026: Comet S2, Brigade, Bison 1800). Whenever the editor writes a plate it drops these words. */
+  const PLATE_TEXT_WORDS = new Set([2392060,5544137,15148377,18485268,22706438,24593055,31114368,33115805,34549815,40210700,50383859,55250532,68194363,74258887,76514884,78103131,81203203,81208707,84962237,93880988,94885711,98376362,98708216,107397382,112631888,113309226,117177937,117869339,155122242,160071558,166096461,168330487,172983322,174941089,177605806,180227680,182573684,191375426,192356216,193746677,199513120,205330112,218633968,218827217,226428597,228042651,229841584,232617013,236376410,245461202,247204295,249551744,250748193,261523331,273896909,274840337,276045941,290907442,294481449,296381753,299846825,299910951,306363400,311297256,319738953,321339435,322753152,331456149,336300570,347489297,348897525,353958689,359417634,363304467,363544400,378088957,384262637,387278587,396414994,401042603,401980219,410394451,411615840,416166077,419743585,425451245,426245464,431336936,433496745,436936096,437091398,441040640,442258561,444300622,447418595,450899555,455578535,459321629,459706827,463803493,464620528,467083627,478023870,481136504,481248828,483658999,486064500,491440055,494181435,498063430,499014166,503710630,508817931,509477879,516033897,519033979,520876227,520880609,526993356,527729690,529494136,530071638,533059308,534522625,536360924,540381668,543812480,546782587,551588372,553758988,557776776,560562835,562306885,569727952,571146009,582253054,582771741,585438324,594278873,597267048,609001244,610349677,615185884,641455535,648444726,655246216,664392264,668232199,673779335,676105967,677723637,693342225,693959315,704695431,712571631,717702678,725376683,725493409,727847830,739878848,744771980,745920842,750963436,753469054,754275815,754420284,754782106,756782328,757613345,765608722,769276878,771326225,772225313,774092107,776034695,777582811,780344987,784387314,787704075,788833604,803131667,804575044,814556193,815690891,818505191,821460693,844179377,845315418,850663361,870274605,871356371,871414293,873109102,879161447,893528753,897851291,902667849,904547565,908265365,912975617,918612119,923798770,924681125,935023052,941293956,961272817,968190619,969077155,984472278,990303538,1013789410,1017812400,1023825005,1024256508,1027105338,1057843131,1069477790,1076625830,1078526256,1079176860,1082781439,1088904149,1092270907,1095915017,1097138803,1097920772,1099940658,1106556161,1110312628,1117775710,1118743522,1119914119,1124191899,1129651446,1130371267,1139398826,1140023199,1140238835,1140683833,1141038766,1147871517,1149914329,1150233105,1154371311,1156860755,1160754357,1168038694,1175823098,1177773612,1180613610,1184244517,1195797198,1210354710,1215771803,1215801507,1217324357,1217410630,1228567727,1230791057,1230942896,1237593804,1243107347,1243558397,1248849480,1254315651,1264312196,1268716960,1270240499,1288839701,1295056894,1299260039,1306898792,1308881155,1309473476,1309980026,1313482606,1327593120,1330276506,1332909856,1333307881,1334962936,1336188284,1337888665,1340524319,1342895839,1343430005,1348380305,1357207001,1360162382,1363099357,1363258711,1374494039,1377853031,1378327572,1381022623,1384976802,1390814876,1397334980,1397813804,1403049582,1403253596,1411671508,1424473852,1428173046,1432407454,1437009506,1439395610,1443758528,1444297220,1448918440,1459267636,1464477898,1467477138,1472216757,1480057634,1486864604,1487585702,1490204362,1493403332,1495144661,1497091864,1497681743,1497956855,1512331560,1514013429,1514152867,1516577607,1524943743,1529467779,1530376174,1530643714,1535830934,1541323693,1547206032,1547898654,1548935945,1550247714,1552243883,1562845415,1563756720,1571308112,1575026932,1576216929,1577340029,1578224906,1578456878,1578961856,1587064870,1589536034,1590657228,1593221387,1593836752,1596335332,1597427267,1597887824,1599050389,1603718276,1605297731,1606107985,1607185992,1636158977,1641766774,1650177253,1651538891,1653186200,1658919845,1677106703,1677664536,1677937253,1679620459,1689806835,1691740854,1691786108,1700496121,1702981924,1706934020,1711763810,1712716140,1719645632,1726157020,1727892468,1729718396,1731785200,1734674898,1737790665,1741240143,1741763685,1742974838,1745736549,1747534798,1759185163,1765699814,1770014623,1772672279,1777049146,1779618351,1779894796,1783016320,1801287915,1802628048,1811954654,1813473825,1840156832,1841273217,1843757500,1850658423,1856100686,1865670339,1877328853,1877412627,1881125139,1891308580,1891712126,1894775489,1898643025,1908725237,1914714063,1922265500,1923641775,1926952551,1931929219,1938778281,1943415282,1945971245,1949537437,1953738701,1974347548,1974895736,1988060226,1989899367,2001036495,2015006835,2019055343,2026817209,2031289575,2032384977,2034732582,2037729498,2055610711,2056137752,2063706808,2069731828,2070628557,2074820631,2096687804,2104674585,2106953878,2116769567,2121922029,2122841502,2139797237,2140940824,2140963709,2147101151,2154064505,2158749882,2166775640,2174101525,2174777063,2183019946,2209201100,2213519124,2226536165,2230863921,2233608815,2236866179,2237168926,2242967077,2248140475,2248451485,2250651794,2257090123,2264521115,2271708274,2273537243,2280802765,2285338402,2296619136,2301157455,2301992897,2302683233,2304182699,2304755662,2313561413,2314023287,2315560567,2317133859,2317281393,2317936553,2318713161,2319947250,2326440920,2329384274,2333094306,2333959856,2350587122,2356165697,2358658083,2360605485,2362679577,2373185113,2375112076,2378308016,2380532314,2393101780,2394837342,2396594723,2398152660,2400935419,2417951730,2422176669,2427811669,2437387970,2445223005,2454838742,2461521042,2463534057,2481458663,2490185950,2490473996,2494605775,2499435569,2500342857,2501356102,2503817452,2504611252,2510304738,2510747377,2539978851,2540862221,2543357899,2545634325,2545834372,2562750429,2564402044,2564806078,2567721578,2568738729,2572257476,2572443427,2573694869,2579362405,2599798003,2604193280,2610620931,2610732182,2610751871,2613061242,2624511541,2627613771,2632431049,2636073108,2637199968,2638966644,2652545922,2657070058,2657296333,2657671712,2658217610,2664969596,2665724034,2669702252,2669714494,2677118408,2678676652,2680573515,2680884084,2684554988,2688647312,2690383042,2692104264,2703875452,2704418494,2704747287,2705517488,2707552907,2709615886,2712726236,2713181011,2715190804,2730553954,2734602780,2744958738,2756717815,2756742222,2757509048,2770779455,2773393901,2777246627,2780034248,2783685527,2794390774,2794755764,2800752738,2801376980,2803172596,2805987118,2812338533,2816861580,2818366440,2825447299,2829023848,2829881887,2832891251,2839519078,2845938531,2850930129,2855550322,2855845942,2860122092,2860542016,2861017922,2868908758,2871883242,2875022626,2876989683,2880455787,2893482626,2908972049,2921766482,2925239462,2933191927,2933211080,2955187351,2956576515,2960613552,2963098350,2965259309,2968990830,2975941232,2993567093,2999697807,3000038192,3040222031,3040374010,3045047378,3053781206,3061147709,3071447416,3071822712,3077611151,3078659632,3079299919,3080475489,3082384040,3085888072,3102360003,3104763246,3114426124,3116661172,3120321306,3121117994,3121730509,3129577927,3136913021,3139878581,3143369008,3146983324,3147193736,3147585975,3152049614,3178353830,3188795414,3191715432,3192884677,3192947369,3194342882,3196040488,3197488039,3199950302,3202317035,3208910255,3211676307,3213063621,3213962965,3224819767,3239632504,3246115055,3251304866,3252165561,3257309063,3260361609,3260551354,3263348712,3279807357,3280409737,3284316964,3288685968,3292883258,3301656845,3302303065,3303420065,3307737826,3309588988,3311160787,3314555900,3315211113,3318726154,3320578885,3321885214,3326342304,3329688021,3334066019,3335460307,3355128444,3357695572,3362503199,3365060565,3366442966,3372203539,3385444125,3389283438,3389348481,3391277212,3417305738,3420847854,3421066662,3428625112,3430405131,3451144752,3453863023,3454328559,3455352860,3457575377,3466046781,3466361122,3469944730,3470853661,3474608333,3477773091,3484052318,3489596437,3501440037,3501626588,3506190193,3512367303,3519916838,3521456114,3523322462,3526662423,3533101515,3537355629,3537579792,3540681078,3554444545,3573935355,3574114447,3574478432,3574907166,3575896592,3575957303,3583333785,3584875887,3588148994,3594157891,3596925658,3600468902,3602563038,3603170453,3605143730,3607624409,3613283139,3622129710,3630949534,3631579708,3638217021,3643335106,3649772148,3652519232,3663661110,3663804286,3665527703,3666617757,3667186760,3675023435,3676665270,3678189496,3681649675,3683823689,3685066549,3685228644,3686148650,3687442045,3687788747,3699117150,3699311035,3704351865,3706565965,3712096648,3720014969,3722668058,3724159002,3732785637,3734807692,3744828828,3745733842,3762412854,3763825212,3768131382,3769877314,3770147759,3778274534,3786686932,3791608871,3791718104,3792493599,3793035774,3794717749,3799226559,3802989460,3803901364,3813020629,3817966553,3826033931,3827867894,3832833319,3842255695,3845611329,3848518110,3852177106,3861222536,3868605974,3872494593,3877746178,3878017567,3879459270,3881719054,3882475245,3888688326,3897524471,3897942358,3904353047,3909359931,3912274220,3913690381,3929900602,3932301651,3934262548,3935568796,3935664904,3940392618,3940614124,3945479097,3946610748,3949205908,3958201941,3962162294,3967321229,3967912206,3968367892,3975810148,3983269872,3985871073,3992712836,3995301599,3997109604,4002018293,4005184326,4006476320,4013453109,4017167847,4017288944,4017406967,4018678303,4025216652,4034937216,4035347554,4037154636,4039069482,4040684387,4046468209,4052568989,4056895449,4058694801,4062575120,4065433594,4065878973,4069560425,4074532554,4075302483,4097016694,4099535678,4103810340,4108094537,4115362978,4116454926,4117268546,4117429796,4119830950,4127371972,4129159969,4138064384,4152710699,4153171695,4158845968,4161327388,4162203454,4170663359,4171419471,4171609135,4172553550,4177270872,4191745443,4194481921,4199530526,4200980289,4205735271,4208058609,4239001398,4242445948,4243739215,4249598387,4253587580,4253833645,4259784110,4263109881,4263110361,4264762633,4264854685,4265121366,4269247523,4290345789,4292563043]);
+  function withoutPlateWords(raw) { let ps; try { ps = recordParts(raw); } catch (e) { return raw; }
+    const keep = ps.filter((p) => !PLATE_TEXT_WORDS.has(p >>> 0)); return keep.length === ps.length ? raw : withRecordParts(raw, keep); }
+  /* Full records (StarOcean101 a143530 toFullRecord, PS5-tested): a record the editor writes used to end in only sections
+     5 and 7 (the short form, plus our dirt section 6). The game rebuilds a short record the first time it spawns the car;
+     on StarOcean101's PS5 that rebuild gave a story Slamvan a standard tracker, 12 more parts and a new paint job, while a
+     full record came through unchanged (108 of 181 records in game-written saves are full). So every record the editor
+     adds or swaps in gets sections 2 (16 zero bytes), 3 and 4 (one word, flag 1), 6 (no dirt) and 8 and 9 (one word). */
+  function toFullRecord(raw) {
+    const S = recordSections(raw), ids = S.filter((x) => !x.end).map((x) => x.id).join(","), end = S.find((x) => x.end);
+    if (!(ids === "1,5,7" || ids === "1,5,6,7") || !end || end.at + 12 !== raw.length) return raw;
+    const field = (id, flag, words) => { const b = new Uint8Array(12 + 4 * words.length), d = new DataView(b.buffer); d.setUint32(0, id, true); d.setUint32(4, 4 * words.length, true); d.setUint32(8, flag, true); words.forEach((w, i) => d.setUint32(12 + 4 * i, w >>> 0, true)); return b; };
+    const sec = (id) => { const x = S.find((y) => y.id === id); return raw.subarray(x.at, x.at + 12 + x.size); };
+    const parts = [raw.subarray(0, S.find((x) => x.id === 5).at), field(2, 0, [0, 0, 0, 0]), field(3, 1, [0]), field(4, 1, [0]), sec(5), S.some((x) => x.id === 6) ? sec(6) : field(6, 0, [0xffffffff, DIRT_DEF, 0]), sec(7), field(8, 0, [0]), field(9, 0, [0]), raw.subarray(end.at)];
+    const out = new Uint8Array(parts.reduce((a, x) => a + x.length, 0)); let o = 0; for (const x of parts) { out.set(x, o); o += x.length; }
+    if (new DataView(raw.buffer, raw.byteOffset, raw.byteLength).getUint32(0, true) === raw.length) new DataView(out.buffer).setUint32(0, out.length, true);
+    return out; }
+  /* Record number (bytes 24-25; Save Garage 1.57.1 garage.py, 96e2c4bf): a 16-bit number the game never writes twice in one
+     save. An added car that copied another's number, called with ScooterBrothers, brought a different car, and that car
+     lost its plate. So a record the editor writes keeps its number only when no other record has it. */
+  function uniqueNumber(js, raw, skip = -1) {
+    if (raw.length < 26) return raw; const used = new Set();
+    ((js.block(K.VEH_BLOCK) || {}).$0x74b31be3 || []).forEach((r, i) => { if (i === skip) return; const u = arr(r.$0x08ccb621); if (u.length > 26) used.add((u[24] & 255) | ((u[25] & 255) << 8)); });
+    let n = raw[24] | (raw[25] << 8); if (n && !used.has(n)) return raw;
+    n = n || 1; while (used.has(n)) n = (n % 65535) + 1;
+    const nb = raw.slice(); nb[24] = n & 255; nb[25] = n >> 8; return nb; }
+  const finishRecord = (js, raw, skip, full = true) => uniqueNumber(js, full ? toFullRecord(raw) : raw, skip);
+  /* Serials (StarOcean101 1c5d9a9 and 5d1e92f, PS5-tested 9 Dec 2026): the owned list's serial ($0x851442d9) must be the
+     car's own number. A story Slamvan written with the Rocket Slamvan's preset id as its serial came back as that standout
+     on every load (its tracker, 15 more parts, rust); with a fresh serial it loaded as written. Save Garage found no
+     game-written row using a configuration or preset hash as its serial (0 of 69). So added and swapped cars get a fresh
+     serial, never a standout id, and Fix serials repairs a save written before (moving the tracking entries with it). */
+  function isStandoutId(x) { x >>>= 0; if (!x) return false; if ((BUILDS.presets || {})[hex8(x).slice(2)]) return true; return (BUILDS.specials || []).some((sp) => sp.preset >>> 0 === x); }
+  function allSerials(js) { const used = new Set(); ((js.block(K.PED_BLOCK) || {})[K.PEDS] || []).forEach((p) => { const O = p && p[OWNED]; if (O && O.$0x851442d9) arr(O.$0x851442d9).forEach((x) => used.add(Number(x) >>> 0)); }); return used; }
+  function freshSerial(js, salt) { const used = allSerials(js); let v = joaat(`serial:${salt}`) >>> 0; while (!v || used.has(v) || isStandoutId(v)) v = (v + 0x9e3779b9) >>> 0; return v | 0; }
+  function moveTracking(js, from, to) { let moved = 0; const root = trackingRoot(js); if (!root || !from) return 0;
+    const walk = (o, path) => { if (!o || typeof o !== "object") return; for (const [key, val] of Object.entries(o)) {
+      if (typeof val === "number" && (val | 0) === (from | 0) && val !== 0) { const [k2, a2, z2] = js.span(path.concat(key)); js.replaceSpan(k2, a2, z2, enc.encode(String(val < 0 ? to | 0 : to >>> 0))); moved++; }
+      else if (val && typeof val === "object") walk(val, path.concat(Array.isArray(o) ? Number(key) : key)); } };
+    walk(root.reduce((o, x) => o[x], js.doc()), root); return moved; }
+  function standoutSerials(js) { const out = [];
+    ((js.block(K.PED_BLOCK) || {})[K.PEDS] || []).forEach((p, rec) => { const O = p && p[OWNED]; if (!O || !O.$0x851442d9) return; const pre = arr(O.$0xcba9e511);
+      arr(O.$0x851442d9).forEach((x, i) => { const v = Number(x) >>> 0; if (isStandoutId(v) && (Number(pre[i]) >>> 0) !== v) out.push({ rec, row: i, serial: hex8(v) }); }); });
+    return out; }
+  function fixStandoutSerials(js) { const out = [];
+    for (const b of standoutSerials(js)) { const k = js.codeIndex(K.PED_BLOCK), O = js.block(K.PED_BLOCK)[K.PEDS][b.rec][OWNED], P = [ "CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, b.rec, OWNED, "$0x851442d9" ].concat(O.$0x851442d9.$data ? ["$data"] : []);
+      const t = js.tokens(P), from = Number(t[b.row]) | 0, to = freshSerial(js, `fix:${b.rec}:${b.row}:${b.serial}`);
+      t[b.row] = String(t[b.row].startsWith("-") ? to | 0 : to >>> 0); js.setTokens(P, t); out.push({ ...b, to: hex8(to >>> 0), tracking: moveTracking(js, from, to) }); }
+    return out; }
+  /* Outside cars that share a slotid_vehicle_<n> with another equipped car of the same owner (what this editor wrote before):
+     the game keeps one equipped and unequips the other (StarOcean101 a143530 fixParkingSlots, PS5). Each outside car of an
+     owner gets its own number (0-3, lowest free), equipped, keeping the numbers the game gave. Garage cars aren't touched. */
+  const VSLOT = (n) => joaat(`slotid_vehicle_${n}`) >>> 0, isVSlot = (x) => [0, 1, 2, 3].some((n) => VSLOT(n) === (Number(x) >>> 0));
+  function parkingClashes(js, fix = false) { const log = [], k = js.codeIndex(K.PED_BLOCK);
+    ((js.block(K.PED_BLOCK) || {})[K.PEDS] || []).forEach((p, rec) => { const O = p && p[OWNED]; if (!O || !O[K.OWNER] || !O[K.FLAGS]) return;
+      const P = (c) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, rec, OWNED, c].concat(O[c] && O[c].$data ? ["$data"] : []);
+      let sl, eq; try { sl = js.tokens(P(K.OWNER)); eq = js.tokens(P(K.FLAGS)); } catch (e) { return; } // a record whose list isn't laid out as the player's
+      const who = arr(O.$0xfb1eff6a), spot = arr(O.$0xb4ca9f4d); let changed = false;
+      for (const w of [...new Set(who.map((x) => Number(x) >>> 0))].filter((x) => x)) {
+        const rows = who.map((x, i) => i).filter((i) => (Number(who[i]) >>> 0) === w && !(Number(spot[i]) >>> 0) && isVSlot(sl[i]));
+        const keep = new Set(), redo = [];
+        for (const i of rows) { const s0 = Number(sl[i]) >>> 0; if (eq[i] === "true" && !keep.has(s0)) keep.add(s0); else if (eq[i] === "true") redo.push(i); }
+        for (const i of redo) { let n = 0; while (n < 4 && keep.has(VSLOT(n))) n++; log.push({ rec, row: i, slot: n < 4 ? n : null }); if (!fix) continue;
+          if (n < 4) { keep.add(VSLOT(n)); sl[i] = String(VSLOT(n) | 0); } else eq[i] = "false"; changed = true; } }
+      if (changed) { js.setTokens(P(K.OWNER), sl); js.setTokens(P(K.FLAGS), eq); } });
+    return log; }
   function trackers(js, n) {
     const v = vehicles(js)[n]; if (!v) return null; let words = [];
     try { words = recordParts(rawOf(js, n).raw).filter((p) => TRACKER_WORDS.has(p >>> 0)); } catch (e) {}
@@ -1176,7 +1257,7 @@ const G6 = (() => {
       rows = inv.removeRows(inv.kidsOfGuid(g).filter((r) => !inv.isParent(r) && (TRACKER_ITEMS.has(inv.item(r)) || inv.slot(r) === tslot))); inv.save(); }
     return { kind: t.kind, words: t.words.length, rows }; }
   function buildRecord(spec, model, list, plate, footer, num = 0) {
-    list = list.filter((p) => !TRACKER_WORDS.has(p >>> 0));
+    list = list.filter((p) => !TRACKER_WORDS.has(p >>> 0) && !PLATE_TEXT_WORDS.has(p >>> 0)); // the plate is written below
     const partsLen = 4 * (list.length + 1), b = new Uint8Array(38 + partsLen + 24 + 12 + 8 + 12), dv = new DataView(b.buffer);
     const put = (at, v) => dv.setUint32(at, v >>> 0, true);
     [[8, 10], [12, 1], [16, spec], [20, model], [26, 1], [30, partsLen], [38, list.length]].forEach(([at, v]) => put(at, v));
@@ -1480,7 +1561,7 @@ const G6 = (() => {
     let footer = 0;
     if (nt) { footer = 2; for (let i = list.length - 1; i >= 0; i--) { const u = raw(i); if (isParked(u)) { footer = tail(u); break; } } }
     else if (list.length) footer = tail(raw(list.length - 1));
-    const bytes = buildRecord(L.spec, B.hash, L.parts.filter(keep), plate, footer, recordNumber(id));
+    const bytes = finishRecord(js, buildRecord(L.spec, B.hash, L.parts.filter(keep), plate, footer, recordNumber(id)), -1, !nt); // Neon Tide's records stay as it writes them
     const text = `{"$0x1b60404d":${id},"$0x68c27e33":1,"$0x5405a4f4":${crc32(bytes)},"$0x08ccb621":{"$content":"char_array","$data":[${Array.from(bytes).join(",")}]}}`;
     appendToList(js, ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3"], text);
     const at = js.block(K.VEH_BLOCK).$0x74b31be3.length - 1, v = vehicles(js)[at];
@@ -1654,7 +1735,7 @@ const G6 = (() => {
     while (!id || ids.has(id)) id = (id + 0x9e3779b9) >>> 0;
     if (place !== "outside") { const g = garages(js).find((x) => x.hash === place >>> 0); if (!g || g.box < 0) throw new Error("that garage isn't in this save");
       if (ownedLinks(js).some((o) => o.spot === g.hash)) throw new Error(`${g.name} already has a car in it`); }
-    const bytes0 = Uint8Array.from(atob(T.b), (c) => c.charCodeAt(0)), bytes = withDirt(withoutTrackers(bytes0), 0);
+    const bytes0 = Uint8Array.from(atob(T.b), (c) => c.charCodeAt(0)), bytes = finishRecord(js, withDirt(withoutTrackers(bytes0), 0), -1);
     const text = `{"$0x1b60404d":${id},"$0x68c27e33":${T.k},"$0x5405a4f4":${bytes === bytes0 ? T.u : crc32(bytes)},"$0x08ccb621":{"$content":"char_array","$data":[${Array.from(bytes).join(",")}]}}`;
     appendToList(js, ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3"], text);
     const n = js.block(K.VEH_BLOCK).$0x74b31be3.length - 1, v = vehicles(js)[n];
@@ -1917,6 +1998,7 @@ const G6 = (() => {
     const list = js.block(K.VEH_BLOCK).$0x74b31be3, rec = list[n], old = Uint8Array.from(arr(rec.$0x08ccb621), (x) => x & 255);
     const footer = old.length >= 12 ? new DataView(old.buffer).getUint32(old.length - 8, true) : 0, plate = v.plate.length === 8 ? v.plate : (v.plate.trim() || "VC1  000").padEnd(8, " ");
     let bytes = fromRec ? fromRec.bytes : src === "copy" ? withDirt(withoutTrackers(Uint8Array.from(atob(T.b), (c) => c.charCodeAt(0))), 0) : buildRecord(B.spec, B.hash, B.parts.filter((p) => p >>> 0 !== BUILDS.omit >>> 0), plate, footer, (old.length > 26 && new DataView(old.buffer).getUint16(24, true)) || recordNumber(rec.$0x1b60404d >>> 0));
+    bytes = finishRecord(js, bytes, n);
     const base = ["CodeSaveBlocks", js.codeIndex(K.VEH_BLOCK), K.WRAP, `$${hex8(K.VEH_BLOCK)}`, "$0x74b31be3", n];
     const text = `{"$0x1b60404d":${rec.$0x1b60404d},"$0x68c27e33":1,"$0x5405a4f4":${crc32(bytes)},"$0x08ccb621":{"$content":"char_array","$data":[${Array.from(bytes).join(",")}]}}`;
     let [kk, a, z] = js.span(base); js.replaceSpan(kk, a, z, enc.encode(text));
@@ -1924,11 +2006,12 @@ const G6 = (() => {
     // owned-list row: model item, serial; preset cleared
     const k = js.codeIndex(K.PED_BLOCK), P = (c) => ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, link.rec, OWNED, c, "$data"];
     const oldSerial = Number(js.tokens(P("$0x851442d9"))[link.i]);
-    for (const [c, val] of [[K.ITEM, item], ["$0x851442d9", cfg], ["$0xcba9e511", preset]]) { const t = js.tokens(P(c)); t[link.i] = String(t[link.i].startsWith("-") || val < 0 ? val | 0 : val >>> 0); js.setTokens(P(c), t); }
+    const serial = freshSerial(js, `swap:${v.id}:${mid}:${preset}:${oldSerial}`);
+    for (const [c, val] of [[K.ITEM, item], ["$0x851442d9", serial], ["$0xcba9e511", preset]]) { const t = js.tokens(P(c)); t[link.i] = String(t[link.i].startsWith("-") || val < 0 ? val | 0 : val >>> 0); js.setTokens(P(c), t); }
     // tracking: every SerialNumber pointing at the old car
     let moved = 0; const root = trackingRoot(js);
     if (root) { const walk = (o, path) => { if (!o || typeof o !== "object") return; for (const [key, val] of Object.entries(o)) {
-        if (typeof val === "number" && (val | 0) === (oldSerial | 0) && val !== 0) { const [k2, a2, z2] = js.span(path.concat(key)); js.replaceSpan(k2, a2, z2, enc.encode(String(cfg | 0))); moved++; }
+        if (typeof val === "number" && (val | 0) === (oldSerial | 0) && val !== 0) { const [k2, a2, z2] = js.span(path.concat(key)); js.replaceSpan(k2, a2, z2, enc.encode(String(serial | 0))); moved++; }
         else if (val && typeof val === "object") walk(val, path.concat(Array.isArray(o) ? Number(key) : key)); } };
       const obj = root.reduce((o, x) => o[x], js.doc()); walk(obj, root); }
     if (hadWear) { try { const lk = ownedLinks(js).find((o) => o.id === v.id), kk = js.codeIndex(K.PED_BLOCK);
@@ -2853,9 +2936,58 @@ const G6 = (() => {
   const LV_REC = { lucia: "$0x149f1b42", jason: "$0x6e3c5198" };
   /* Strength (Save Garage 1.49.0 levels.py, NotHGM, GPL-3.0): Jason's stops at 3 (level 4 on the page). A 4 written by an
      editor left him stuck at level 5 with low muscle and gym bugs (Discord, Jonaaa20); no game save shows Jason at 4,
-     while Lucia's 4 is written by the story. $0x98a91935 is strength progress in quarter levels: level = floor(value / 4)
-     in every game-written record, so a strength change outside it writes 4 x the level. */
-  const STR_PROG = "$0x98a91935";
+     while Lucia's 4 is written by the story.
+     The body (Save Garage 1.52-1.57 levels.py THE BODY, THE LOOK, TOP OF THE SCALE; StarOcean101 d72ae39): $0x98a91935
+     is the body value, 4 x strength + weight (weight 0 to 3), the stats page's Body Shape, in 197 of 210 game-written
+     records. It used to be read here as strength progress, and a strength edit wrote 4 x the level, dropping the weight;
+     players then couldn't gain or lose muscle or fat (PS5 reports to Save Garage), since the game only moves the body
+     value when a level moves. PlayerCharacter's attribute slots 29 (muscle look) and 14 (BodyWeight) follow it in every
+     game-written save. At the top strength (Lucia 4, Jason 3) every game-written record has weight 0, and a top strength
+     written beside a higher weight left the body stuck at low muscle (Save Garage 1.57.0, Discord, 10 Dec). A level change
+     also sets that attribute's sessions counter to 0, as the game does at a level-up ($0x9e5680ec strength, $0x62d12a89
+     cardio). So every strength write here writes the body, both slots, and weight 0 at the top. */
+  const STR_PROG = "$0x98a91935", WEIGHT = ["$0x1f03ac22", "$0x08afad69"], METER = { muscle: "$0x9e5680ec", cardio: "$0x62d12a89" };
+  const MUSCLE_LOOK = { lucia: [40, 60, 80, 90, 100], jason: [40, 60, 80, 100] }, WEIGHT_LOOK = [40, 60, 80, 100], STR_TOP = { lucia: 4, jason: 3 };
+  const pcEntry = (js, who) => { const pc = js.block(0x22a87829); return ((pc && pc.$0xdad204f6) || []).findIndex((x) => x.$0xacec22be && parseInt(x.$0xacec22be.$data, 16) >>> 0 === joaat(who) >>> 0); };
+  /* The body as the save holds it and as it should be: { strength, weight, body, want, wantWeight, slots, look, ok }, or
+     null when the save has no body value. */
+  function bodyState(js, who) {
+    const pp = physPath(js); if (!pp) return null; const rec = getAt(js.doc(), pp.concat(LV_REC[who])); if (!rec || rec[STR_PROG] == null) return null;
+    const s = Number(rec[LV.muscle[0]]), w = rec[WEIGHT[0]] == null ? null : Number(rec[WEIGHT[0]]), body = Number(rec[STR_PROG]), top = STR_TOP[who];
+    const wantWeight = w == null ? null : s >= top ? 0 : Math.min(Math.max(w, 0), 3), want = 4 * Math.min(Math.max(s, 0), top) + (wantWeight || 0);
+    const i = pcEntry(js, who), a = i < 0 ? [] : arr(js.block(0x22a87829).$0xdad204f6[i].$0x749dbb9e);
+    const slots = a.length > 29 && Number.isInteger(Number(a[29])) && Number.isInteger(Number(a[14])) ? [Number(a[29]), Number(a[14])] : null;
+    const look = [MUSCLE_LOOK[who][Math.floor(want / 4)], WEIGHT_LOOK[want % 4]];
+    return { strength: s, weight: w, body, want, wantWeight, slots, look, ok: body === want && w === wantWeight && (!slots || (slots[0] === look[0] && slots[1] === look[1])) };
+  }
+  /* The weight level, its points, and the weight stats (currentlevel = numlevelups - numleveldowns: a lower level adds to the downs). */
+  function setWeight(js, who, v) {
+    const base = physPath(js).concat(LV_REC[who]), old = Number(js.text(base.concat(WEIGHT[0]))); if (old === v) return;
+    let [kk, a, z] = js.span(base.concat(WEIGHT[0])); js.replaceSpan(kk, a, z, enc.encode(String(v)));
+    try { [kk, a, z] = js.span(base.concat(WEIGHT[1])); js.replaceSpan(kk, a, z, enc.encode("0")); } catch (e) {}
+    const se = new StatEdit(js), o = "char" + who;
+    if (se.has("currentlevel", "weight", o)) se.put("currentlevel", "weight", o, v);
+    if (v < old && se.has("numleveldowns", "weight", o)) se.put("numleveldowns", "weight", o, se.get("numleveldowns", "weight", o, 0) + (old - v));
+    if (v > old && se.has("numlevelups", "weight", o)) se.put("numlevelups", "weight", o, se.get("numlevelups", "weight", o, 0) + (v - old));
+    se.commit();
+  }
+  /* Puts the body in step with the strength and weight levels: weight 0 at the top strength, the body value, slots 29/14. */
+  function writeBody(js, who) {
+    let b = bodyState(js, who); if (!b) return false;
+    if (b.weight != null && b.weight !== b.wantWeight) { setWeight(js, who, b.wantWeight); b = bodyState(js, who); }
+    const base = physPath(js).concat(LV_REC[who]);
+    if (b.body !== b.want) { const [kk, a, z] = js.span(base.concat(STR_PROG)); js.replaceSpan(kk, a, z, enc.encode(String(b.want))); }
+    if (b.slots && (b.slots[0] !== b.look[0] || b.slots[1] !== b.look[1])) {
+      const k = js.codeIndex(0x22a87829), i = pcEntry(js, who), P = ["CodeSaveBlocks", k, K.WRAP, "$0x22a87829", "$0xdad204f6", i, "$0x749dbb9e", "$data"], toks = js.tokens(P);
+      toks[29] = String(b.look[0]); toks[14] = String(b.look[1]); js.setTokens(P, toks); }
+    return true;
+  }
+  /* Repair body: a save edited before this (or by another editor) back in step. Jason's strength past 3 goes to 3. */
+  function repairBody(js, who) {
+    const b = bodyState(js, who); if (!b) throw new Error("this save holds no body value"); if (b.ok) return false;
+    if (who === "jason" && b.strength > 3) setLevel(js, "jason", "muscle", 3); else writeBody(js, who);
+    return true;
+  }
   function physPath(js) { const i = js.doc().ScriptSaveBlocks.findIndex((b) => b.$0x24d043f2 && b.$0x24d043f2.$0x46f14889); return i < 0 ? null : ["ScriptSaveBlocks", i, "$0x24d043f2", "$0x46f14889", "$0x45a134ec"]; }
   function characters(js) {
     const se = new StatEdit(js), pc = js.block(0x22a87829), ents = (pc && pc.$0xdad204f6) || [], pp = physPath(js);
@@ -2866,7 +2998,7 @@ const G6 = (() => {
       const levels = Object.entries(LV).map(([k, [lk, , max, l]]) => ({ key: k, label: l, value: rec ? rec[lk] : null, max: lvMax(who, k), ok: !!rec && se.has("currentlevel", k, "char" + who) }));
       const prog = rec ? Number(rec[STR_PROG]) : null, sv = rec ? Number(rec[LV.muscle[0]]) : null, sp = rec ? Number(rec[LV.muscle[1]]) : null;
       const strengthBroken = who === "jason" && !!rec && (sv > 3 || Number(se.get("currentlevel", "muscle", "charjason", 0)) > 3 || (prog >= 16));
-      return { key: who, label, caps, levels, strengthBroken };
+      return { key: who, label, caps, levels, strengthBroken, body: bodyState(js, who) };
     });
   }
   function setCapacity(js, who, q, v) {
@@ -2892,13 +3024,13 @@ const G6 = (() => {
     if (old !== v) {
       let [kk, s, z] = js.span(base.concat(lk)); js.replaceSpan(kk, s, z, enc.encode(String(v)));
       [kk, s, z] = js.span(base.concat(pk)); js.replaceSpan(kk, s, z, enc.encode("0"));
+      if (METER[key]) try { [kk, s, z] = js.span(base.concat(METER[key])); js.replaceSpan(kk, s, z, enc.encode("0")); } catch (e) { /* no sessions counter in this save */ }
     }
-    // strength progress, in quarter levels: the level is floor(value / 4) in game-written saves, so keep it inside the level
-    if (key === "muscle") { try { const pr = Number(js.text(base.concat("$0x98a91935"))); if (Math.floor(pr / 4) !== v) { const [kk, s, z] = js.span(base.concat("$0x98a91935")); js.replaceSpan(kk, s, z, enc.encode(String(4 * v))); } } catch (e) { /* no progress field in this save */ } }
     const se = new StatEdit(js), o = "char" + who;
     se.put("currentlevel", key, o, v);
     if (key !== "muscle" && se.has("numlevelups", key, o)) se.put("numlevelups", key, o, v + se.get("numleveldowns", key, o, 0));
     se.commit();
+    if (key === "muscle") writeBody(js, who); // the body value, both look slots, weight 0 at the top (above)
   }
   /* Repair: Jason's strength above 3 (either copy) or progress past level 3 goes back to the consistent level 3 state,
      the same write as choosing level 3 (Save Garage's repair()). */
@@ -3295,7 +3427,7 @@ const G6 = (() => {
     if (wr < 0) throw new Error("wardrobe row not found");
     const pidx = v.parentIndex(v.guid(wr)), have = new Set(cols[2].map((x) => Number(x) >>> 0));
     const want = garmentsWanted(js, who, have, group, withStory);
-    if (v.itemCount() + want.length > itemCap()) throw new Error(`that's ${want.length} garments, more than this inventory has room for (${ITEM_CAP.toLocaleString("en-US")} items, the most loaded on a PS5 so far); add one group at a time`);
+    if (v.itemCount() + want.length > itemCap()) throw new Error(`that's ${want.length} garments, more than this inventory has room for (${ITEM_CAP.toLocaleString("en-US")} items: 300 past the 5,492 a game-written save held); add one group at a time`);
     for (const g of want) {
       const row = cols[0].length;
       [v.freshGuid(), pidx, g[0] >>> 0, g[1] >>> 0, 1, 0, "false"].forEach((x, i) => cols[i].push(String(x)));
@@ -3531,6 +3663,7 @@ const G6 = (() => {
     js.setTokens(path, toks);
     const crcPath = path.slice(0, -2).concat("$0x5405a4f4"), cur = js.block(K.VEH_BLOCK).$0x74b31be3[n].$0x5405a4f4;
     if (cur !== undefined) { const c = crc32(raw); const [kk, a, z] = js.span(crcPath); js.replaceSpan(kk, a, z, enc.encode(String(cur < 0 ? c | 0 : c))); }
+    const nb = withoutPlateWords(raw); if (nb !== raw) writeRecord(js, n, nb); // the game would show the word's plate instead (above)
     return old;
   }
   function plateReverts(p) { return typeof p === "string" && p.length === 8 && p[7] === " "; }
@@ -3922,7 +4055,7 @@ const G6 = (() => {
     return { entries: out, done, skipped };
   }
 
-  return { NICK, policeLook, vehicleDirt, washVehicle, washAll, dirtSummary, collab1010, give1010, itemClash, addSafe, nickname, setNickname, ganadoState, restoreGanado, removeVehicle, setVehicleNames, realName, nameVehicles, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, PC, pcFolder, pcManifest, pcHeaderFile, asavHeader, sealAsav, retargetAsav, chivesAsav, replaceChivesAsav, pcContainers, detectPlatform, pcLayout, openPc, pcExport, sfoSet, ps5FromTemplate, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; }, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment,
+  return { NICK, policeLook, vehicleDirt, washVehicle, washAll, dirtSummary, collab1010, give1010, itemClash, addSafe, nickname, setNickname, ganadoState, restoreGanado, removeVehicle, setVehicleNames, realName, nameVehicles, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, bodyState, repairBody, toFullRecord, uniqueNumber, isStandoutId, standoutSerials, fixStandoutSerials, parkingClashes, PLATE_TEXT_WORDS, PC, pcFolder, pcManifest, pcHeaderFile, asavHeader, sealAsav, retargetAsav, chivesAsav, replaceChivesAsav, pcContainers, detectPlatform, pcLayout, openPc, pcExport, sfoSet, ps5FromTemplate, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; }, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment,
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle: noTrackersAfter(importVehicle), canRegister, addVehicle: noTrackersAfter(addVehicle), addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle: noTrackersAfter(replaceVehicle, (n, a) => n === a[0]), vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
