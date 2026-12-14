@@ -314,7 +314,8 @@ dialog.modal::backdrop{background:rgba(0,0,0,.45)}
 .dlopt input{margin:3px 0 0;accent-color:var(--accent)}
 .dlopt b{display:block}.dlopt small{display:block;color:var(--muted,inherit);opacity:.8;font-size:12px;line-height:1.35;margin-top:2px}
 .dlsub{border-top:1px solid var(--line);padding:10px 0 2px;margin-top:4px}
-.dlsub[hidden]{display:none}
+.dlsub[hidden],#dlwhere[hidden],#dlwherehint[hidden],#dlemuwrap[hidden],#dlemuhint[hidden]{display:none}
+#dlwhere{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-weight:600}
 .dlsub label.field{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-weight:600}
 .dlsub select{flex:1 1 220px;min-width:0}
 .dlsub .hint{margin:8px 0 0}
@@ -898,7 +899,7 @@ dialog.modal::backdrop{background:rgba(8,4,24,.62)}
 <label class="dlopt"><input type="radio" name="dlfor" value="pc"><span><b>PC</b><small>A VIctory-style save for an emulator</small></span></label>
 <label class="dlopt"><input type="radio" name="dlfor" value="both"><span><b>Both</b><small>A PS5 zip and a PC zip</small></span></label>
 </div>
-<div class="dlsub" id="dlpc"><label class="field">PC emulator <select id="dlemu"><option value="victory">VIctory (F1 › Import save)</option><option value="mandy">Mandy (Leonida launcher › Saves › Restore)</option><option value="larpcity">LarpCity (copy into its data folder)</option><option value="direct">VODKA, MiniXS and other larp builds (copy into the data folder)</option></select></label><p class="hint" id="dlemuhint"></p></div>
+<div class="dlsub" id="dlpc"><div id="dlwhere" class="field" style="margin-bottom:8px">Save to <span class="segs" role="group" aria-label="Where the PC save goes"><button type="button" class="seg" data-dlwhere="folder">The opened folder</button><button type="button" class="seg" data-dlwhere="zip">A zip</button></span></div><p class="hint" id="dlwherehint" style="margin:0 0 8px"></p><label class="field" id="dlemuwrap">PC emulator <select id="dlemu"><option value="victory">VIctory (F1 › Import save)</option><option value="mandy">Mandy (Leonida launcher › Saves › Restore)</option><option value="larpcity">LarpCity (copy into its data folder)</option><option value="direct">VODKA, MiniXS and other larp builds (copy into the data folder)</option></select></label><p class="hint" id="dlemuhint"></p></div>
 <div class="dlsub" id="dlps5"><p class="hint" style="margin:0">A PS5 save holds files only your PS5 account can make, so a PC save is written into your own decrypted PS5 save (the zip Garlic Saves gave you). Each slot your PS5 save has is replaced; slots it doesn't have are skipped.</p><div class="dltpl"><label class="btn small" for="dltpl" tabindex="0">Choose your PS5 save zip</label><input type="file" id="dltpl" accept=".zip,application/zip" hidden><span id="dltplname" class="dim">None chosen</span></div></div>
 <div class="dlsub" id="dlboth"><label class="field">Both as <span class="segs" role="group" aria-label="Both as"><button type="button" class="seg" data-dlpack="two">Two zips</button><button type="button" class="seg" data-dlpack="one">One zip holding both</button></span></label></div>
 <p class="hint" style="margin-top:10px">Edited saves get today's date, so the game's load menu lists them first.</p>
@@ -1033,9 +1034,26 @@ async function openPcEntries(raw, fromFolder) {
   } finally { busy(false); }
 }
 /* What was dropped: the files, or every file inside a dropped folder with its path (a PC save folder, an unzipped PS5 save). */
+/* Every file in a folder handle, with its path from the folder (the folder's own name first, as a picked folder gives). */
+async function filesOfHandle(h) {
+  const out = [], walk = async (d, pre) => { for await (const [name, k] of d.entries()) {
+    if (k.kind === "file") { const f = await k.getFile(); out.push({ name, path: `${pre}${name}`, data: new Uint8Array(await f.arrayBuffer()) }); }
+    else await walk(k, `${pre}${name}/`); } };
+  await walk(h, `${h.name}/`); return out;
+}
+/* A save folder opened so the edits can be written back into it (Chrome and Edge): the folder picker with write access;
+   elsewhere the plain folder picker, read-only. */
+async function openFolder() {
+  if (!window.showDirectoryPicker) { $("#folder").click(); return; }
+  let h; try { h = await window.showDirectoryPicker({ id: "g6saves", mode: "readwrite" }); } catch (e) { if (e && e.name !== "AbortError") note(e.message, "bad"); return; }
+  note("Reading…"); try { const files = await filesOfHandle(h); files.dir = h; await load(files); } catch (e) { note(e.message, "bad"); }
+}
 async function droppedFiles(dt) {
+  // a dropped folder's handle (Chrome, Edge) must be asked for now, while the drop event lasts
+  const hp = [...(dt.items || [])].map((i) => (i.kind === "file" && i.getAsFileSystemHandle ? i.getAsFileSystemHandle() : null));
   const items = [...(dt.items || [])].map((i) => (i.webkitGetAsEntry ? i.webkitGetAsEntry() : null)).filter(Boolean);
   if (!items.some((x) => x.isDirectory)) return [...dt.files];
+  if (items.length === 1 && hp[0]) { try { const h = await hp[0]; if (h && h.kind === "directory") { const files = await filesOfHandle(h); files.dir = h; return files; } } catch (e) { /* read it the other way */ } }
   const out = [];
   const walk = async (en, pre) => {
     if (en.isFile) { const f = await new Promise((r, j) => en.file(r, j)); out.push({ name: en.name, path: pre + en.name, data: new Uint8Array(await f.arrayBuffer()) }); return; }
@@ -1072,7 +1090,7 @@ async function load(files) {
     if (URL.revokeObjectURL) Object.values(S.icons || {}).forEach((u) => URL.revokeObjectURL(u));
     S.icons = {};
     if (URL.createObjectURL) entries.forEach((e) => { if (/icon0\.png$/i.test(e.name)) S.icons[folder(e.name)] = URL.createObjectURL(new Blob([e.data], { type: "image/png" })); });
-    Object.assign(S, { entries, platform: platform || "ps5", pc, zip: zip || folderName || (list.length > 1 ? `${list.length} loose files` : list[0].name), work: {}, log: [], rec: 0, preview: null, hits: [], plates: {}, savedAt: null, savedRev: undefined });
+    Object.assign(S, { entries, platform: platform || "ps5", pc, dir: (pc && files.dir) || null, wrote: null, zip: zip || folderName || (list.length > 1 ? `${list.length} loose files` : list[0].name), work: {}, log: [], rec: 0, preview: null, hits: [], plates: {}, savedAt: null, savedRev: undefined });
     const js = entries.filter((e) => e.kind === "jsav");
     // With more than one save, nothing is edited until the user picks one; the autosave is never picked for them.
     const slots = js.filter((e) => !isAuto(e.name));
@@ -2211,8 +2229,9 @@ function pFiles() {
   const card = saveCard;
   const mine = S.log.filter((l) => l.file === S.file && l.fn), others = saves.filter((e) => e.kind === "jsav" && e.name !== S.file && (!isAuto(e.name) || DANGER()));
   const copy = mine.length && others.length ? `<section class="card"><h3>Copy edits</h3><div class="hint desc"><p>Repeats the ${mine.length} change${mine.length === 1 ? "" : "s"} you made to ${esc(short(S.file))} on the other save${others.length === 1 ? "" : "s"} in this zip (${others.map((e) => esc(short(e.name))).join(", ")}), in the same order.</p><p class="foot">A change that doesn't fit a save is skipped and noted in the change log. Changes that pick a car or row by position can land on a different one: check the result.</p></div>${others.some((e) => isAuto(e.name)) ? '<label class="check" style="margin:0 0 10px"><input type="checkbox" id="copyauto"> Also change the autosave (memory.dat). Off by default: an oversized or edited autosave is a known cause of crashes.</label>' : ""}<button class="btn primary" type="button" data-act="copyedits">Copy ${mine.length} change${mine.length === 1 ? "" : "s"}</button></section>` : "";
+  const W = S.wrote ? `<section class="card"><h3>Written into the opened folder</h3><div class="hint desc"><p>At ${S.wrote.at.toLocaleTimeString([], { timeStyle: "short" })}: ${S.wrote.slots.map((x) => esc(x.e.pc.name)).join(", ")} (0, 1 and manifest) in "${esc(S.dir.name)}".</p></div><div class="row"><button class="btn small" type="button" data-act="unwrite">Put the original files back</button></div></section>` : "";
   const chk = !S.file ? `<section class="card"><h3>Pick the save to edit</h3><p class="hint">Choose the slot you play on below; every change goes into that slot only.</p></section>` : `<section class="card"><h3>Save check</h3><div class="hint desc"><p>Looks for things seen crashing or misbehaving on a PS5:</p><ul><li>broken car records</li><li>a damaged stats table</li><li>an oversized autosave slot</li><li>IDs shared between Jason and Lucia</li><li>and more</li></ul><p class="foot">Runs automatically before you download your edited save.</p></div><div class="row"><button class="btn" type="button" data-act="runcheck">Check ${esc(short(S.file || ""))}</button></div>${S.checkOut ? findingsHtml(S.checkOut) : ""}</section>`;
-  return `<div class="split right"><div class="sidecol">${chk}${copy}</div><div class="maincol"><section class="card"><h3>Saves in this zip</h3>${saves.length ? `${saveTable(saves)}<p class="hint" style="margin-top:8px">${S.platform === "pc" ? `Opened as a ${esc(platformLabel())}: each story save is listed under the name its PS5 file has. The download keeps every save; only the ones you change are different, and it asks whether to save for PS5, PC or both.` : "The download keeps every save; only the ones you change are different. If the account isn't yours, Resign the encrypted result in Garlic before loading it."}</p>` : ""}
+  return `<div class="split right"><div class="sidecol">${W}${chk}${copy}</div><div class="maincol"><section class="card"><h3>Saves in this zip</h3>${saves.length ? `${saveTable(saves)}<p class="hint" style="margin-top:8px">${S.platform === "pc" ? `Opened as a ${esc(platformLabel())}: each story save is listed under the name its PS5 file has. The download keeps every save; only the ones you change are different, and it asks whether to save for PS5, PC or both.` : "The download keeps every save; only the ones you change are different. If the account isn't yours, Resign the encrypted result in Garlic before loading it."}</p>` : ""}
 <details style="margin-top:14px"><summary>All files</summary><div class="scroll"><table><thead><tr><th>File</th><th class="num">Size</th><th>What it is</th><th>Edited</th></tr></thead><tbody>${S.entries.map((e) => `<tr><td class="mono">${esc(e.name)}</td><td class="num">${e.data.length.toLocaleString()}</td><td>${kinds[e.kind] || ""}</td><td>${S.work[e.name] && S.work[e.name].dirty ? '<span class="chip t">yes</span>' : ""}</td></tr>`).join("")}</tbody></table></div></details><p class="hint" style="margin-top:14px">Credits and licenses are in the Credits section.</p></section></div></div>`;
 }
 function pCredits() {
@@ -2413,24 +2432,31 @@ function askFormat() {
     const pick = prefGet(`g6.dlfor.${S.platform}`, pcSrc ? "pc" : "ps5"), radios = [...d.querySelectorAll('input[name="dlfor"]')];
     radios.forEach((r) => { r.checked = r.value === pick; });
     $("#dlemu").value = pcSrc ? S.pc.layout : prefGet("g6.dlemu", "victory");
-    let pack = prefGet("g6.dlpack", "two");
+    let pack = prefGet("g6.dlpack", "two"), where = S.dir ? prefGet("g6.dlwhere", "folder") : "zip";
     const sync = () => {
       const f = (radios.find((r) => r.checked) || {}).value, emu = $("#dlemu").value;
       $("#dlpc").hidden = f === "ps5"; $("#dlps5").hidden = !(pcSrc && f !== "pc"); $("#dlboth").hidden = f !== "both";
+      $("#dlwhere").hidden = $("#dlwherehint").hidden = !S.dir; $("#dlemuwrap").hidden = $("#dlemuhint").hidden = !!S.dir && where === "folder";
+      d.querySelectorAll("[data-dlwhere]").forEach((b) => b.classList.toggle("on", b.dataset.dlwhere === where));
+      if (S.dir) $("#dlwherehint").textContent = where === "folder" ? `Only the saves you changed: their 0, 1 and manifest are written over the files in "${S.dir.name}", where they were opened from. Close the game first. Until you open another save, the Files tab can put the original files back.` : "A zip with every save, to copy in yourself.";
       $("#dlemuhint").textContent = EMUHINT[emu] + (pcSrc && S.pc.keep.length && (emu === "victory" || emu === "mandy") ? " Your profile from the opened save goes in too." : "");
       d.querySelectorAll("[data-dlpack]").forEach((b) => b.classList.toggle("on", b.dataset.dlpack === pack));
       $("#dltplname").textContent = S.ps5tpl ? S.ps5tpl.name : S.ps5tplErr || "None chosen";
       $("#dlgo").disabled = !$("#dlps5").hidden && !S.ps5tpl;
     };
     radios.forEach((r) => { r.onchange = sync; }); $("#dlemu").onchange = sync;
+    d.querySelectorAll("[data-dlwhere]").forEach((b) => { b.onclick = () => { where = b.dataset.dlwhere; sync(); }; });
     d.querySelectorAll("[data-dlpack]").forEach((b) => { b.onclick = () => { pack = b.dataset.dlpack; sync(); }; });
     $("#dltpl").onchange = (ev) => { const f = ev.target.files[0]; ev.target.value = ""; if (f) pickTemplate(f); };
     dlSync = sync;
     const done = (v) => { d.close(); $("#dlgo").onclick = $("#dlcancel").onclick = d.oncancel = null; res(v); };
     $("#dlcancel").onclick = () => done(null); d.oncancel = () => done(null);
-    $("#dlgo").onclick = () => { const f = radios.find((r) => r.checked).value, emu = $("#dlemu").value;
-      prefSet(`g6.dlfor.${S.platform}`, f); prefSet("g6.dlpack", pack); if (!pcSrc) prefSet("g6.dlemu", emu);
-      done({ ps5: f !== "pc", pc: f !== "ps5", emu, pack, tpl: S.ps5tpl }); };
+    $("#dlgo").onclick = () => { const f = radios.find((r) => r.checked).value, emu = $("#dlemu").value, inPlace = !!S.dir && where === "folder" && f !== "ps5";
+      prefSet(`g6.dlfor.${S.platform}`, f); prefSet("g6.dlpack", pack); if (!pcSrc) prefSet("g6.dlemu", emu); if (S.dir) prefSet("g6.dlwhere", where);
+      const go = () => done({ ps5: f !== "pc", pc: f !== "ps5", emu, pack, tpl: S.ps5tpl, inPlace });
+      // writing needs the folder's permission, asked while this click lasts (a dropped folder hasn't been granted it yet)
+      if (inPlace) S.dir.requestPermission({ mode: "readwrite" }).then((st) => { if (st === "granted") go(); else { $("#dlwherehint").textContent = "The browser wasn't allowed to write to that folder. Allow it, or choose A zip."; } }, (e) => { $("#dlwherehint").textContent = `Can't write to that folder: ${e.message}`; });
+      else go(); };
     sync(); d.showModal();
   });
 }
@@ -2468,6 +2494,37 @@ async function ps5FromPc(out, tpl) {
     return G6.ps5FromTemplate(tpl.entries, slots);
   } finally { busy(false); }
 }
+/* The edited PC saves written back where they were opened from: for each slot whose save changed, its 0, 1 and manifest
+   in the same version folder, over the files there (the emulator loads that folder as before). What they replace is
+   kept for this session, so putOriginalsBack can restore it. */
+const dirOf = async (root, rel) => { let d = root; for (const seg of rel.split("/").slice(1)) d = await d.getDirectoryHandle(seg); return d; };
+async function writeToFile(d, name, data) { const w = await (await d.getFileHandle(name, { create: true })).createWritable(); await w.write(data); await w.close(); }
+async function writeInPlace(out) {
+  const keys = await saveKeys(), jobs = [];
+  busy("Writing the edited saves…");
+  try {
+    for (const o of out) { const e = S.entries.find((x) => x.name === o.name); if (!e || !e.pc || sameBytes(o.data, e.pc.jsav)) continue;
+      if (!e.pc.dir) throw new Error(`${e.pc.name} wasn't opened from a slot folder, so there's no place to write it back: choose A zip`);
+      const f0 = await G6.sealAsav(keys, e.pc.asav, o.data); jobs.push({ e, jsav: o.data, f0, files: { 0: f0, 1: G6.pcHeaderFile(f0), manifest: G6.pcManifest(e.pc.name) } }); }
+    if (!jobs.length) throw new Error("None of the saves has changes to write.");
+    const undo = [], done = [];
+    for (const j of jobs) {
+      const d = await dirOf(S.dir, j.e.pc.dir), before = { ...j.e.pc };
+      for (const [name, data] of Object.entries(j.files)) { let old = null; try { old = new Uint8Array(await (await (await d.getFileHandle(name)).getFile()).arrayBuffer()); } catch (e) {}
+        undo.push({ dir: j.e.pc.dir, name, data: old }); await writeToFile(d, name, data); }
+      Object.assign(j.e.pc, { jsav: j.jsav, asav: j.f0, time: G6.asavHeader(j.f0).time }); done.push({ e: j.e, before });
+    }
+    S.wrote = { at: new Date(), undo, slots: done }; return done.map((x) => x.e.pc.name);
+  } finally { busy(false); }
+}
+async function putOriginalsBack() {
+  const W = S.wrote; if (!W || !S.dir) return;
+  try { busy("Putting the original files back…");
+    for (const u of W.undo) { const d = await dirOf(S.dir, u.dir); if (u.data) await writeToFile(d, u.name, u.data); else await d.removeEntry(u.name).catch(() => {}); }
+    for (const x of W.slots) Object.assign(x.e.pc, x.before);
+    S.wrote = null; S.savedRev = undefined; busy(false); bar(); render(); note(`Put the original files back in "${S.dir.name}". Your edits are still here; download again to write them.`, "good");
+  } catch (e) { busy(false); note(`Couldn't put the originals back: ${e.message}`, "bad"); }
+}
 async function saveBlob(fname, blob) {
   if (dl) { await dl.save({ filename: fname, data: blob }); return true; }
   if (inClaude) return false;
@@ -2500,15 +2557,18 @@ async function download() {
       }
       next.push("PS5: Garlic's Encrypt, then put it on the PS5");
     }
-    if (want.pc) { zips.push({ name: `${base}-PC-${PCNAME[want.emu].replace(/\s+/g, "")}.zip`, entries: await pcFiles(out, want.emu) }); next.push(`PC: ${EMUHINT[want.emu].split(". ")[0].replace(/\.$/, "")}`); }
-    note("Building zip…");
+    let wrote = null;
+    if (want.pc && want.inPlace) { wrote = await writeInPlace(out); next.push(`PC: start the game and load ${wrote.length === 1 ? "it" : "them"}`); }
+    else if (want.pc) { zips.push({ name: `${base}-PC-${PCNAME[want.emu].replace(/\s+/g, "")}.zip`, entries: await pcFiles(out, want.emu) }); next.push(`PC: ${EMUHINT[want.emu].split(". ")[0].replace(/\.$/, "")}`); }
+    if (zips.length) note("Building zip…");
     for (const z of zips) z.data = await G6.writeZip(z.entries, true);
     const files = want.ps5 && want.pc && want.pack === "one" ? [{ name: `${base}-PS5-and-PC.zip`, data: await G6.writeZip(zips.map((z) => ({ name: z.name, data: z.data })), false) }] : zips;
     const saved = [];
     try { for (const f of files) { if (saved.length) await new Promise((r) => setTimeout(r, 900)); if (!(await saveBlob(f.name, new Blob([f.data], { type: "application/zip" })))) break; saved.push(f.name); } }
     catch (e) { if (!saved.length) throw e; warn.push(`${files[saved.length].name} wasn't saved (${(e && e.message) || "cancelled"}).`); }
+    if (wrote) saved.unshift(`${wrote.join(", ")} into "${S.dir.name}" (0, 1 and manifest)`);
     if (!saved.length) return;
-    const all = saved.length === files.length && !left.length;
+    const all = saved.length === files.length + (wrote ? 1 : 0) && !left.length;
     if (all) { savedFlash(); S.savedAt = S.log[S.log.length - 1] || null; S.savedRev = S.rev || 0; bar(); }
     if (left.length) warn.push(`Your edits to ${left.join(", ")} aren't in any download, so they still count as unsaved.`);
     const two = saved.length > 1 && !dl ? " If your browser asks, allow this page to download more than one file." : "";
@@ -2556,7 +2616,8 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "fixstrength") { edit(S.file, (js) => (G6.repairJasonStrength(js) ? "Jason's strength repaired: level 3, progress 12" : "Jason's strength was already fine")); }
   else if (t.dataset.act === "relforce") { const lv = Number($("#relforce").value); if (!confirm(`Set the relationship to level ${lv + 1} (${REL_LEVELS[lv]}), score 100? The story's lock stays on.\n\nTested on the PC build; not yet on a PS5. You can undo this from Changes.`)) return;
     edit(S.file, (js) => { const r = G6.forceRelationship(js, lv, 100); return `Relationship: level ${Number(r.before.relLevel) + 1} → ${lv + 1} (${REL_LEVELS[lv]}), score ${r.before.relationship} → 100`; }); }
-  else if (t.dataset.act === "openfolder") { $("#folder").click(); }
+  else if (t.dataset.act === "openfolder") { openFolder(); }
+  else if (t.dataset.act === "unwrite") { putOriginalsBack(); }
   else if (t.dataset.act === "relmax") { edit(S.file, (js) => { const lv = G6.relationshipLevel(js); G6.setRelationship(js, 100, true); return `Relationship → 100 (4/4), past the story's cap, as Garlic Saves' edit does${lv !== null && lv < 3 ? ", and level " + lv + " → 3 (Hot Together)" : ""}`; }); }
   else if (t.dataset.act === "unlockvariants") { edit(S.file, (js) => { const r = G6.unlockVariants(js); return `Weapon variants: ${r.rows} added to Jason and Lucia's guns, ${r.listed} marked unlocked in the Progress menu, ${r.equippable} made equippable${r.stats ? `, ${r.stats} more counted on the Stats screen` : ""}`; }); }
   else if (t.dataset.act === "streetart") { edit(S.file, (js) => { const r = G6.completeStreetArt(js); return `AHOL street art: ${r.found} spots marked found${r.category ? ", map category completed" : ""}`; }); }

@@ -3984,7 +3984,8 @@ const G6 = (() => {
       if (!h || h.version !== 2) { notes.push(`${c.name}: not a PC save (header version ${h ? h.version : "?"}), skipped`); lost.push(c.name); continue; }
       if (h.slot !== c.name) { notes.push(`${c.name}: the save inside says it is ${h.slot}, skipped`); lost.push(c.name); continue; }
       let jsav; try { jsav = await openAsav(keys, c.files["0"].slice(0, h.stored)); } catch (err) { notes.push(`${c.name}: couldn't be opened (${err.message}), skipped`); lost.push(c.name); continue; }
-      const s = { name: c.name, jsav, asav: c.files["0"].slice(0, h.stored), title: h.title, time: h.time, list: h.list, version: c.version }, old = by.get(c.name);
+      // dir: where its files are, relative to what was opened (the version folder), so an edit can be written back there
+      const s = { name: c.name, jsav, asav: c.files["0"].slice(0, h.stored), title: h.title, time: h.time, list: h.list, version: c.version, dir: c.prefix ? `${c.prefix}${c.folder}/v${c.version}` : null }, old = by.get(c.name);
       if (old) notes.push(`${c.name} was found twice; the newer save is used`);
       if (!old || s.time > old.time) by.set(c.name, s);
     }
