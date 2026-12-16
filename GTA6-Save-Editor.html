@@ -4232,6 +4232,8 @@ const G6 = (() => {
   GUN_DATA.labels.weaponspec_thrown_molotov_default = "Molotov";
   GUN_UNSEEN.add("weaponspec_thrown_molotov_default");
   for (const who of ["jason", "lucia"]) if (!GUN_DATA[who].includes("weaponspec_thrown_molotov_default")) GUN_DATA[who].push("weaponspec_thrown_molotov_default");
+  // Every thrown weapon for both characters (15 Dec 2026): Jason's list had no grenade or sticky bomb, so they were never added for him.
+  for (const t of Object.keys(GUN_DATA.thrown)) for (const who of ["jason", "lucia"]) if (!GUN_DATA[who].includes(t)) GUN_DATA[who].push(t);
   function setWeapons(W) { WEAP = W;
     for (const [spec, w] of Object.entries(W.stock || {})) {
       if (!GUN_DATA.labels[spec]) GUN_DATA.labels[spec] = w.name;
@@ -4249,8 +4251,13 @@ const G6 = (() => {
   function ownedGunSet(inv) {
     const W = inv && inv.$0xc500ddf4; if (!W) return new Set();
     const OWN = joaat("slotid_owned_weapons_0") >>> 0, UNOWN = joaat("slotid_unowned_weapons_0") >>> 0, items = arr(W.$0xbe8e255c), slots = arr(W.$0x12ae4287);
+    const holders = arr(W.$0xce559722), invId = Number(inv.$0x3e226822) >>> 0;
     const thrownH = new Set(Object.keys(GUN_DATA.thrown).map((t) => joaat(t) >>> 0)), out = new Set();
-    items.forEach((x, i) => { const h = Number(x) >>> 0, sl = Number(slots[i]) >>> 0; if (sl === OWN || (sl === UNOWN && thrownH.has(h))) out.add(h); });
+    // A thrown weapon the character carries is an unowned-weapons row with the character's inventory as holder (Lucia's
+    // grenades in a game-written save, 15 Dec 2026). Rows there with no holder are placeholders the game keeps for many
+    // weapons; counting them hid the grenade and sticky bomb from Add guns, so they never reached the weapon wheel.
+    items.forEach((x, i) => { const h = Number(x) >>> 0, sl = Number(slots[i]) >>> 0;
+      if (sl === OWN || (sl === UNOWN && thrownH.has(h) && (Number(holders[i]) >>> 0) === invId)) out.add(h); });
     return out;
   }
   function guns(js) {
