@@ -4226,6 +4226,12 @@ const G6 = (() => {
   GUN_DATA.thrown.weaponspec_thrown_flashbang_default = ["ammo_thrown_flashbang", 5];
   GUN_DATA.labels.weaponspec_thrown_flashbang_default = "Flash Grenade";
   for (const who of ["jason", "lucia"]) if (!GUN_DATA[who].includes("weaponspec_thrown_flashbang_default")) GUN_DATA[who].push("weaponspec_thrown_flashbang_default");
+  /* The Molotov (15 Dec 2026): a thrown weapon like the others, an unowned-weapons row plus its ammo item ammo_molotov (the
+     editor's ammo table). It was missing, so Add guns never offered it. 5 like the flash grenade; not seen in a save yet. */
+  GUN_DATA.thrown.weaponspec_thrown_molotov_default = ["ammo_molotov", 5];
+  GUN_DATA.labels.weaponspec_thrown_molotov_default = "Molotov";
+  GUN_UNSEEN.add("weaponspec_thrown_molotov_default");
+  for (const who of ["jason", "lucia"]) if (!GUN_DATA[who].includes("weaponspec_thrown_molotov_default")) GUN_DATA[who].push("weaponspec_thrown_molotov_default");
   function setWeapons(W) { WEAP = W;
     for (const [spec, w] of Object.entries(W.stock || {})) {
       if (!GUN_DATA.labels[spec]) GUN_DATA.labels[spec] = w.name;
@@ -4255,16 +4261,48 @@ const G6 = (() => {
     });
   }
   /* Counted as bought (15 Dec 2026): buying a gun at the gun store sets two story stats for it, ownednow (bool, true) and
-     numownedpurchased (u8, +1), and leaves its store unlock entry at state 14 (unlocked, "new" mark cleared). Found by
+     numownedpurchased (u8, +1), and leaves its store unlock entry at state 14 (unlocked, "new" mark cleared); a gun the store
+     doesn't list yet gets an entry, placed as the game places them (insertUnlocks). Found by
      diffing three game-written PC saves made around purchases (research/gun-purchase-diff-2026-12-15.md); guns this editor
      added before had ownednow false. Applied to every gun the character holds in slotid_owned_weapons_0, so guns added
-     earlier are caught up too. Nothing is lowered; a gun without its own stat row is left alone. LIKELY: what the game
-     does with these stats is not tested yet. */
+     earlier are caught up too. Thrown weapons (grenade, sticky bomb, Molotov, flash grenade) are included: the game keeps
+     them in the unowned-weapons slot, and the Molotov and flash grenade sit at unlock state 0 (locked) until then (user's
+     PS5 test 15 Dec: guns showed as owned, throwables still locked before this). Nothing is lowered; a gun without its own
+     stat row is left alone. LIKELY: what the game does with the stats is not tested yet. */
+  /* New unlock entries, placed the way the game places them (15 Dec 2026, from the entries a gun-store purchase added): the
+     two unlock lists (blocks 0x6df5d2cf and 0x7f587594, shard number in $0x56585b94) are split by the low 16 bits of the
+     item hash (shard 0 held 3..35023, shard 1 35067..65494 in a game-written save) and each is kept sorted by those bits,
+     with the new entry inserted at its sorted place in both arrays (ids and states). Returns how many were added. */
+  function insertUnlocks(js, hashes, state) {
+    const shards = [];
+    for (const blk of [0x6df5d2cf, 0x7f587594]) {
+      const k = js.codeIndex(blk), b = k < 0 ? null : js.block(blk);
+      if (!b || !b.$0xc17a88eb || !b.$0xd681b464 || !Array.isArray(b.$0xc17a88eb.$data) || !Array.isArray(b.$0xd681b464.$data)) return 0;
+      const P = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(blk)}`];
+      const ids = js.tokens(P.concat("$0xc17a88eb", "$data")), st = js.tokens(P.concat("$0xd681b464", "$data"));
+      if (ids.length !== st.length || !ids.length) return 0;
+      const lows = ids.map((x) => (Number(x) >>> 0) & 0xffff);
+      shards[Number(b.$0x56585b94) === 1 ? 1 : 0] = { P, ids, st, lo: Math.min(...lows), hi: Math.max(...lows) };
+    }
+    if (!shards[0] || !shards[1] || shards[0].hi >= shards[1].lo) return 0;  // not laid out as expected: leave the lists alone
+    let added = 0;
+    for (const h of hashes) {
+      const key = h & 0xffff;
+      const S = key <= shards[0].hi ? shards[0] : key >= shards[1].lo ? shards[1] : (key - shards[0].hi <= shards[1].lo - key ? shards[0] : shards[1]);
+      if (S.ids.some((x) => Number(x) >>> 0 === h >>> 0)) continue;
+      let at = S.ids.findIndex((x) => ((Number(x) >>> 0) & 0xffff) > key);
+      if (at < 0) at = S.ids.length;
+      S.ids.splice(at, 0, String(h >>> 0));
+      S.st.splice(at, 0, String(state));
+      added++;
+    }
+    if (added) for (const S of shards) { js.setTokens(S.P.concat("$0xc17a88eb", "$data"), S.ids); js.setTokens(S.P.concat("$0xd681b464", "$data"), S.st); }
+    return added;
+  }
   function markGunsBought(js, who) {
     const [nth] = GUN_INV[who], inv = ((js.block(K.PED_BLOCK) || {})[K.PEDS] || [])[nth], W = inv && inv.$0xc500ddf4;
     if (!W) return { stats: 0, unlocks: 0 };
-    const OWN = joaat("slotid_owned_weapons_0") >>> 0, items = arr(W.$0xbe8e255c), slots = arr(W.$0x12ae4287);
-    const specs = [...new Set(items.map((x, i) => [Number(x) >>> 0, Number(slots[i]) >>> 0]).filter(([, sl]) => sl === OWN).map(([h]) => h))];
+    const specs = [...ownedGunSet(inv)];  // owned guns, and the thrown weapons the game keeps in the unowned-weapons slot
     let stats = 0, unlocks = 0, se = null;
     try { se = new StatEdit(js); } catch (e) { se = null; }
     if (se) {
@@ -4274,7 +4312,10 @@ const G6 = (() => {
       }
       if (stats) finishEdit(js, se);
     }
-    const U = unlockStates(js), byPath = new Map();
+    let U = unlockStates(js);
+    const missing = specs.filter((h) => !U.has(h));
+    if (missing.length) { unlocks += insertUnlocks(js, missing, 14); U = unlockStates(js); }
+    const byPath = new Map();
     for (const h of specs) { const u = U.get(h); if (!u || (u.state & 14) === 14) continue;
       const k = JSON.stringify(u.path); if (!byPath.has(k)) byPath.set(k, { path: u.path, ch: [] }); byPath.get(k).ch.push(u); }
     for (const { path, ch } of byPath.values()) { const toks = js.tokens(path);
