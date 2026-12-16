@@ -4237,20 +4237,58 @@ const G6 = (() => {
     }
   }
   const WCOLS = ["$0xb4bfeab1", "$0xc5730137", "$0xbe8e255c", "$0x12ae4287", "$0xe3fead7a", "$0x63b44f39", "$0x4b22373a", "$0xc0251e62", "$0x73d707b5", "$0xce559722", "$0x37cd3fc1", "$0xc84eb3e9", "$0x0882cd47", "$0x590ad213"];
+  /* The guns a character owns: weapons-table rows in slotid_owned_weapons_0 (or, for thrown weapons, the unowned-weapons slot
+     the game keeps them in). Rows in slotid_unowned_weapons_0 for guns are not owned: game-written saves hold many of them
+     (picked up or stowed guns, 15 Dec 2026), so they no longer count as having the gun. */
+  function ownedGunSet(inv) {
+    const W = inv && inv.$0xc500ddf4; if (!W) return new Set();
+    const OWN = joaat("slotid_owned_weapons_0") >>> 0, UNOWN = joaat("slotid_unowned_weapons_0") >>> 0, items = arr(W.$0xbe8e255c), slots = arr(W.$0x12ae4287);
+    const thrownH = new Set(Object.keys(GUN_DATA.thrown).map((t) => joaat(t) >>> 0)), out = new Set();
+    items.forEach((x, i) => { const h = Number(x) >>> 0, sl = Number(slots[i]) >>> 0; if (sl === OWN || (sl === UNOWN && thrownH.has(h))) out.add(h); });
+    return out;
+  }
   function guns(js) {
     const invs = (js.block(K.PED_BLOCK) || {})[K.PEDS] || [];
     return Object.entries(GUN_INV).map(([who, [nth]]) => {
-      const inv = invs[nth], have = new Set(arr(inv && inv.$0xc500ddf4 && inv.$0xc500ddf4.$0xbe8e255c).map((x) => Number(x) >>> 0));
+      const inv = invs[nth], have = ownedGunSet(inv);
       return { who, offered: GUN_DATA[who].map((s) => ({ spec: s, label: GUN_DATA.labels[s] || s, owned: have.has(joaat(s) >>> 0), tested: !GUN_UNSEEN.has(s) })) };
     });
+  }
+  /* Counted as bought (15 Dec 2026): buying a gun at the gun store sets two story stats for it, ownednow (bool, true) and
+     numownedpurchased (u8, +1), and leaves its store unlock entry at state 14 (unlocked, "new" mark cleared). Found by
+     diffing three game-written PC saves made around purchases (research/gun-purchase-diff-2026-12-15.md); guns this editor
+     added before had ownednow false. Applied to every gun the character holds in slotid_owned_weapons_0, so guns added
+     earlier are caught up too. Nothing is lowered; a gun without its own stat row is left alone. LIKELY: what the game
+     does with these stats is not tested yet. */
+  function markGunsBought(js, who) {
+    const [nth] = GUN_INV[who], inv = ((js.block(K.PED_BLOCK) || {})[K.PEDS] || [])[nth], W = inv && inv.$0xc500ddf4;
+    if (!W) return { stats: 0, unlocks: 0 };
+    const OWN = joaat("slotid_owned_weapons_0") >>> 0, items = arr(W.$0xbe8e255c), slots = arr(W.$0x12ae4287);
+    const specs = [...new Set(items.map((x, i) => [Number(x) >>> 0, Number(slots[i]) >>> 0]).filter(([, sl]) => sl === OWN).map(([h]) => h))];
+    let stats = 0, unlocks = 0, se = null;
+    try { se = new StatEdit(js); } catch (e) { se = null; }
+    if (se) {
+      for (const h of specs) {
+        if (se.has("ownednow", h) && se.get("ownednow", h) !== true) { se.put("ownednow", h, ST_OWNER, true); stats++; }
+        if (se.has("numownedpurchased", h) && !(Number(se.get("numownedpurchased", h)) >= 1)) { se.put("numownedpurchased", h, ST_OWNER, 1); stats++; }
+      }
+      if (stats) finishEdit(js, se);
+    }
+    const U = unlockStates(js), byPath = new Map();
+    for (const h of specs) { const u = U.get(h); if (!u || (u.state & 14) === 14) continue;
+      const k = JSON.stringify(u.path); if (!byPath.has(k)) byPath.set(k, { path: u.path, ch: [] }); byPath.get(k).ch.push(u); }
+    for (const { path, ch } of byPath.values()) { const toks = js.tokens(path);
+      for (const u of ch) { if (Number(toks[u.i]) !== u.state) throw new Error("unlock list changed while editing"); toks[u.i] = String(u.state | 14); unlocks++; }
+      js.setTokens(path, toks); }
+    return { stats, unlocks };
   }
   function addGuns(js, who, specs = "all") {
     const [nth, invId] = GUN_INV[who], k = js.codeIndex(K.PED_BLOCK), inv = js.block(K.PED_BLOCK)[K.PEDS][nth];
     if (!inv || (inv.$0x3e226822 >>> 0) !== invId) throw new Error("unexpected inventory layout");
     const W = inv.$0xc500ddf4; if (!W || Object.keys(W).join() !== WCOLS.join()) throw new Error("unexpected weapons list layout");
-    const have = new Set(arr(W.$0xbe8e255c).map((x) => Number(x) >>> 0));
+    const have = ownedGunSet(inv);
     const list = (specs === "all" ? GUN_DATA[who] : specs).filter((s) => GUN_DATA[who].includes(s) && !have.has(joaat(s) >>> 0));
-    if (!list.length) return [];
+    if (!list.length) { markGunsBought(js, who); return []; }
     const v = invRaw(js, nth), cl = inv.$0x1085013f;
     const ri = arr(cl.$0xbe8e255c).findIndex((x, i) => Number(x) >>> 0 === joaat("character") >>> 0 && Number(arr(cl.$0x12ae4287)[i]) >>> 0 === joaat(`slotid_character_${nth}`) >>> 0);
     if (ri < 0) throw new Error("character root not found");
@@ -4292,6 +4330,7 @@ const G6 = (() => {
       se.put(TP, "weaponsdiscovered", ST_OWNER, pct32(se.get("studied", 0x8dc8c123), 50));
       finishEdit(js, se);
     }
+    markGunsBought(js, who);
     return added;
   }
   /* Wardrobe: clothes and saved outfits. A garment is a row of the clothing table $0x9098d12e under the character's
@@ -4999,7 +5038,7 @@ const G6 = (() => {
 
   return { NICK, policeLook, vehicleDirt, washVehicle, washAll, dirtSummary, collab1010, give1010, itemClash, addSafe, nickname, setNickname, ganadoState, restoreGanado, removeVehicle, setVehicleNames, realName, nameVehicles, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, bodyState, repairBody, toFullRecord, uniqueNumber, isStandoutId, standoutSerials, fixStandoutSerials, parkingClashes, PLATE_TEXT_WORDS, PC, pcFolder, pcManifest, pcHeaderFile, asavHeader, sealAsav, retargetAsav, chivesAsav, replaceChivesAsav, pcContainers, detectPlatform, pcLayout, openPc, pcExport, sfoSet, ps5FromTemplate, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; }, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment,
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
-    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle: noTrackersAfter(importVehicle), canRegister, addVehicle: noTrackersAfter(addVehicle), addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle: noTrackersAfter(replaceVehicle, (n, a) => n === a[0]), vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
+    ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle: noTrackersAfter(importVehicle), canRegister, addVehicle: noTrackersAfter(addVehicle), addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, markGunsBought, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle: noTrackersAfter(replaceVehicle, (n, a) => n === a[0]), vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, properties, giveProperty, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
@@ -5728,7 +5767,7 @@ function gunsCard(js) {
   const group = (L, which, title, note, primary) => L.length ? `<h4 class="gh">${title} (${L.length})</h4><p class="hint">${note}</p><p>${chips(L)}</p>
 <div class="row"><button class="btn${primary ? " primary" : ""}" type="button" data-act="addguns" data-who="both" data-which="${which}">Add these ${L.length} to both</button>${ADV() ? g.filter((c) => L.some((x) => x.who.includes(c.who))).map((c) => `<button class="btn small" type="button" data-act="addguns" data-who="${c.who}" data-which="${which}">${nm(c.who)} only</button>`).join("") : ""}</div>` : "";
   return `<section class="card"><h3>Add guns</h3>
-${list.length ? `<div class="hint desc"><p>Guns Jason or Lucia don't have yet, written the way the game writes a gun it gives you: the gun, its standard kit and parts, the owned-weapons history and the compendium.</p><p class="foot">They come without ammo (Max all ammo fills them); the grenade and sticky bomb come with 5 and 4.</p></div>
+${list.length ? `<div class="hint desc"><p>Guns Jason or Lucia don't own yet, written the way buying one at the gun store writes it: the gun in the owned-weapons slot with its standard kit and parts, the owned-weapons history, the compendium, and the store's "owned" and "bought" stats.</p><p class="foot">Adding also marks the guns they already own as bought, and shows them as unlocked at the store where the store lists them. A gun they only picked up isn't owned, so it's offered here.</p><p class="foot">They come without ammo (Max all ammo fills them); the grenade and sticky bomb come with 5 and 4.</p></div>
 ${group(seen, "seen", "Seen in real saves", "Built exactly as these guns appear in game-written saves.", true)}
 ${group(unseen, "unseen", "In the game's files, not yet seen in a save", "Built from the game files (default parts where the game lists them); not seen in a save yet.", !seen.length)}` : '<p class="dim">Jason and Lucia have every gun the editor knows.</p>'}</section>`;
 }
