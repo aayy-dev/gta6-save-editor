@@ -110,6 +110,8 @@ def builds_blob():
         if "rows" in y: b.setdefault("lookRows", {})["%s:special:%d" % (y["model"], y["preset"] & 0xffffffff)] = y["rows"]
         if "build" in y and y["model"] not in b["builds"]: b["builds"][y["model"]] = y["build"]
     standouts_from_game(b, {y["preset"] & 0xffffffff for y in l["specials"] if "rows" in y})
+    cb = os.path.join(root, "data", "custom_builds.json")
+    if os.path.exists(cb): b["custom"] = json.load(open(cb, encoding="utf-8"))["builds"]  # players' own finished looks, read back from their save
     bc = os.path.join(root, "data", "build_configs.json")
     if os.path.exists(bc):  # base builds copied from modded cars: use the closest game configuration (tools/extract-standouts.cjs)
         fx = json.load(open(bc)); fx.pop("_about", None)

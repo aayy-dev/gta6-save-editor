@@ -1755,7 +1755,7 @@ const grpTab = (grp) => { const [k, v] = grp.split(":"); return k === "tab" ? v 
    then shows them as cards, Standard first. Kinds: "add" (park), "more" (every vehicle, aircraft and untested
    builds included) and "swap" (no aircraft; standouts and special builds only, the versions the swap can write). */
 const VPK = { data: {} };
-const VPK_KINDS = { police: "Police", standout: "Standout", special: "Special build", stock: "Standard" }, VPK_ORDER = ["police", "standout", "special"];
+const VPK_KINDS = { police: "Police", standout: "Standout", special: "Special build", custom: "Custom build", stock: "Standard" }, VPK_ORDER = ["police", "standout", "custom", "special"];
 const vpkKindOf = (v) => { const k = String(v.kind || String(v.id).split(":")[0] || "other").toLowerCase(); return k === "preset" || k === "special" ? "standout" : k; }; /* the engine says preset/special; players know them as standouts */
 const vpkKindName = (k) => VPK_KINDS[k] || titleCase(String(k).replace(/[_-]+/g, " "));
 const vpkVName = (v) => (v.kind === "police" ? v.name.replace(/^Police:\s*/, "") : v.name); // the POLICE tag already says it
@@ -1766,11 +1766,11 @@ function vpkData(kind) {
   VLISTS = VLISTS || { cars: G6.addableCars(), std: G6.standouts() };
   const air = new Set(VLISTS.cars.filter((c) => c.air).map((c) => c.id));
   const cars = VLISTS.cars.filter((c) => kind === "more" || ((kind === "add" || !c.air) && (DANGER() || (!c.air && (c.source !== "build" || c.tested)))));
-  const okLook = (id) => kind !== "swap" || /^(preset|special):/.test(id); // the swap writes standouts and special builds, not police looks
+  const okLook = (id) => kind !== "swap" || /^(preset|special|custom):/.test(id); // the swap writes standouts, special and custom builds, not police looks
   const M = new Map(), low = (a) => a.filter(Boolean).join(" ").toLowerCase();
   const base = (id, c) => { const info = G6.car(G6.joaat(id)) || {}, mcls = c ? (c.mcls = c.mcls || menuCls(id, c.cls)) : menuCls(id);
     return { id, name: c ? c.name : info.name || id, maker: info.maker || "", raw: c ? c.cls : info.cls || "", mcls, tab: TAB_OF[mcls] || "", img: modelImg(id), src: c ? c.source : "", air: c ? c.air : air.has(id), untested: !!(c && c.source === "build" && !c.tested), stock: !!c, vers: [] }; };
-  cars.forEach((c) => { const m = base(c.id, c); (c.versions || []).filter((v) => v && v.id && okLook(String(v.id))).forEach((v) => m.vers.push({ ...v, id: String(v.id), name: v.name || String(v.id), kind: vpkKindOf(v) })); M.set(c.id, m); });
+  cars.forEach((c) => { const m = base(c.id, c); (c.versions || []).filter((v) => v && v.id && okLook(String(v.id))).forEach((v) => m.vers.push({ ...v, id: String(v.id), name: v.name || String(v.id), kind: vpkKindOf(v), img: v.icon ? VEH_IMG.s[v.icon] || "" : v.img })); M.set(c.id, m); });
   VLISTS.std.filter((x) => x.ok && !(kind === "swap" && air.has(x.model))).forEach((x) => {
     const id = `${x.parts ? "special" : "preset"}:${x.preset}`; let m = M.get(x.model); if (!m) { m = base(x.model, null); M.set(x.model, m); }
     let v = m.vers.find((y) => y.id === id); if (!v) { v = { id, kind: "standout" }; m.vers.push(v); }

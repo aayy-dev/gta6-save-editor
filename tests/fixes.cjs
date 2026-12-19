@@ -124,6 +124,24 @@ const numberOf = (u) => u[24] | (u[25] << 8);
     ok(before.some((c) => /Coquette/.test(c.name || "") || (c.tag && c.bit)) && before.filter((c) => c.tag).length === 1 && done.length === before.length && G6.noModCars(new G6.Jsav(bz)).length === 0, `Allow mods clears the tag word and the bit on the user's Coquette (${JSON.stringify(before.map((c) => [c.name, c.tag, c.bit]))})`);
   } else console.log("note: the user's downloaded zip isn't here; the Allow mods test on it is skipped");
 
+  // ---- custom builds: the Offroad Valiant Tempesta, as the player's own car was saved
+  const CB = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "custom_builds.json"), "utf8")).builds.find((x) => x.key === "offroad-valiant");
+  const vers = G6.versions("tempesta"), cv = vers.find((v) => v.id === "custom:offroad-valiant");
+  ok(cv && cv.name === "Offroad Valiant Tempesta" && cv.kind === "custom" && cv.tested, "the Tempesta offers the Offroad Valiant Tempesta as a tested custom version");
+  const j8 = fresh(), r8 = G6.addVehicle(j8, "tempesta", "outside", 888, "custom:offroad-valiant"), u8 = rawAt(j8, r8.n), d8 = new DataView(u8.buffer);
+  const want = new Set(CB.parts.map((p) => p >>> 0)), got = partsOf(u8).map((p) => p >>> 0);
+  ok(got.length === CB.parts.length && got.every((p) => want.has(p)), `the added car holds all ${CB.parts.length} parts of the saved car (got ${got.length})`);
+  ok(d8.getUint32(16, true) === CB.spec >>> 0 && sections(u8).join(",") === "1,2,3,4,5,6,7,8,9", "its record has the Tempesta base spec and all nine sections");
+  const l8 = G6.ownedLinks(j8).find((o) => o.id === G6.vehicles(j8)[r8.n].id);
+  ok(l8 && l8.preset >>> 0 === 0x1f500350, "its owned row names the Valiant Tempesta preset, so the phone calls it that");
+  const cp8 = G6.carParts(j8, r8.n, true), slots8 = new Set(cp8.rows.map((r) => cp8.inv.slot(r)));
+  ok(CB.rows.filter(([, sl]) => sl >>> 0 !== 0x7c8b37cc && sl >>> 0 !== 0x23c538be).every(([, sl]) => slots8.has(sl >>> 0)), "its 25 mod-shop rows are under it");
+  ok(!G6.noModCars(j8).some((c) => c.n === r8.n) && !G6.trackedCars(j8).some((c) => c.n === r8.n), "it has no no-mod tag, red-tag bit or tracker");
+  const j9 = fresh(), n9 = G6.vehicles(j9).findIndex((v) => v.owned && v.car && !v.air);
+  G6.replaceVehicle(j9, n9, "tempesta", "custom:offroad-valiant"); const u9 = rawAt(j9, n9), cp9 = G6.carParts(j9, n9, true), slots9 = new Set(cp9.rows.map((r) => cp9.inv.slot(r)));
+  ok(partsOf(u9).length === CB.parts.length && G6.ownedLinks(j9).find((o) => o.id === G6.vehicles(j9)[n9].id).preset >>> 0 === 0x1f500350 && CB.rows.filter(([, sl]) => sl >>> 0 !== 0x7c8b37cc && sl >>> 0 !== 0x23c538be).every(([, sl]) => slots9.has(sl >>> 0)),
+    "a swap to it writes the same parts, preset and mod-shop rows");
+
   console.log(`${passes} passed, ${fails} failed`);
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

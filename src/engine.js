@@ -1420,6 +1420,7 @@ const G6 = (() => {
     const withParts = new Set((BUILDS.specials || []).filter((x) => x.model === mid).map((x) => x.preset >>> 0));
     (BUILDS.specials || []).filter((x) => x.model === mid && !LAW_ORDER().has(x.preset >>> 0)).forEach((x) => out.push({ id: `special:${x.preset >>> 0}`, name: (x.name || `Special version ${hex8(x.preset).slice(2)}`) + " (with its parts)", about: "As a player's own copy was saved; may carry their paint and mod-shop parts.", kind: "special", tested: false }));
     Object.entries(BUILDS.presets || {}).filter(([h, v]) => v[0] === mid && !withParts.has(parseInt(h, 16) >>> 0) && !LAW_ORDER().has(parseInt(h, 16) >>> 0)).forEach(([h, v]) => out.push({ id: `preset:${parseInt(h, 16) >>> 0}`, name: v[1], about: v[2] + " Standout vehicle: the row names this version; its paint and parts aren't known, so it may come out looking stock.", kind: "preset", tested: false }));
+    customBuilds(mid).forEach((c) => out.push({ id: `custom:${c.key}`, name: c.name, about: `${c.about} Custom build: the whole car as its maker saved it, with its mod-shop parts.`, kind: "custom", icon: c.icon || "", tested: !!c.tested }));
     paintJobs(mid).forEach((p) => out.push({ id: `paint:${p.id}`, name: p.name, about: `The stock car with paint job ${p.hex} (GTA VI Explorer's list of this model's paint jobs). Experimental: not tried in game yet.`, kind: "paint", tested: false }));
     return out;
   }
@@ -1429,6 +1430,11 @@ const G6 = (() => {
      stored nowhere else: in 29 saves every game-written car with one (StarOcean101's Trotter among them) holds it there
      only; the '19 Buffalo's police markings are the same thing. Parts a paint job adds (sign panels) aren't written:
      the game's own patrol Buffalo doesn't hold them either. Not tested in game for the cars here yet. */
+  /* Custom builds (data/custom_builds.json): a finished car a player made in game, read back from their save: the
+     record's spec and every part, the owned row's preset (so the phone names it as that standout) and the mod-shop rows
+     under it. Offered as a version of its model; written game-style, like the car it was read from. */
+  const customBuilds = (mid) => (BUILDS.custom || []).filter((c) => c.model === mid);
+  const customBuild = (mid, look) => { const c = customBuilds(mid).find((x) => `custom:${x.key}` === look); if (!c) throw new Error("that custom build isn't for this model"); return c; };
   let PAINTJOBS = {};
   function setPaintJobs(d) { PAINTJOBS = (d && d.models) || {}; }
   function paintJobs(mid) { const L = PAINTJOBS[mid] || [];
@@ -1549,6 +1555,10 @@ const G6 = (() => {
       if (!sp) throw new Error("that special version isn't known");
       // sp.spec: the standout's own spec from the game's vehicle packs (some differ from the model's base build: Tempesta, Coquette D10)
       return { ...base, spec: sp.spec ? sp.spec >>> 0 : base.spec, parts: sp.parts, preset: sp.preset, nt: true, plate: sp.plate || "", name: sp.name || `${B0.name} (special version)` };
+    }
+    if (look.startsWith("custom:")) {
+      const c = customBuild(mid, look);
+      return { ...base, spec: c.spec >>> 0, parts: c.parts, preset: c.preset >>> 0, nt: false, name: c.name, pvRows: (c.rows || []).filter(([it]) => !TRACKER_ITEMS.has(it >>> 0)) };
     }
     if (!versions(mid).some((v) => v.id === look)) throw new Error("that version isn't offered for this vehicle");
     if (look === "parts") return { ...base, parts: P, preset: 0, nt: true, name: `${B0.name} (police look)` };
@@ -2025,11 +2035,12 @@ const G6 = (() => {
       fromRec.preset = own && own.preset ? own.preset >>> 0 : amb && amb.VehicleSpec ? Number(amb.VehicleSpec) >>> 0 : 0;
       mid = w.car ? w.car.id : mid; look = ""; }
     let src = vehicleSource(mid); if (!src) throw new Error("that vehicle can't be used yet");
-    let B = BUILDS.builds[mid]; const T = TEMPLATES[mid]; let preset = 0, vname = "";
+    let B = BUILDS.builds[mid]; const T = TEMPLATES[mid]; let preset = 0, vname = "", customRows = [];
     if (look && !B && src === "copy" && look.startsWith("preset:")) { const ph = Number(look.slice(7)) >>> 0, pv = (BUILDS.presets || {})[hex8(ph).slice(2)]; if (!pv || pv[0] !== mid) throw new Error("that standout version isn't for this model"); preset = ph; vname = pv[1]; look = ""; }
     if (look) { if (!B) throw new Error("versions need the model's stock build");
       if (look.startsWith("preset:")) { const ph = Number(look.slice(7)) >>> 0, pv = (BUILDS.presets || {})[hex8(ph).slice(2)]; if (!pv || pv[0] !== mid) throw new Error("that standout version isn't for this model"); preset = ph; vname = pv[1]; }
       else if (look.startsWith("special:")) { const sp = (BUILDS.specials || []).find((x) => x.model === mid && x.preset >>> 0 === Number(look.slice(8)) >>> 0); if (!sp) throw new Error("unknown special version"); B = { ...B, parts: sp.parts }; preset = sp.preset >>> 0; vname = sp.name || ""; }
+      else if (look.startsWith("custom:")) { const c = customBuild(mid, look); B = { ...B, spec: c.spec >>> 0, parts: c.parts }; preset = c.preset >>> 0; vname = c.name; customRows = (c.rows || []).filter(([it]) => !TRACKER_ITEMS.has(it >>> 0)); }
       else throw new Error("that version can be added as a new vehicle, not swapped in");
       src = "build"; }
     if (v.car && v.car.id === mid && !fromRec && !wantVersion) throw new Error("it's already that car"); // another version of the same model is fine
@@ -2059,6 +2070,11 @@ const G6 = (() => {
       const obj = root.reduce((o, x) => o[x], js.doc()); walk(obj, root); }
     if (hadWear) { try { const lk = ownedLinks(js).find((o) => o.id === v.id), kk = js.codeIndex(K.PED_BLOCK);
       const g = js.tokens(["CodeSaveBlocks", kk, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, lk.rec, OWNED, K.ID, "$data"])[lk.i]; addCarChildRows(js, g, mid, false, false); } catch (e) {} }
+    if (customRows.length) { // a custom build's mod-shop rows, as its maker's car had them (the swap cleared the old car's)
+      const lk = ownedLinks(js).find((o) => o.id === v.id), inv = invRaw(js, lk.rec), kk = js.codeIndex(K.PED_BLOCK);
+      const g = js.tokens(["CodeSaveBlocks", kk, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, lk.rec, OWNED, K.ID, "$data"])[lk.i], pi = inv.parentIndex(String(g));
+      for (const [it, sl, eq] of customRows) if (!inv.kidsOfGuid(String(g)).some((r) => inv.slot(r) === sl >>> 0)) inv.addRow(pi, it >>> 0, sl >>> 0, 1, !!eq);
+      inv.save(); }
     return { cleared, from: v.car ? v.car.name : "car", to: vname || (TEMPLATES[mid] && TEMPLATES[mid].name) || (car(joaat(mid)) || B || { name: mid }).name, plate, tracking: moved, built: src === "build" };
   }
   /* A car's mod-shop parts are rows under its owned-list row. Reset to stock deletes them (the trunk and anything with
