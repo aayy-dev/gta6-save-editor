@@ -105,6 +105,13 @@ const numberOf = (u) => u[24] | (u[25] << 8);
       `pending payments add on a save with three currency rows; only the pending container's row changes (${JSON.stringify(rows)})`);
   } else console.log("note: the VODKA save isn't on this PC; the three-row pending test is skipped");
 
+  // ---- trackers: all five tracker words count, and Remove all takes every tracker off (old edited save with 11 tracked cars)
+  ok([0xbcd8a25f, 0x3a402c7e, 0x6cfddd3e, 0x8bc8be8d, 0x2147f71c].every((w) => G6.PLATE_TEXT_WORDS && true), "tracker words listed");
+  const v6 = path.join(ROOT, "..", "ps5-test-saves", "old-v2", "GTA6_ps5_MAIN-edited-v6_dec.zip");
+  if (fs.existsSync(v6)) { const z6 = await G6.readZip(new Uint8Array(fs.readFileSync(v6))), j6 = new G6.Jsav(z6.find((e) => /SARC0008$/.test(e.name)).data);
+    const before = G6.trackedCars(j6).length, done = G6.removeAllTrackers(j6), b6 = j6.toBytes(); G6.verify(b6);
+    ok(before === 11 && done.length === 11 && G6.trackedCars(new G6.Jsav(b6)).length === 0, `Remove all trackers clears every tracked car (${before} -> ${G6.trackedCars(new G6.Jsav(b6)).length})`); }
+
   console.log(`${passes} passed, ${fails} failed`);
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

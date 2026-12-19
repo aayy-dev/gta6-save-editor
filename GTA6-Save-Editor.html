@@ -2108,9 +2108,10 @@ const G6 = (() => {
      the row taken out it took the car (Schutzen, Schafter V12, Toros, V-STR, police '19 Buffalo and Tempesta). The game
      may still fit its own integrated tracker when it first builds a car (someasshole): order it, save, remove it again.
      So nothing this editor adds carries one, and Remove tracker takes them off a car already in the save. */
-  // Every part the game's tracker slot (8c570222) takes, read in game on 7 Dec 2026: bcd8a25f (advanced), 3a402c7e (standard),
-  // 6cfddd3e, and 499debec (aircraft).
-  const TRACKER_WORDS = new Set([0xbcd8a25f, 0x3a402c7e, 0x6cfddd3e, 0x499debec]), TRACKER_ITEMS = new Set([0x2650b00f, 0x24532939]);
+  // Every part the game's tracker slot (8c570222) takes: read in game on 7 Dec 2026 bcd8a25f (advanced_tracker), 3a402c7e
+  // (integrated_tracker), 6cfddd3e (military_tracker) and 499debec (aircraft); from the game's own tracker list, as the
+  // mod menu's trackers.cpp and VISE keep it (18 Dec 2026): 8bc8be8d (basic_tracker) and 2147f71c (a fifth, unnamed).
+  const TRACKER_WORDS = new Set([0xbcd8a25f, 0x3a402c7e, 0x6cfddd3e, 0x499debec, 0x8bc8be8d, 0x2147f71c]), TRACKER_ITEMS = new Set([0x2650b00f, 0x24532939]);
   /* The user's rule (7 Dec 2026): no car this editor puts in a save keeps a tracker, standard or advanced. The functions
      that add or swap cars are exported wrapped: every new record, and a replaced one, loses its tracker words and rows. */
   function stripTrackers(js, ns) { let k = 0;
@@ -2201,6 +2202,11 @@ const G6 = (() => {
         tslot = v.car ? joaat(`slotid_vmod_${v.car.id}_base_tracker`) >>> 0 : -1;
         rows = inv.kidsOfGuid(g).filter((r) => !inv.isParent(r) && (TRACKER_ITEMS.has(inv.item(r)) || inv.slot(r) === tslot)); } } catch (e) {}
     return { words, rows: rows.length, kind: words.includes(0xbcd8a25f) ? "advanced" : words.length ? "standard" : rows.length ? "tracker row" : "" }; }
+  /* Every car in the save that carries a tracker (a word in its record or a row in its tracker slot): the cars the game
+     fitted one to when it first built them (it does that to some cars this editor adds, the Valiant Tempesta among them),
+     cars added before this editor took them off, and any other. -> [{ n, name }] */
+  function trackedCars(js) { const out = []; vehicles(js).forEach((v, n) => { let t = null; try { t = trackers(js, n); } catch (e) {} if (t && (t.words.length || t.rows)) out.push({ n, name: (v.car && v.car.name) || `vehicle ${n + 1}`, kind: t.kind }); }); return out; }
+  function removeAllTrackers(js) { const done = []; for (const c of trackedCars(js)) { removeTracker(js, c.n); done.push(c); } return done; }
   function removeTracker(js, n) {
     const t = trackers(js, n); if (!t || (!t.words.length && !t.rows)) throw new Error("this car has no tracker");
     const { raw } = rawOf(js, n), nb = withoutTrackers(raw); if (nb !== raw) writeRecord(js, n, nb);
@@ -5097,7 +5103,7 @@ const G6 = (() => {
     return { entries: out, done, skipped };
   }
 
-  return { NICK, policeLook, vehicleDirt, washVehicle, washAll, dirtSummary, collab1010, give1010, itemClash, addSafe, nickname, setNickname, ganadoState, restoreGanado, removeVehicle, setVehicleNames, realName, nameVehicles, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, bodyState, repairBody, toFullRecord, uniqueNumber, isStandoutId, standoutSerials, fixStandoutSerials, parkingClashes, PLATE_TEXT_WORDS, PC, pcFolder, pcManifest, pcHeaderFile, asavHeader, sealAsav, retargetAsav, chivesAsav, replaceChivesAsav, pcContainers, detectPlatform, pcLayout, openPc, pcExport, sfoSet, ps5FromTemplate, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; }, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment,
+  return { NICK, policeLook, vehicleDirt, washVehicle, washAll, dirtSummary, collab1010, give1010, itemClash, addSafe, nickname, setNickname, ganadoState, restoreGanado, removeVehicle, setVehicleNames, realName, nameVehicles, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, trackedCars, removeAllTrackers, bodyState, repairBody, toFullRecord, uniqueNumber, isStandoutId, standoutSerials, fixStandoutSerials, parkingClashes, PLATE_TEXT_WORDS, PC, pcFolder, pcManifest, pcHeaderFile, asavHeader, sealAsav, retargetAsav, chivesAsav, replaceChivesAsav, pcContainers, detectPlatform, pcLayout, openPc, pcExport, sfoSet, ps5FromTemplate, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; }, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment,
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle: noTrackersAfter(importVehicle), canRegister, addVehicle: noTrackersAfter(addVehicle), addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, markGunsBought, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle: noTrackersAfter(replaceVehicle, (n, a) => n === a[0]), vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
@@ -6257,6 +6263,11 @@ function vstatBox(v) { const x = v.car && VST[v.car.id]; if (!x || !(x.dist >= 1
 /* Cars written by an earlier build of this editor (or another editor) in a way the game undoes: a standout's id as the
    serial (the car comes back as that standout, tracker included), or outside cars sharing a parking slot (one gets
    unequipped). One button fixes both. */
+/* Cars with a tracker, whoever fitted it: one button takes every tracker off. */
+function trackerBanner(js) {
+  let T = []; try { T = G6.trackedCars(js); } catch (e) { return ""; } if (!T.length) return "";
+  return `<div class="warnbox" style="margin-bottom:14px"><b>${T.length} car${T.length === 1 ? " has" : "s have"} a tracker:</b> ${T.map((c) => esc(c.name)).join(", ")}. A tracked car can't be taken to a mod shop or registered. The game fits one to some cars when it first builds them (cars this editor adds included), so after a car has been out in game once, save and take it off here. <div class="row" style="margin-top:8px"><button class="btn small primary" type="button" data-act="untrackall">Remove ${T.length === 1 ? "the tracker" : `all ${T.length} trackers`}</button></div></div>`;
+}
 function carFixBanner(js) {
   let ser = [], park = []; try { ser = G6.standoutSerials(js); park = G6.parkingClashes(js); } catch (e) { return ""; }
   if (!ser.length && !park.length) return "";
@@ -6325,7 +6336,7 @@ ${full ? "" : `<p class="dim">Empty</p><details class="vact"><summary>Park a car
   const washCard = (() => { let s; try { s = G6.dirtSummary(js); } catch (e) { return ""; } if (!s.dirty && !s.unsaved) return "";
     return `<section class="card"><h3>Wash</h3><div class="hint desc"><p>The save holds how dirty each car is once you've driven it. For a car you haven't driven it holds nothing, and the game picks a random amount each time it spawns the car. Wash all sets every car's dirt to 0 and writes a clean value where there is none; the game may drop that again the next time it saves a car you still haven't driven. Cars get dirty again as you drive. Experimental: keep your original zip.</p></div>
 <div class="row"><button class="btn primary" type="button" data-act="washall">Wash ${s.dirty + s.unsaved === 1 ? "1 car" : `all ${s.dirty + s.unsaved} cars`}</button><span class="dim">${s.dirty} dirty · ${s.unsaved} with no dirt saved · ${s.clean} already clean</span></div></section>`; })();
-  return `${dupBanner(js)}${carFixBanner(js)}${primCard}${trunkCard}${namesCard}${washCard}
+  return `${dupBanner(js)}${carFixBanner(js)}${trackerBanner(js)}${primCard}${trunkCard}${namesCard}${washCard}
 <div class="hint desc vhelp"><p>Each car's <b>Actions</b>:</p><ul><li><b>Swap in</b> turns it into another model or a standout, keeping its plate, spot and registration</li><li><b>☆</b> copies that exact car (look, parts, plate) into the story car's place; the car stays where it is too</li><li><b>Reset to stock</b> takes off its mod-shop parts: stock for a plain model, the standout's look for a standout. The trunk stays</li></ul><p class="foot">Paint and individual parts: Mod shop, near the bottom of this page.</p></div>
 <h2 class="vsec">Outside <span class="dim">${outside.length}</span></h2>
 <div class="vlist">${outside.length ? outside.map(row).join("") : '<p class="dim">No cars outside.</p>'}</div>
@@ -6966,6 +6977,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "wash") { const n = Number(t.dataset.n), ref = carRef(cur(), n); edit(S.file, (js) => { const r = G6.washVehicle(js, carAt(js, ref)); return `${ref.label}: washed${r.before === null ? " (clean dirt written)" : ` (dirt was ${Math.round(r.before * 100)}%)`}`; }, { cat: "Vehicles" }); }
   else if (t.dataset.act === "untrack") { const n = Number(t.dataset.n), ref = carRef(cur(), n); edit(S.file, (js) => { const r = G6.removeTracker(js, carAt(js, ref)); return `${ref.label}: tracker removed (${r.kind})`; }, { cat: "Vehicles" }); }
   else if (t.dataset.act === "paintjob") { const n = Number(t.dataset.n), id = $(`#pj-${n}`).value, ref = carRef(cur(), n); edit(S.file, (js) => `${ref.label}: paint job → ${G6.setPaintJob(js, carAt(js, ref), id)}`, { cat: "Vehicles" }); }
+  else if (t.dataset.act === "untrackall") { edit(S.file, (js) => { const d = G6.removeAllTrackers(js); return `Trackers removed from ${d.length} car${d.length === 1 ? "" : "s"}: ${d.map((c) => c.name).join(", ")}`; }); }
   else if (t.dataset.act === "fixcars") { edit(S.file, (js) => { const a = G6.fixStandoutSerials(js), b = G6.parkingClashes(js, true); return `Fixed ${a.length} serial${a.length === 1 ? "" : "s"} and ${b.length} parking slot${b.length === 1 ? "" : "s"}`; }); }
   else if (t.dataset.act === "fixguids") { edit(S.file, (js) => { const r = G6.fixDuplicateGuids(js); return `Gave ${r.fixed} row${r.fixed === 1 ? "" : "s"} a new ID: ${r.names.slice(0, 8).join(", ")}${r.names.length > 8 ? "…" : ""}`; }); }
   else if (t.dataset.act === "primary") { const ref = carRef(cur(), Number(t.dataset.n)); edit(S.file, (js) => { const P = G6.primary(js); if (!P || P.n < 0) throw new Error("no story car in this save"); const r = G6.replaceVehicle(js, P.n, "", `record:${carAt(js, ref)}`); return `★ The story car is now ${r.to} (copied from the car you picked)${r.cleared ? `; ${r.cleared} old mod-shop parts taken off` : ""}`; }); }
