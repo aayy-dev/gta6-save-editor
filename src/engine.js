@@ -1108,7 +1108,8 @@ const G6 = (() => {
       if (k2 < 4) slotTok = String(VSLOT(k2) | 0); else equip = false; }
     const vals = { [K.ID]: g.toString(), [K.CAT]: String(pidx), [K.ITEM]: String(ex.item !== undefined ? ex.item >>> 0 : ITEM_OF_MODEL[mid]), [K.OWNER]: slotTok, [K.QTY]: "1",
       [K.FLAGS]: equip ? "true" : "false", $0x3ac987de: "0", $0xc63eb2eb: "0", $0x851442d9: String(ex.cfg !== undefined ? ex.cfg : serial | 0), $0xb3d46c50: String(ex.nick1 || 0), $0xa5a2cfed: String(ex.nick2 || 0),
-      $0xd65b1f97: String(v.id | 0), $0x28ce0fff: ex.nt ? "48" : out ? "2080" : "32", $0xfb1eff6a: !ex.nt && out ? String(JASON | 0) : "0", $0xb4ca9f4d: out ? "0" : String(place | 0),
+    // VehicleBitSets: the game's own values for every add (Neon Tide writes 48, 0x30, whose 0x10 is the red tag, Save Garage)
+      $0xd65b1f97: String(v.id | 0), $0x28ce0fff: out ? "2080" : "32", $0xfb1eff6a: !ex.nt && out ? String(JASON | 0) : "0", $0xb4ca9f4d: out ? "0" : String(place | 0),
       $0xa0481ea1: "0", $0xcba9e511: String(ex.preset || 0), $0x953769aa: "true", $0x6a775761: String(ex.nt ? streetRadio(js) | 0 : 0) };
     for (const key of Object.keys(O)) if (!(key in vals)) throw new Error(`owned list has an unexpected column ${key}`);
     for (const key of Object.keys(O)) {
@@ -1213,7 +1214,32 @@ const G6 = (() => {
     let n = raw[24] | (raw[25] << 8); if (n && !used.has(n)) return raw;
     n = n || 1; while (used.has(n)) n = (n % 65535) + 1;
     const nb = raw.slice(); nb[24] = n & 255; nb[25] = n >> 8; return nb; }
-  const finishRecord = (js, raw, skip, full = true) => uniqueNumber(js, full ? toFullRecord(raw) : raw, skip);
+  /* The no-mod tag (18 Dec 2026, VODKA): part c8e7bed4 in the vehicle_tags1 slot (14be37bc, slot read from the running game).
+     An Enforcer Coquette the editor added was refused at Pay 'n' Spray ("This vehicle can't be resprayed or repaired") and
+     at the mod shop with its record holding this word; with only this word taken out it could be modded. In the editor's
+     data it sits in the Enforcer Coquette and 14 promotional or company standouts (Cherry Popper Boxville, Fruit Outlet and
+     Gravekeeper Walton, Shrimp and Save Shifter, Smush! Ganado, ...), never in a plain build: the game's mark for a car
+     that keeps its look. Every record this editor writes leaves it out; Allow mods takes it off cars already in a save. The
+     other word seen in that slot (7f732584, Stockade, Kamacho, Caracara 4x4 ...) blocks nothing known and stays. */
+  const NO_MOD_TAGS = new Set([0xc8e7bed4]);
+  function withoutNoModTags(raw) { let ps; try { ps = recordParts(raw); } catch (e) { return raw; }
+    const keep = ps.filter((p) => !NO_MOD_TAGS.has(p >>> 0)); return keep.length === ps.length ? raw : withRecordParts(raw, keep); }
+  const finishRecord = (js, raw, skip, full = true) => uniqueNumber(js, withoutNoModTags(full ? toFullRecord(raw) : raw), skip);
+  /* Cars that can't be modded or resprayed: a no-mod tag word in the record, or the red-tag bit 0x10 in the owned row's
+     VehicleBitSets (Save Garage's TAG_BIT; the bits Neon Tide-style adds were written with). -> [{ n, name, tag, bit }] */
+  function noModCars(js) { const out = [], V = vehicles(js);
+    for (const lk of ownedLinks(js)) { const n = V.findIndex((v) => v.id === lk.id); if (n < 0) continue; let tag = false;
+      try { tag = recordParts(rawOf(js, n).raw).some((p) => NO_MOD_TAGS.has(p >>> 0)); } catch (e) {}
+      const O = js.block(K.PED_BLOCK)[K.PEDS][lk.rec][OWNED], bit = !!((Number(arr(O.$0x28ce0fff)[lk.i]) >>> 0) & 0x10);
+      if (tag || bit) out.push({ n, name: (V[n].car && V[n].car.name) || `vehicle ${n + 1}`, tag, bit, rec: lk.rec, i: lk.i }); }
+    return out; }
+  function allowMods(js) { const done = [];
+    for (const c of noModCars(js)) {
+      if (c.tag) { const { raw } = rawOf(js, c.n), nb = withoutNoModTags(raw); if (nb !== raw) writeRecord(js, c.n, nb); }
+      if (c.bit) { const k = js.codeIndex(K.PED_BLOCK), O = js.block(K.PED_BLOCK)[K.PEDS][c.rec][OWNED], P = ["CodeSaveBlocks", k, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, c.rec, OWNED, "$0x28ce0fff"].concat(O.$0x28ce0fff.$data ? ["$data"] : []);
+        const t = js.tokens(P); t[c.i] = String((Number(t[c.i]) >>> 0) & ~0x10); js.setTokens(P, t); }
+      done.push(c); }
+    return done; }
   /* Serials (StarOcean101 1c5d9a9 and 5d1e92f, PS5-tested 9 Dec 2026): the owned list's serial ($0x851442d9) must be the
      car's own number. A story Slamvan written with the Rocket Slamvan's preset id as its serial came back as that standout
      on every load (its tracker, 15 more parts, rust); with a fresh serial it loaded as written. Save Garage found no
@@ -4162,7 +4188,7 @@ const G6 = (() => {
     return { entries: out, done, skipped };
   }
 
-  return { NICK, policeLook, vehicleDirt, washVehicle, washAll, dirtSummary, collab1010, give1010, itemClash, addSafe, nickname, setNickname, ganadoState, restoreGanado, removeVehicle, setVehicleNames, realName, nameVehicles, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, trackedCars, removeAllTrackers, bodyState, repairBody, toFullRecord, uniqueNumber, isStandoutId, standoutSerials, fixStandoutSerials, parkingClashes, PLATE_TEXT_WORDS, PC, pcFolder, pcManifest, pcHeaderFile, asavHeader, sealAsav, retargetAsav, chivesAsav, replaceChivesAsav, pcContainers, detectPlatform, pcLayout, openPc, pcExport, sfoSet, ps5FromTemplate, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; }, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment,
+  return { NICK, policeLook, vehicleDirt, washVehicle, washAll, dirtSummary, collab1010, give1010, itemClash, addSafe, nickname, setNickname, ganadoState, restoreGanado, removeVehicle, setVehicleNames, realName, nameVehicles, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, noModCars, allowMods, NO_MOD_TAGS, trackedCars, removeAllTrackers, bodyState, repairBody, toFullRecord, uniqueNumber, isStandoutId, standoutSerials, fixStandoutSerials, parkingClashes, PLATE_TEXT_WORDS, PC, pcFolder, pcManifest, pcHeaderFile, asavHeader, sealAsav, retargetAsav, chivesAsav, replaceChivesAsav, pcContainers, detectPlatform, pcLayout, openPc, pcExport, sfoSet, ps5FromTemplate, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; }, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment,
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle: noTrackersAfter(importVehicle), canRegister, addVehicle: noTrackersAfter(addVehicle), addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, markGunsBought, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle: noTrackersAfter(replaceVehicle, (n, a) => n === a[0]), vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;

@@ -112,6 +112,18 @@ const numberOf = (u) => u[24] | (u[25] << 8);
     const before = G6.trackedCars(j6).length, done = G6.removeAllTrackers(j6), b6 = j6.toBytes(); G6.verify(b6);
     ok(before === 11 && done.length === 11 && G6.trackedCars(new G6.Jsav(b6)).length === 0, `Remove all trackers clears every tracked car (${before} -> ${G6.trackedCars(new G6.Jsav(b6)).length})`); }
 
+  // ---- the no-mod tag: an Enforcer Coquette added now carries neither the tag word nor the red-tag bit; Allow mods clears both
+  const ENF = 0xa5088879, j7 = fresh();
+  const r7 = G6.addVehicle(j7, "coquette4", "outside", 777, `special:${ENF}`), n7 = r7.n, u7 = rawAt(j7, n7);
+  const lk7 = G6.ownedLinks(j7).find((o) => o.id === G6.vehicles(j7)[n7].id), O7 = j7.block(G6.K.PED_BLOCK)[G6.K.PEDS][lk7.rec].$0x6ebbccb1;
+  ok(!partsOf(u7).includes(0xc8e7bed4) && !((Number((O7.$0x28ce0fff.$data || O7.$0x28ce0fff)[lk7.i]) >>> 0) & 0x10) && !G6.noModCars(j7).some((c) => c.n === n7), "an added Enforcer Coquette has no no-mod tag and no red-tag bit");
+  const DZ = path.join(process.env.USERPROFILE || "", "Downloads", "00000000-0000-0000-0000-00007952987a-edited-PC-PCemulator.zip");
+  if (fs.existsSync(DZ) && fs.existsSync(keyFile)) {
+    const K = G6.saveKeys(fs.readFileSync(keyFile, "utf8")), Pz = await G6.openPc(K, await G6.readZip(new Uint8Array(fs.readFileSync(DZ)))), jz = new G6.Jsav(Pz.slots.find((x) => x.name === "SARC0005").jsav);
+    const before = G6.noModCars(jz), done = G6.allowMods(jz), bz = jz.toBytes(); G6.verify(bz);
+    ok(before.some((c) => /Coquette/.test(c.name || "") || (c.tag && c.bit)) && before.filter((c) => c.tag).length === 1 && done.length === before.length && G6.noModCars(new G6.Jsav(bz)).length === 0, `Allow mods clears the tag word and the bit on the user's Coquette (${JSON.stringify(before.map((c) => [c.name, c.tag, c.bit]))})`);
+  } else console.log("note: the user's downloaded zip isn't here; the Allow mods test on it is skipped");
+
   console.log(`${passes} passed, ${fails} failed`);
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -1962,6 +1962,14 @@ function vstatBox(v) { const x = v.car && VST[v.car.id]; if (!x || !(x.dist >= 1
 /* Cars written by an earlier build of this editor (or another editor) in a way the game undoes: a standout's id as the
    serial (the car comes back as that standout, tracker included), or outside cars sharing a parking slot (one gets
    unequipped). One button fixes both. */
+/* Cars the game won't respray or mod: the no-mod tag in their record or the red-tag bit. */
+function noModBanner(js) {
+  let N = []; try { N = G6.noModCars(js); } catch (e) { return ""; } if (!N.length) return "";
+  const tagged = N.filter((c) => c.tag), bitOnly = N.filter((c) => !c.tag), names = (L) => L.map((c) => esc(c.name)).join(", ");
+  const lines = [tagged.length ? `<b>${tagged.length} car${tagged.length === 1 ? " carries" : "s carry"} the game's no-mod tag</b> (${names(tagged)}): the game refuses to respray or mod ${tagged.length === 1 ? "it" : "them"}, as it does promotional and company standouts and the Enforcer Coquette. Taking the tag off made an Enforcer Coquette moddable (tested 18 Dec).` : "",
+    bitOnly.length ? `<b>${bitOnly.length} car${bitOnly.length === 1 ? " has" : "s have"} the red-tag bit</b> (${names(bitOnly)}), which some editors write and the game sets on a few story cars; Save Garage links it to the same refusal, not confirmed.` : ""].filter(Boolean);
+  return `<div class="warnbox" style="margin-bottom:14px">${lines.join(" ")} Allow mods takes both off; the car keeps its look. <div class="row" style="margin-top:8px"><button class="btn small primary" type="button" data-act="allowmods">Allow mods on ${N.length === 1 ? "it" : `all ${N.length}`}</button></div></div>`;
+}
 /* Cars with a tracker, whoever fitted it: one button takes every tracker off. */
 function trackerBanner(js) {
   let T = []; try { T = G6.trackedCars(js); } catch (e) { return ""; } if (!T.length) return "";
@@ -2035,7 +2043,7 @@ ${full ? "" : `<p class="dim">Empty</p><details class="vact"><summary>Park a car
   const washCard = (() => { let s; try { s = G6.dirtSummary(js); } catch (e) { return ""; } if (!s.dirty && !s.unsaved) return "";
     return `<section class="card"><h3>Wash</h3><div class="hint desc"><p>The save holds how dirty each car is once you've driven it. For a car you haven't driven it holds nothing, and the game picks a random amount each time it spawns the car. Wash all sets every car's dirt to 0 and writes a clean value where there is none; the game may drop that again the next time it saves a car you still haven't driven. Cars get dirty again as you drive. Experimental: keep your original zip.</p></div>
 <div class="row"><button class="btn primary" type="button" data-act="washall">Wash ${s.dirty + s.unsaved === 1 ? "1 car" : `all ${s.dirty + s.unsaved} cars`}</button><span class="dim">${s.dirty} dirty · ${s.unsaved} with no dirt saved · ${s.clean} already clean</span></div></section>`; })();
-  return `${dupBanner(js)}${carFixBanner(js)}${trackerBanner(js)}${primCard}${trunkCard}${namesCard}${washCard}
+  return `${dupBanner(js)}${carFixBanner(js)}${trackerBanner(js)}${noModBanner(js)}${primCard}${trunkCard}${namesCard}${washCard}
 <div class="hint desc vhelp"><p>Each car's <b>Actions</b>:</p><ul><li><b>Swap in</b> turns it into another model or a standout, keeping its plate, spot and registration</li><li><b>☆</b> copies that exact car (look, parts, plate) into the story car's place; the car stays where it is too</li><li><b>Reset to stock</b> takes off its mod-shop parts: stock for a plain model, the standout's look for a standout. The trunk stays</li></ul><p class="foot">Paint and individual parts: Mod shop, near the bottom of this page.</p></div>
 <h2 class="vsec">Outside <span class="dim">${outside.length}</span></h2>
 <div class="vlist">${outside.length ? outside.map(row).join("") : '<p class="dim">No cars outside.</p>'}</div>
@@ -2676,6 +2684,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "wash") { const n = Number(t.dataset.n), ref = carRef(cur(), n); edit(S.file, (js) => { const r = G6.washVehicle(js, carAt(js, ref)); return `${ref.label}: washed${r.before === null ? " (clean dirt written)" : ` (dirt was ${Math.round(r.before * 100)}%)`}`; }, { cat: "Vehicles" }); }
   else if (t.dataset.act === "untrack") { const n = Number(t.dataset.n), ref = carRef(cur(), n); edit(S.file, (js) => { const r = G6.removeTracker(js, carAt(js, ref)); return `${ref.label}: tracker removed (${r.kind})`; }, { cat: "Vehicles" }); }
   else if (t.dataset.act === "paintjob") { const n = Number(t.dataset.n), id = $(`#pj-${n}`).value, ref = carRef(cur(), n); edit(S.file, (js) => `${ref.label}: paint job → ${G6.setPaintJob(js, carAt(js, ref), id)}`, { cat: "Vehicles" }); }
+  else if (t.dataset.act === "allowmods") { edit(S.file, (js) => { const d = G6.allowMods(js); return `Mods allowed on ${d.length} car${d.length === 1 ? "" : "s"}: ${d.map((c) => c.name).join(", ")}`; }); }
   else if (t.dataset.act === "untrackall") { edit(S.file, (js) => { const d = G6.removeAllTrackers(js); return `Trackers removed from ${d.length} car${d.length === 1 ? "" : "s"}: ${d.map((c) => c.name).join(", ")}`; }); }
   else if (t.dataset.act === "fixcars") { edit(S.file, (js) => { const a = G6.fixStandoutSerials(js), b = G6.parkingClashes(js, true); return `Fixed ${a.length} serial${a.length === 1 ? "" : "s"} and ${b.length} parking slot${b.length === 1 ? "" : "s"}`; }); }
   else if (t.dataset.act === "fixguids") { edit(S.file, (js) => { const r = G6.fixDuplicateGuids(js); return `Gave ${r.fixed} row${r.fixed === 1 ? "" : "s"} a new ID: ${r.names.slice(0, 8).join(", ")}${r.names.length > 8 ? "…" : ""}`; }); }
