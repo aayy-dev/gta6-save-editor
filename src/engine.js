@@ -1558,7 +1558,7 @@ const G6 = (() => {
     }
     if (look.startsWith("custom:")) {
       const c = customBuild(mid, look);
-      return { ...base, spec: c.spec >>> 0, parts: c.parts, preset: c.preset >>> 0, nt: false, name: c.name, pvRows: (c.rows || []).filter(([it]) => !TRACKER_ITEMS.has(it >>> 0)) };
+      return { ...base, spec: c.spec >>> 0, parts: c.parts, preset: c.preset >>> 0, nt: false, name: c.name, nick: c.nick || null, pvRows: (c.rows || []).filter(([it]) => !TRACKER_ITEMS.has(it >>> 0)) };
     }
     if (!versions(mid).some((v) => v.id === look)) throw new Error("that version isn't offered for this vehicle");
     if (look === "parts") return { ...base, parts: P, preset: 0, nt: true, name: `${B0.name} (police look)` };
@@ -1589,7 +1589,7 @@ const G6 = (() => {
     /* Two of one model are fine: game-written saves own two Burritos and two Vitellos (same owned item), and the
        PS5-tested MAIN-edited-v5 save held two Tempestas. */
     const items = new Set(owned.map((o) => o.item >>> 0)), models = new Set(V.map((v) => v.modelHash));
-    let item = L.item >>> 0, nick1 = 0, nick2 = 0;
+    let item = L.item >>> 0, nick1 = L.nick ? L.nick[0] | 0 : 0, nick2 = L.nick ? L.nick[1] | 0 : 0; // a custom build's own phone name
     if (B.air) {
       const spare = Object.entries(BUILDS.builds).find(([, x]) => !x.air && x.sure && !items.has(x.item >>> 0) && !models.has(x.hash >>> 0));
       if (!spare) throw new Error("no spare vehicle id is left in this save for an aircraft");
@@ -2021,7 +2021,7 @@ const G6 = (() => {
   function replaceVehicle(js, n, mid, look = "") {
     const staleName = (() => { try { const r = realName(js, n), c = nickname(js, n); return r && c && c.first === r.first && c.second === r.second; } catch (e) { return false; } })();
     const out = replaceVehicleRaw(js, n, mid, look);
-    if (staleName) { try { const k = vehicles(js).findIndex((v) => v.id === vehicles(js)[n].id), r = realName(js, k); if (r) setNickname(js, k, r.first, r.second); else setNickname(js, k, 0, 0); } catch (e) {} } // the editor's own name for the old car follows the swap
+    if (staleName && !(look.startsWith("custom:") && customBuild(mid, look).nick)) { try { const k = vehicles(js).findIndex((v) => v.id === vehicles(js)[n].id), r = realName(js, k); if (r) setNickname(js, k, r.first, r.second); else setNickname(js, k, 0, 0); } catch (e) {} } // the editor's own name for the old car follows the swap
     return out;
   }
   function replaceVehicleRaw(js, n, mid, look = "") {
@@ -2035,12 +2035,12 @@ const G6 = (() => {
       fromRec.preset = own && own.preset ? own.preset >>> 0 : amb && amb.VehicleSpec ? Number(amb.VehicleSpec) >>> 0 : 0;
       mid = w.car ? w.car.id : mid; look = ""; }
     let src = vehicleSource(mid); if (!src) throw new Error("that vehicle can't be used yet");
-    let B = BUILDS.builds[mid]; const T = TEMPLATES[mid]; let preset = 0, vname = "", customRows = [];
+    let B = BUILDS.builds[mid]; const T = TEMPLATES[mid]; let preset = 0, vname = "", customRows = [], customNick = null;
     if (look && !B && src === "copy" && look.startsWith("preset:")) { const ph = Number(look.slice(7)) >>> 0, pv = (BUILDS.presets || {})[hex8(ph).slice(2)]; if (!pv || pv[0] !== mid) throw new Error("that standout version isn't for this model"); preset = ph; vname = pv[1]; look = ""; }
     if (look) { if (!B) throw new Error("versions need the model's stock build");
       if (look.startsWith("preset:")) { const ph = Number(look.slice(7)) >>> 0, pv = (BUILDS.presets || {})[hex8(ph).slice(2)]; if (!pv || pv[0] !== mid) throw new Error("that standout version isn't for this model"); preset = ph; vname = pv[1]; }
       else if (look.startsWith("special:")) { const sp = (BUILDS.specials || []).find((x) => x.model === mid && x.preset >>> 0 === Number(look.slice(8)) >>> 0); if (!sp) throw new Error("unknown special version"); B = { ...B, parts: sp.parts }; preset = sp.preset >>> 0; vname = sp.name || ""; }
-      else if (look.startsWith("custom:")) { const c = customBuild(mid, look); B = { ...B, spec: c.spec >>> 0, parts: c.parts }; preset = c.preset >>> 0; vname = c.name; customRows = (c.rows || []).filter(([it]) => !TRACKER_ITEMS.has(it >>> 0)); }
+      else if (look.startsWith("custom:")) { const c = customBuild(mid, look); B = { ...B, spec: c.spec >>> 0, parts: c.parts }; preset = c.preset >>> 0; vname = c.name; customRows = (c.rows || []).filter(([it]) => !TRACKER_ITEMS.has(it >>> 0)); customNick = c.nick || null; }
       else throw new Error("that version can be added as a new vehicle, not swapped in");
       src = "build"; }
     if (v.car && v.car.id === mid && !fromRec && !wantVersion) throw new Error("it's already that car"); // another version of the same model is fine
@@ -2075,6 +2075,7 @@ const G6 = (() => {
       const g = js.tokens(["CodeSaveBlocks", kk, K.WRAP, `$${hex8(K.PED_BLOCK)}`, K.PEDS, lk.rec, OWNED, K.ID, "$data"])[lk.i], pi = inv.parentIndex(String(g));
       for (const [it, sl, eq] of customRows) if (!inv.kidsOfGuid(String(g)).some((r) => inv.slot(r) === sl >>> 0)) inv.addRow(pi, it >>> 0, sl >>> 0, 1, !!eq);
       inv.save(); }
+    if (customNick) { try { setNickname(js, n, customNick[0], customNick[1]); } catch (e) {} } // a custom build's own phone name
     return { cleared, from: v.car ? v.car.name : "car", to: vname || (TEMPLATES[mid] && TEMPLATES[mid].name) || (car(joaat(mid)) || B || { name: mid }).name, plate, tracking: moved, built: src === "build" };
   }
   /* A car's mod-shop parts are rows under its owned-list row. Reset to stock deletes them (the trunk and anything with

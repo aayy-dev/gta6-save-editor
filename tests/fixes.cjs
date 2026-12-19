@@ -141,6 +141,18 @@ const numberOf = (u) => u[24] | (u[25] << 8);
   G6.replaceVehicle(j9, n9, "tempesta", "custom:offroad-valiant"); const u9 = rawAt(j9, n9), cp9 = G6.carParts(j9, n9, true), slots9 = new Set(cp9.rows.map((r) => cp9.inv.slot(r)));
   ok(partsOf(u9).length === CB.parts.length && G6.ownedLinks(j9).find((o) => o.id === G6.vehicles(j9)[n9].id).preset >>> 0 === 0x1f500350 && CB.rows.filter(([, sl]) => sl >>> 0 !== 0x7c8b37cc && sl >>> 0 !== 0x23c538be).every(([, sl]) => slots9.has(sl >>> 0)),
     "a swap to it writes the same parts, preset and mod-shop rows");
+  // the Off-Road Vitello: a custom build with its own phone name (Off-Road + Vitello labels)
+  const CV = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "custom_builds.json"), "utf8")).builds.find((x) => x.key === "off-road-vitello");
+  ok(G6.versions("vitello").some((v) => v.id === "custom:off-road-vitello" && v.name === "Off-Road Vitello" && v.tested), "the Vitello offers the Off-Road Vitello as a tested custom version");
+  const j10 = fresh(), r10 = G6.addVehicle(j10, "vitello", "outside", 1010, "custom:off-road-vitello"), u10 = rawAt(j10, r10.n), cp10 = G6.carParts(j10, r10.n, true), s10 = new Set(cp10.rows.map((r) => cp10.inv.slot(r)));
+  const wantV = new Set(CV.parts.map((p) => p >>> 0));
+  ok(partsOf(u10).length === CV.parts.length && partsOf(u10).every((p) => wantV.has(p >>> 0)) && new DataView(u10.buffer).getUint32(16, true) === CV.spec >>> 0, `the added Vitello holds the saved car's ${CV.parts.length} parts and spec`);
+  ok(G6.nickname(j10, r10.n).text === "Off-Road Vitello", `the phone names it Off-Road Vitello (got ${G6.nickname(j10, r10.n).text})`);
+  const skip10 = new Set([0x7c8b37cc, G6.joaat("slotid_trunk") >>> 0]), want10 = CV.rows.filter(([, sl]) => !skip10.has(sl >>> 0));
+  ok(want10.length > 20 && want10.every(([, sl]) => s10.has(sl >>> 0)), `its ${want10.length} mod-shop rows are under it`);
+  const j11 = fresh(), n11 = G6.vehicles(j11).findIndex((v) => v.owned && v.car && !v.air);
+  G6.replaceVehicle(j11, n11, "vitello", "custom:off-road-vitello");
+  ok(partsOf(rawAt(j11, n11)).length === CV.parts.length && G6.nickname(j11, n11).text === "Off-Road Vitello", "a swap to it writes its parts and its phone name");
 
   console.log(`${passes} passed, ${fails} failed`);
   process.exit(fails ? 1 : 0);
