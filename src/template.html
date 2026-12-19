@@ -2410,8 +2410,8 @@ const platformLabel = () => (S.platform === "pc" ? `PC save · ${PCNAME[(S.pc ||
 const EMUHINT = {
   victory: "Put the zip in the Saves folder next to the game, then F1 › IMPORT SAVE and restart. VIctory replaces its whole save folder on import, so export your VIctory saves first (F1 › EXPORT SAVE) if you want to keep others.",
   mandy: "Close the game. In the Leonida launcher open Saves › Restore and pick this zip; Mandy backs up your current saves first.",
-  larpcity: "Close the game and back up its data folder. Unzip into LarpCity's data folder (the one holding 7952987A) and keep the files already there: the saves get a version number above the game's own, so they are the ones it loads.",
-  direct: "Close the game and back up its data folder. Unzip into the emulator's data folder (the one holding 7952987A) and keep the files already there: the saves get a version number above the game's own, so they are the ones it loads.",
+  larpcity: "Close the game and back up its data folder. Unzip into LarpCity's data folder (the one holding 7952987A). From a PC save, the zip holds only the saves you changed, in the version folders they came from, so their files are replaced; from a PS5 save, each gets a version above the game's own.",
+  direct: "Close the game and back up its data folder. Unzip into the emulator's data folder (the one holding 7952987A). From a PC save, the zip holds only the saves you changed, in the version folders they came from, so their files are replaced; from a PS5 save, each gets a version above the game's own.",
 };
 const prefGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
 const prefSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -2471,10 +2471,12 @@ async function pcFiles(out, emu) {
   busy("Building the PC save…"); const keys = await saveKeys(), slots = [];
   try {
     if (S.platform === "pc") {
-      for (const o of out) { const e = S.entries.find((x) => x.name === o.name); if (!e || !e.pc) continue;
-        slots.push({ name: e.pc.name, f0: sameBytes(o.data, e.pc.jsav) ? e.pc.asav : await G6.sealAsav(keys, e.pc.asav, o.data) }); }
+      const direct = emu === "larpcity" || emu === "direct";
+      for (const o of out) { const e = S.entries.find((x) => x.name === o.name); if (!e || !e.pc) continue; const same = sameBytes(o.data, e.pc.jsav);
+        if (direct && same) continue; // a copy into the data folder carries only the slots you changed, over their own files
+        slots.push({ name: e.pc.name, version: e.pc.version, f0: same ? e.pc.asav : await G6.sealAsav(keys, e.pc.asav, o.data) }); }
       if ((emu === "victory" || emu === "mandy") && S.pc.lost.length) throw new Error(`${PCNAME[emu]} replaces its whole save folder on import, and ${S.pc.lost.join(", ")} couldn't be read from the opened save, so it would be lost. Choose LarpCity or another larp build (they only add files), or open a clean copy of the save.`);
-      if (!slots.length) throw new Error("There's no story save here to write for PC.");
+      if (!slots.length) throw new Error(direct ? "None of the saves has changes to write." : "There's no story save here to write for PC.");
       return G6.pcExport(slots, { target: emu, keep: S.pc.keep });
     }
     for (const o of out) {

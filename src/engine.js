@@ -522,9 +522,20 @@ const G6 = (() => {
   function pendingInfo(js) { const lp = ledgerPath(js); if (!lp) return null; const els = splitTop(js.text([...lp, PL.pending]));
     const amts = els.map((e) => pnum(e, PE.amt)); return { count: els.length, total: amts.reduce((a, b) => a + b, 0), largest: amts.length ? Math.max(...amts) : 0, stuck: amts.filter((a) => a >= 2000000).length,
       canAdd: els.some((e) => pnum(e, PE.bal) === -1) }; }
+  /* The pending cash row: currency_cash in slotid_currency under the pending container (item 72151ac3, slot c83ae766), the
+     parent of this row in all 24 game-written PS5 saves checked. Later in the story other containers hold currency_cash rows
+     in the same slot too (a VODKA save at Credit Check has three: 28,585 and 600 under 809f0363 and fc1a7563, the pending
+     38,500 under 72151ac3), so the row is picked by its container, then by its amount matching the queue. */
+  const PENDING_BOX = { item: 0x72151ac3, slot: 0xc83ae766 };
   function pendingCashRow(js) { const CASHH = joaat("currency_cash") >>> 0, SL = joaat("slotid_currency") >>> 0, hits = [];
-    for (let rec = 0; rec < playerRecords(js); rec++) { let v; try { v = invRaw(js, rec); } catch (e) { continue; } for (let r = 0; r < v.n(); r++) if (v.item(r) === CASHH && v.slot(r) === SL) hits.push({ rec, row: r, qty: v.qty(r) }); }
-    if (hits.length !== 1) throw new Error(`expected one pending cash row, found ${hits.length}`); return hits[0]; }
+    for (let rec = 0; rec < playerRecords(js); rec++) { let v; try { v = invRaw(js, rec); } catch (e) { continue; }
+      for (let r = 0; r < v.n(); r++) if (v.item(r) === CASHH && v.slot(r) === SL) { const p = v.parentRow(r);
+        hits.push({ rec, row: r, qty: v.qty(r), inBox: p >= 0 && v.item(p) === PENDING_BOX.item >>> 0 && v.slot(p) === PENDING_BOX.slot >>> 0 }); } }
+    let pick = hits.filter((h) => h.inBox);
+    if (pick.length !== 1) { let total = null; try { total = pendingInfo(js).total; } catch (e) {} const by = (pick.length ? pick : hits).filter((h) => h.qty === total); if (by.length === 1) pick = by; }
+    if (pick.length !== 1 && hits.length === 1) pick = hits;
+    if (pick.length !== 1) throw new Error(`couldn't tell which cash row holds the pending payments (${hits.length} currency rows, ${hits.filter((h) => h.inBox).length} in the pending container)`);
+    return pick[0]; }
   function addPending(js, count, amount, numbered = false) {
     count = Math.floor(Number(count)); amount = Math.floor(Number(amount));
     const most = DANGER ? 5000 : 1000;
@@ -4087,10 +4098,12 @@ const G6 = (() => {
        direct    the same for VODKA and the other larp builds, without blobs */
   function pcExport(slots, { target = "victory", keep = [], now = Date.now() / 1000 } = {}) {
     const direct = target === "larpcity" || target === "direct", root = direct ? `${PC.TITLE}/saves/${PC.USER}/${PC.SCID}/` : target === "mandy" ? `${PC.USER}/${PC.SCID}/` : `saves/${PC.USER}/${PC.SCID}/`;
-    const ver = direct ? `v${Math.max(1, Math.floor(now))}` : "v1", files = [];
+    // a slot opened from a PC save keeps its own version, so the zip lands on the files it came from; otherwise (from a PS5
+    // save) a data-folder copy takes the time as its version, above any the game made, and an import zip v1
+    const verOf = (sl) => (sl.version ? `v${sl.version}` : direct ? `v${Math.max(1, Math.floor(now))}` : "v1"), files = [];
     if (!direct) for (const c of keep) for (const [n, d] of Object.entries(c.files)) files.push({ name: `${root}${c.folder}/v${c.version}/${n}`, data: d });
     for (const s of slots) {
-      const base = `${root}${pcFolder(s.name)}/${ver}/`;
+      const base = `${root}${pcFolder(s.name)}/${verOf(s)}/`;
       files.push({ name: base + "0", data: s.f0 }, { name: base + "1", data: pcHeaderFile(s.f0) });
       if (target === "larpcity") files.push({ name: base + "blobs", data: Uint8Array.of(2, 0, 0, 0) });
       files.push({ name: base + "manifest", data: pcManifest(s.name) });

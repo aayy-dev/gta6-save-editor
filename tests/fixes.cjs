@@ -93,6 +93,18 @@ const numberOf = (u) => u[24] | (u[25] << 8);
   ok(after && after !== before && !G6.isStandoutId(after) && after !== (tpl.cfg >>> 0), `a swapped car gets a fresh serial (${before.toString(16)} -> ${after.toString(16)})`);
   const u4 = rawAt(js4, ni); ok(!G6.vehicles(js4).map((_, i) => i).filter((i) => i !== ni).some((i) => numberOf(rawAt(js4, i)) === numberOf(u4)), "the swapped record's number is unique");
 
+  // ---- pending payments on a save with more than one currency row (a VODKA save at Credit Check: 3 rows, one pending)
+  const VODKA = "B:/GTA6/work/larp-investigation/vodka-0.7.7/data-play/7952987A/saves/0009000000000001/00000000-0000-0000-0000-00007952987a/SARC0013~f3ad3be1a05a87d2/v4/0";
+  const keyFile = path.join(process.env.LOCALAPPDATA || "", "gta6-ps5-to-victory", "gta6_save_tool.py");
+  if (fs.existsSync(VODKA) && fs.existsSync(keyFile)) {
+    const K = G6.saveKeys(fs.readFileSync(keyFile, "utf8")), jv = new G6.Jsav(await G6.openAsav(K, new Uint8Array(fs.readFileSync(VODKA))));
+    const before = G6.pendingInfo(jv), r = G6.addPending(jv, 2, 1000), after = G6.pendingInfo(jv);
+    const CASH = G6.joaat("currency_cash") >>> 0, SL = G6.joaat("slotid_currency") >>> 0, v = G6.invRaw(jv, 0), rows = [];
+    for (let i = 0; i < v.n(); i++) if (v.item(i) === CASH && v.slot(i) === SL) rows.push([v.item(v.parentRow(i)).toString(16), v.qty(i)]);
+    ok(after.count === before.count + 2 && rows.length === 3 && rows.some(([p, q]) => p === "72151ac3" && q === after.total) && rows.some(([, q]) => q === 28585) && rows.some(([, q]) => q === 600),
+      `pending payments add on a save with three currency rows; only the pending container's row changes (${JSON.stringify(rows)})`);
+  } else console.log("note: the VODKA save isn't on this PC; the three-row pending test is skipped");
+
   console.log(`${passes} passed, ${fails} failed`);
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

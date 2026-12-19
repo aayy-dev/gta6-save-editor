@@ -126,6 +126,13 @@ function editCash(jsav, v) { const js = new G6.Jsav(jsav); G6.setCash(js, 1, v);
   const m2 = await G6.retargetAsav(K, ma, 2);
   ok(mh.slot === "SARC0015" && m2.length === mh.stored && same(await G6.openAsav(K, m2), ps5.find((e) => e.name === "sdimg_sce_sdmemory/memory.dat").data), "the PS5 autosave goes to PC at its real length and decrypts to memory.dat");
 
+  // ---- a slot opened from a PC save keeps its own version in every layout
+  for (const target of ["larpcity", "direct", "victory", "mandy"]) {
+    const files = G6.pcExport([{ name: "SARC0005", f0: P.slots[0].asav, version: 6 }], { target, now: 1797000000 });
+    ok(files.some((f) => /SARC0005~[0-9a-f]{16}\/v6\/0$/.test(f.name)) && !files.some((f) => /\/v1797000000\//.test(f.name)), `${target}: a PC slot keeps its version (v6)`); }
+  ok(G6.pcExport([{ name: "SARC0005", f0: P.slots[0].asav }], { target: "larpcity", now: 1797000000 }).some((f) => /\/v1797000000\/0$/.test(f.name)), "a slot with no version (from a PS5 save) still gets the time as its version in a data-folder copy");
+  ok(P.slots[0].version === 1, "openPc reports each slot's version");
+
   console.log(`${passes} passed, ${fails} failed`);
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
