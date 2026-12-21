@@ -38,6 +38,13 @@ for m in re.finditer(r'\("([a-z0-9_]+)", "([a-z0-9_]+)", "((?:[^"\\]|\\.)*)", "(
 # Save Garage spells one internal name "mobilityscooter_unique_patriotic_reset1"; the game's own id (vehicle packs, item
 # catalog VEHICLEPRESET_MOBILITYSCOOTER_UNIQUE_PATRIOTIC_RESET1) is joaat of "..._preset1" = f7f4b8ee.
 if 'd46930c2' in presets: presets['f7f4b8ee'] = presets.pop('d46930c2')
+# Standouts the presets table lacks. Purple Drank Emerus: vehicle configuration c40c688d in the vehicle packs (struct
+# 51019114, item 6ee4bce0, spec fc517acc like the other Emerus standouts); the car found on Waxman Island carries 147 of
+# its 148 parts (checked in game, 21 Dec 2026).
+EXTRA_PRESETS = {
+    'c40c688d': ['emerus', 'Purple Drank Emerus', 'Progen Emerus stashed on Waxman Island by some car thieves. Comes with custom mods and a pearlescent finish.'],
+}
+for k, v in EXTRA_PRESETS.items(): presets.setdefault(k, v)
 sp = B[B.index('pub const SPECIALS'):B.index('pub fn specials')]
 specials = []
 for m in re.finditer(r'Special \{ model: 0x([0-9a-f]+), preset: 0x([0-9a-f]+), parts: &\[([^\]]*)\] \}', sp):
