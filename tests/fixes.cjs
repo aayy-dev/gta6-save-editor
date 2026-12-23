@@ -28,6 +28,14 @@ const numberOf = (u) => u[24] | (u[25] << 8);
   // ---- body value
   const all = zip.filter((e) => G6.kind(e.data) === "jsav").map((e) => new G6.Jsav(e.data));
   ok(all.every((js) => ["jason", "lucia"].every((w) => { const b = G6.bodyState(js, w); return b && b.ok; })), "every game-written body reads as in step (the model matches the game)");
+
+  // ---- skills to 99 leave the body alone (attribute 14 is the weight look, not a skill)
+  for (const w of ["jason", "lucia"]) {
+    const js = fresh(), at = () => js.block(0x22a87829).$0xdad204f6.map((x) => (x.$0x749dbb9e.$data || x.$0x749dbb9e).map(Number)), before = at(), n = G6.setSkills(js, w, 99), now = at();
+    const ch = now.flatMap((r, i) => r.map((v, k) => [i, k, before[i][k], v]).filter(([, , x, y]) => x !== y));
+    ok(n > 0 && ch.length === n && ch.every(([, k, , y]) => [9, 10, 13, 15, 19, 20, 35].includes(k) && y === 99), `${w}: skills to 99 raises the seven skills and nothing else (changed ${ch.map((c) => c[1])})`);
+    ok(G6.bodyState(js, w).ok, `${w}: the body stays in step after skills to 99`);
+  }
   let js = fresh(); const b0 = G6.bodyState(js, "lucia");
   G6.setLevel(js, "lucia", "muscle", 4); let b = G6.bodyState(js, "lucia");
   ok(b.strength === 4 && b.weight === 0 && b.body === 16 && b.slots[0] === 100 && b.slots[1] === 40 && b.ok, `Lucia's top strength writes weight 0, body 16, look slots 100/40 (was ${JSON.stringify(b0)})`);

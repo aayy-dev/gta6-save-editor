@@ -3125,9 +3125,10 @@ const G6 = (() => {
     }));
     return n;
   }
-  // Player (player.py): special meter (slot 24), skills (slots 9,10,13,14,15,19,20,35; raise only, up to 99),
+  // Player (player.py): special meter (slot 24), skills (slots 9,10,13,15,19,20,35; raise only, up to 99;
+  // slot 14 is the weight look, part of the body above, where 99 is next to the heaviest),
   // criminal profile (float -100..+4) and the pair's relationship (within its script caps, unless locked/disabled).
-  const SKILL_SLOTS = [9, 10, 13, 14, 15, 19, 20, 35];
+  const SKILL_SLOTS = [9, 10, 13, 15, 19, 20, 35];
   function playerInfo(js) {
     const pc = js.block(0x22a87829); if (!pc) return null;
     const ents = pc.$0xdad204f6 || [];
