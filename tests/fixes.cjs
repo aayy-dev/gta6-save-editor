@@ -113,6 +113,20 @@ const numberOf = (u) => u[24] | (u[25] << 8);
       `pending payments add on a save with three currency rows; only the pending container's row changes (${JSON.stringify(rows)})`);
   } else console.log("note: the VODKA save isn't on this PC; the three-row pending test is skipped");
 
+  // ---- joining a long list of pending payments (the player's PC autosave with 11,005 of them, 5 made by the game)
+  const LONG = "B:/GTA6/work/save-backups/saves-0.8.1-20261223-2304-before-mission-tests/0009000000000001/00000000-0000-0000-0000-00007952987a/SARC0015~f3ad35e1a05a7da0/v2430/0";
+  if (fs.existsSync(LONG) && fs.existsSync(keyFile)) {
+    const K = G6.saveKeys(fs.readFileSync(keyFile, "utf8")), jl = new G6.Jsav(await G6.openAsav(K, new Uint8Array(fs.readFileSync(LONG))));
+    const before = G6.pendingInfo(jl), ids = new Set(G6.pendingIds(jl)), join = G6.joinPending(jl), after = G6.pendingInfo(jl), kept = G6.pendingIds(jl).filter((u) => ids.has(u)); G6.verify(jl.toBytes());
+    ok(before.count === 11005 && join.changed && after.total === before.total && G6.pendingCash(jl) === before.total && after.count === join.after && after.count < 260 && after.stuck === 0,
+      `Join payments: ${before.count} -> ${after.count} rows, still $${after.total}`);
+    ok(kept.length >= 5 && new Set(G6.pendingIds(jl)).size === after.count, "joining keeps the payments the game made itself, and every ID is unique");
+    ok(!G6.joinPending(jl).changed, "joining twice changes nothing");
+    G6.addPending(jl, 1000, 20000, true); const more = G6.pendingInfo(jl), again = G6.joinPending(jl);
+    ok(more.many && again.changed && again.total === more.total && again.after < 270, "a list made long again joins again");
+  } else console.log("note: the long PC autosave isn't on this PC; the join test is skipped");
+  ok([0, 1, 9999, 13700001, 280676500, 2147483647].every((t) => { const x = G6.pendingSplit(t); return x.reduce((a, b) => a + b, 0) === t && x.every((n) => n > 0 && n < 2000000); }), "every split adds up, and each payment can clear");
+
   // ---- trackers: all five tracker words count, and Remove all takes every tracker off (old edited save with 11 tracked cars)
   ok([0xbcd8a25f, 0x3a402c7e, 0x6cfddd3e, 0x8bc8be8d, 0x2147f71c].every((w) => G6.PLATE_TEXT_WORDS && true), "tracker words listed");
   const v6 = path.join(ROOT, "..", "ps5-test-saves", "old-v2", "GTA6_ps5_MAIN-edited-v6_dec.zip");

@@ -521,7 +521,7 @@ const G6 = (() => {
     return found; }
   function pendingInfo(js) { const lp = ledgerPath(js); if (!lp) return null; const els = splitTop(js.text([...lp, PL.pending]));
     const amts = els.map((e) => pnum(e, PE.amt)); return { count: els.length, total: amts.reduce((a, b) => a + b, 0), largest: amts.length ? Math.max(...amts) : 0, stuck: amts.filter((a) => a >= 2000000).length,
-      canAdd: els.some((e) => pnum(e, PE.bal) === -1) }; }
+      canAdd: els.some((e) => pnum(e, PE.bal) === -1), many: els.length > PENDING_MANY }; }
   /* The pending cash row: currency_cash in slotid_currency under the pending container (item 72151ac3, slot c83ae766), the
      parent of this row in all 24 game-written PS5 saves checked. Later in the story other containers hold currency_cash rows
      in the same slot too (a VODKA save at Credit Check has three: 28,585 and 600 under 809f0363 and fc1a7563, the pending
@@ -548,8 +548,7 @@ const G6 = (() => {
     if (!tpl) throw new Error("this save has no game-written pending payment to copy the layout from: get one in game first (sell to a fence while the bank is full)");
     let id = Math.max(0, ...ids.filter((x) => Number.isFinite(x))); const add = [];
     for (let i = 0; i < count; i++) { let e = pset(pset(tpl, PE.id, ++id), PE.amt, amount + (numbered ? els.length + i + 1 : 0));
-      const h = (n) => (joaat(`pending:${id}:${n}`) >>> 0).toString(16).padStart(8, "0"), u = `${h(1)}-${h(2).slice(0, 4)}-4${h(2).slice(5, 8)}-a${h(3).slice(1, 4)}-${h(4)}${h(5).slice(0, 4)}`;
-      e = e.replace(new RegExp(`"${pkey(PE.uuid)}":\\{"\\$data":"[^"]*"\\}`), `"${PE.uuid}":{"$data":"${u}"}`); add.push(e); }
+      add.push(pendWithId(e, id)); }
     const all = els.concat(add), total = all.reduce((a, e) => a + pnum(e, PE.amt), 0);
     if (total > PENDING_MAX_TOTAL) throw new Error(`the pending total would pass $${PENDING_MAX_TOTAL.toLocaleString("en-US")}, which the game may not handle`);
     const pr = pendingCashRow(js), old = pr.qty;
@@ -561,6 +560,37 @@ const G6 = (() => {
       if (r.length > 1) { try { const chk = money(js, pr.rec).accounts.checking.total; r = r.filter((i) => Number(S.toks[i]) - old === chk); } catch (e) {} }
       if (r.length === 1) { const owner = S.C[r[0]]; for (const i of [r[0], ...S.A.map((a, x) => x).filter((x) => S.A[x] === i274 && S.C[x] === owner)]) S.toks[i] = String(Number(S.toks[i]) + delta); js.setTokens(S.path, S.toks); stats = true; } }
     return { added: count, total, count: all.length, stats };
+  }
+  /* The ATM's Transactions page adds every waiting payment to one list, without a limit (script 17ca1d94:1e9bca). On 24 Dec 2026 it
+     froze and closed the game on a PC save with 11,005 of them; PS5 saves with 227 are fine. So a long list is joined into few
+     payments of the same total. The game pays each one only when it fits whole, passes over those that don't and tries the next
+     (08d17348:9c2727), so small payments that top the bank up often come first and large ones carry the rest. Payments the game made
+     itself stay as they are; only the editor's (their id is made from their number) are joined. */
+  const PENDING_MANY = 300, PENDING_STEPS = [[20, 10000], [20, 25000], [20, 50000], [20, 100000], [20, 250000], [10, 500000]];
+  const pendUuid = (id) => { const h = (n) => (joaat(`pending:${id}:${n}`) >>> 0).toString(16).padStart(8, "0"); return `${h(1)}-${h(2).slice(0, 4)}-4${h(2).slice(5, 8)}-a${h(3).slice(1, 4)}-${h(4)}${h(5).slice(0, 4)}`; };
+  const pendWithId = (e, id) => pset(e, PE.id, id).replace(new RegExp(`"${pkey(PE.uuid)}":\\{"\\$data":"[^"]*"\\}`), `"${PE.uuid}":{"$data":"${pendUuid(id)}"}`);
+  function pendingSplit(total) { const out = []; let rest = total;
+    const small = PENDING_STEPS.reduce((t, [n, a]) => t + n * a, 0), big = Math.max(0, Math.ceil((total - small) / PENDING_MAX_ONE));
+    for (const [n, a] of PENDING_STEPS) for (let i = 0; i < n && rest >= a; i++) { out.push(a); rest -= a; }
+    if (big) for (; rest > PENDING_MAX_ONE; rest -= PENDING_MAX_ONE) out.push(PENDING_MAX_ONE);
+    if (rest > 0) out.push(rest);
+    return out; }
+  const pendingIds = (js) => splitTop(js.text([...ledgerPath(js), PL.pending])).map((e) => (e.match(new RegExp(`"${pkey(PE.uuid)}":\\{"\\$data":"([^"]*)"`)) || [])[1]);
+  const pendingCash = (js) => pendingCashRow(js).qty;
+  function joinPending(js) {
+    const lp = ledgerPath(js); if (!lp) throw new Error("this save has no bank ledger yet");
+    const qp = [...lp, PL.pending], els = splitTop(js.text(qp)), real = els.filter((e) => pnum(e, PE.bal) === -1), uid = (e) => (e.match(new RegExp(`"${pkey(PE.uuid)}":\\{"\\$data":"([^"]*)"`)) || [])[1];
+    const ours = real.filter((e) => uid(e) === pendUuid(pnum(e, PE.id))), game = real.filter((e) => !ours.includes(e)), sum = (L) => L.reduce((t, e) => t + pnum(e, PE.amt), 0);
+    if (!ours.length) return { before: real.length, after: real.length, total: sum(real), changed: false };
+    const cash = pendingCashRow(js).qty, left = cash - sum(game);
+    if (left < 0) throw new Error(`the save holds ${cash.toLocaleString("en-US")} of waiting money, less than its own payments add up to, so nothing was joined`);
+    let id = Math.min(...ours.map((e) => pnum(e, PE.id))); const add = pendingSplit(left).map((amt) => pendWithId(pset(ours[0], PE.amt, amt), id++));
+    if (game.length + add.length >= real.length) return { before: real.length, after: real.length, total: sum(real), changed: false };
+    let all = game.concat(add);
+    if (!all.length) { let e = pset(pset(pset(ours[0], PE.id, 0), PE.amt, 0), PE.bal, 0); // the game saves an empty list as one entry of zeros
+      e = e.replace(/"\$data":"0x[0-9a-fA-F]{8}"/g, '"$data":"0x00000000"').replace(/"\$data":"[0-9a-f]{8}-[^"]*"/, '"$data":"00000000-0000-0000-0000-000000000000"').replace(/("\$0x6d0bd92f":)-?\d+/, "$10"); all = [e]; }
+    const [k, sp, ep] = js.span(qp); js.replaceSpan(k, sp, ep, enc.encode(`[${all.join(",")}]`));
+    return { before: real.length, after: game.length + add.length, total: cash, changed: true, emptied: !(game.length + add.length) };
   }
   function statMirror(js, cat, old, nv, alsoBoth, extra = 0) {
     const S = statsArrays(js);
@@ -4207,7 +4237,7 @@ const G6 = (() => {
   }
 
   return { NICK, policeLook, vehicleDirt, washVehicle, washAll, dirtSummary, collab1010, give1010, itemClash, addSafe, nickname, setNickname, ganadoState, restoreGanado, removeVehicle, setVehicleNames, realName, nameVehicles, forceRelationship, sharedItem, SAVE_TOOL, saveKeys, encryptIntoChives, openAsav, slayerAsav, noModCars, allowMods, NO_MOD_TAGS, trackedCars, removeAllTrackers, bodyState, repairBody, toFullRecord, uniqueNumber, isStandoutId, standoutSerials, fixStandoutSerials, parkingClashes, PLATE_TEXT_WORDS, PC, pcFolder, pcManifest, pcHeaderFile, asavHeader, sealAsav, retargetAsav, chivesAsav, replaceChivesAsav, pcContainers, detectPlatform, pcLayout, openPc, pcExport, sfoSet, ps5FromTemplate, lz4Compress, K, MONEY, ACCOUNTS, joaat, hex8, label, name, arr, setNames: (m) => { NAMES = m; }, setCars: (m) => { CARS = m; }, repairJasonStrength, relationshipLevel, setPaintJobs, paintJobs, currentPaintJob, setPaintJob, trackers, removeTracker, setPoliceVariants, storyFixes, applyStoryFix, storyChapter, completionRecords, setStoryGarments, isStoryGarment,
-    readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
+    readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, joinPending, pendingIds, pendingCash, pendingSplit, PENDING_MANY, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle: noTrackersAfter(importVehicle), canRegister, addVehicle: noTrackersAfter(addVehicle), addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, markGunsBought, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle: noTrackersAfter(replaceVehicle, (n, a) => n === a[0]), vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
       if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, properties, giveProperty, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
