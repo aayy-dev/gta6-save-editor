@@ -1947,9 +1947,12 @@ function dupBanner(js) {
   let D = []; try { D = G6.duplicateGuids(js); } catch (e) { return ""; } if (!D.length) return "";
   return `<div class="warnbox" style="margin-bottom:14px"><b>${D.length} item${D.length === 1 ? "" : "s"} share an ID with another record's item.</b> The game keeps only one of each pair, so the other vanishes in game (that's why tools, Adrenaline and throwable ammo added by the editor before 2 December didn't show up). Fix gives each one an ID of its own; then load the save again.<div class="row" style="margin-top:8px"><button class="btn small primary" type="button" data-act="fixguids">Fix ${D.length} duplicate ID${D.length === 1 ? "" : "s"}</button></div></div>`;
 }
-function accessCard(js) {
-  const A = G6.vehicleAccess(js); if (!A) return "";
-  return `<p><b>Vehicle access stage:</b> ${A.level} <span class="dim">· 1 in every early-story save we have (only the story car), 2 in every later one, including the saves where added cars showed up. Probably the game's personal-vehicle stage; raising it is a test.</span></p><div class="row">${[1, 2].map((l) => `<button class="btn small" type="button" data-act="vaccess" data-level="${l}"${A.level === l ? " disabled" : ""}>Set to ${l}</button>`).join("")}</div>`;
+/* The 'Stored vehicles' limit of Pay 'n' Spray's Register page: a base number in the save plus the garage spots. */
+function storedCard(js) {
+  const L = G6.storedLimit(js); if (!L) return "";
+  return `<section class="card stored" style="margin-top:14px"><h3>Stored vehicles limit${L.limit === null ? "" : ` <span class="dim" style="font-size:14px">${L.limit}</span>`}</h3>
+<div class="hint desc"><p>How many cars Pay 'n' Spray lets you register: a base number${L.spots === null ? " plus your garage spots" : ` (<b>${L.base}</b>) plus your garage spots (<b>${L.spots}</b>)`}.</p><ul><li>The game's own base is 2, and 1 early in the story</li><li>Cars past your garage spots have no garage to stand in</li><li>Read in the game on PC; not tested on a PS5</li></ul></div>
+<div class="row"><label for="sbase">Base (1 to ${L.max})</label><input class="q" id="sbase" type="number" min="1" max="${L.max}" step="1" value="${L.base}" style="width:90px"><button class="btn primary" type="button" data-act="storedbase">Set</button></div></section>`;
 }
 /* The game's per-vehicle Progress stats (top speed, distance, time driven), shown as the game shows them. */
 let VST = {};
@@ -2049,10 +2052,10 @@ ${full ? "" : `<p class="dim">Empty</p><details class="vact"><summary>Park a car
 <div class="vlist">${outside.length ? outside.map(row).join("") : '<p class="dim">No cars outside.</p>'}</div>
 ${addCarCard(js, G, V, O)}
 <h2 class="vsec">Garages <span class="dim">${G.length} owned</span></h2>
-<div class="ggrid">${G.map(garageCard).join("")}</div>${propsCard(js)}
+<div class="ggrid">${G.map(garageCard).join("")}</div>${propsCard(js)}${storedCard(js)}
 ${guess ? '<p class="hint">* Name from the SaveRift catalog; the others match Garlic Saves\' car list.</p>' : ""}${dup ? '<p class="hint">Two records share a plate, model and garage: that vehicle was duplicated in this save.</p>' : ""}
 <details style="margin-top:18px" data-key="mods"><summary>Mod shop: paint, rims, parts, repair bills</summary><div data-lazy="mods"><p class="dim">Loading…</p></div></details>
-<details style="margin-top:10px"><summary>Advanced</summary><section class="card" style="margin-top:12px">${accessCard(js)}
+<details style="margin-top:10px"><summary>Advanced</summary><section class="card" style="margin-top:12px">
 <div class="hint desc" style="margin-top:12px"><p>Plate edits may not stick: the stored text doesn't always match what the game shows (your Ganado reads BOB RU in Donnie's Drop but shows J26 4B7 in game).</p><p class="foot">${V.length} saved vehicle records; Garlic notes the phone lists up to 40.</p></div>
 ${O.length ? `<p><b>Owned, without a saved record:</b> ${O.map((o) => `${o.car ? carName(o.car) : "Unknown model"} <span class="dim">(${esc(o.where)})</span>`).join(", ")}</p>` : ""}
 <h3 style="margin-top:22px">Vehicle brands in the stats</h3><p class="hint">The game keeps ${slots.length} slots for this: ${new Set(slots.map((s) => s.field)).size} brands × ${slots.length / Math.max(1, new Set(slots.map((s) => s.field)).size)} scopes, in one stat category whose name is still hashed. Only brands this player used are non-zero.</p>${Object.keys(act).length ? `<div class="row">${Object.entries(act).sort((a, b) => b[1] - a[1]).map(([b, n]) => `<span class="chip t">${esc(b.replace(/^./, (x) => x.toUpperCase()))} × ${n}</span>`).join("")}</div>` : '<p class="hint">No brand activity yet.</p>'}</section></details>`;
@@ -2062,7 +2065,7 @@ ${O.length ? `<p><b>Owned, without a saved record:</b> ${O.map((o) => `${o.car ?
    The kinds Save Garage calls experimental (not sold in the game: two unused garages, safehouses, impound lots, a story
    property) show only in Advanced mode and ask before writing. */
 const PROP_GROUPS = [["sold", "Sold in game", "Vice City Real Estate sells these."], ["story", "Story", "The story normally gives these."],
-  ["edition", "Edition", "Edition content (GTA+, Ultimate Edition, Vintage Vice City Pack)."], ["unsold", "Not sold in game", "The game never sells these. The two garages are tested in the game; the impound lots aren't."]];
+  ["edition", "Edition", "Edition content (GTA+, Ultimate Edition, Vintage Vice City Pack)."], ["unsold", "Not sold in game", "The game never sells these. McClane Garage is tested on PC with a car in it, Scuttlebutt Drive only that it opens. The impound lots are untested."]];
 function propGroup(p) { return p.edition ? "edition" : p.purchasable ? "sold" : p.unavailable || p.impound ? "unsold" : "story"; }
 function propsCard(js) {
   let P = null; try { P = G6.properties(js); } catch (e) {}
@@ -2700,7 +2703,7 @@ document.addEventListener("click", (ev) => {
     if (!confirm(`Delete ${(v.car && v.car.name) || "this car"}?\n\nIt undoes the change that added it. Later changes to this car go with it; your other changes stay.`)) return;
     undoMany([L], `adding ${(v.car && v.car.name) || "that vehicle"} (deleted it)`); }
   else if (t.dataset.act === "parkcar") { const to = t.dataset.place, sel = $(`#park-${to}`); if (vpkNeed(sel)) return; const [m, lk] = sel.value.split("|"), seed = Date.now(); edit(S.file, (js) => { const x = G6.addVehicle(js, m, to === "outside" ? "outside" : Number(to), seed, lk || ""); return `Added ${x.model} (plate ${x.plate.trim()}) to ${x.where}${x.built ? `, built ${lk ? "as that version" : "from stock"}${x.tested ? "" : ", untested"}` : ""} (experimental)`; }, { cars: true }); }
-  else if (t.dataset.act === "vaccess") { const l = Number(t.dataset.level); edit(S.file, (js) => `Vehicle access stage set to ${G6.setVehicleAccess(js, l).level}`); }
+  else if (t.dataset.act === "storedbase") { const n = Number($("#sbase").value); edit(S.file, (js) => { const r = G6.setStoredBase(js, n); return `Stored vehicles limit: base ${r.base}${r.limit === null ? "" : `, ${r.limit} in all`}`; }, { cat: "Vehicles" }); }
   else if (t.dataset.act === "modset") { const { rec, row, main } = t.dataset, part = Number($(`#mod-${rec}-${row}-${main}`).value); edit(S.file, (js) => { const r = G6.setVehicleMod(js, Number(rec), Number(row), Number(main), part); return `Mod shop: ${r.from} → ${r.to}${r.record ? " (the car's own paint parts swapped too)" : ""}`; }); }
   else if (t.dataset.act === "modadd") { const { rec, row, slot } = t.dataset, part = Number($(`#modadd-${rec}-${row}-${slot}`).value); edit(S.file, (js) => { const r = G6.addVehicleMod(js, Number(rec), Number(row), Number(slot), part); return `Mod shop: added ${r.name}`; }); }
   else if (t.dataset.act === "repairs") { edit(S.file, (js) => { const n = G6.clearRepairs(js); return `Cleared ${n} repair bill${n === 1 ? "" : "s"}`; }); }

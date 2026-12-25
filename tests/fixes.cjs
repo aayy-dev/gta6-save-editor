@@ -187,6 +187,12 @@ const numberOf = (u) => u[24] | (u[25] << 8);
   const un = G6.unlockProperties(jh); G6.verify(jh.toBytes());
   ok(un.length === 2 && look(jh).every((p) => !p.off && p.catalog === 15) && !G6.unlockProperties(jh).length, "unlocking turns both on once, and changes nothing the second time");
 
+  // the 'Stored vehicles' limit: a base in the save plus the counted garage spots
+  const js1 = fresh(), l0 = G6.storedLimit(js1), l1 = G6.setStoredBase(js1, 23); G6.verify(js1.toBytes());
+  ok(l0 && (l0.base === 1 || l0.base === 2) && l1.base === 23 && l1.limit === 23 + l0.spots, `the stored vehicles base goes from ${l0 && l0.base} to 23 (limit ${l1.limit})`);
+  let bad1 = 0; for (const v of [0, 24, 2.5, "x"]) try { G6.setStoredBase(js1, v); } catch (e) { bad1++; }
+  ok(bad1 === 4 && G6.storedLimit(js1).base === 23, "a base out of range is refused and changes nothing");
+
   console.log(`${passes} passed, ${fails} failed`);
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
