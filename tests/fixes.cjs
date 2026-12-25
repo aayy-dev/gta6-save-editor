@@ -193,6 +193,14 @@ const numberOf = (u) => u[24] | (u[25] << 8);
   let bad1 = 0; for (const v of [0, 24, 2.5, "x"]) try { G6.setStoredBase(js1, v); } catch (e) { bad1++; }
   ok(bad1 === 4 && G6.storedLimit(js1).base === 23, "a base out of range is refused and changes nothing");
 
+  // Bayside Apartment after the story has moved on: given with its bed, without the experimental option; before that it stays the story's
+  const jb = fresh(), bay = (j) => G6.properties(j).list.find((p) => p.id === "3bbf01dd"), tagsOf = (j) => j.block(0x8496351d)["$0x87fcfc4b"].map((x) => parseInt(x["$0x964561c1"].$data, 16) >>> 0);
+  const moved = tagsOf(jb).includes(0x8f7df0dd), had = bay(jb).owned, nTags = tagsOf(jb).length;
+  if (moved && !had) {
+    const r = G6.giveProperty(jb, "3bbf01dd"); G6.verify(jb.toBytes()); const b = bay(jb), T = tagsOf(jb);
+    ok(b.owned && b.layoutOk && !b.noBed && r.bed && T.includes(0x9c646e89) && T.length === nTags + 1 && new Set(T).size === T.length, "Bayside Apartment is given with its bed, one new condition, no duplicates");
+  } else ok(bay(jb).experimental && !bay(jb).noBed, "before the Y Hotel, Bayside Apartment stays story only");
+
   console.log(`${passes} passed, ${fails} failed`);
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

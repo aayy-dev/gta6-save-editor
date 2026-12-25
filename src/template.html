@@ -2076,10 +2076,12 @@ function propsCard(js) {
 <button class="btn small${p.experimental ? "" : " primary"}" type="button" data-act="giveprop" data-id="${p.id}"${p.experimental ? ' data-x="1"' : ""} aria-label="Give ${esc(p.label)}">Give</button></div>`;
   const off = P.list.filter((p) => p.off), offBox = off.length ? `<div class="prow"><div><b>${off.map((p) => esc(p.label)).join(", ")}</b> <span class="chip warn">switched off</span><p class="hint">You own ${off.length === 1 ? "it" : "them"}, but the game keeps ${off.length === 1 ? "it" : "them"} shut: ${off.length === 1 ? "it isn't" : "they aren't"} unlocked in this save.</p></div>
 <button class="btn small primary" type="button" data-act="unlockprops">Unlock</button></div>` : "";
+  const bedBox = P.list.some((p) => p.noBed) ? `<div class="prow"><div><b>Bayside Apartment</b> <span class="chip warn">no bed</span><p class="hint">You own it again, but the story took its bed out.</p></div>
+<button class="btn small primary" type="button" data-act="baybed">Bring back</button></div>` : "";
   const groups = PROP_GROUPS.map(([k, t, d]) => { const L = shown.filter((p) => propGroup(p) === k); return L.length ? `<h4 class="pgroup">${t} <span class="dim">${L.length}</span></h4><p class="hint">${d}</p><div class="plist">${L.map(rowOf).join("")}</div>` : ""; }).join("");
   return `<section class="card props"><h3>Properties you don't own yet <span class="dim" style="font-size:14px">${todo.length}</span></h3>
 <div class="hint desc"><p>Give a garage or property this save doesn't own. It's written the way the game writes a purchase, at no cost.</p><ul><li>Its garage shows up above, ready to park in</li><li>Sold in game: BuckMe's history gets a $0 Vice City Real Estate entry</li><li>Properties owned (Progress) goes up by one, as in game</li></ul><p class="foot">Ported from Save Garage. Not tested on a PS5 yet: keep your original zip.${hidden ? ` ${plural(hidden, "more", "more")} (story only or not sold in game) in Advanced mode.` : ""}</p></div>
-${offBox}${groups || (hidden ? "" : '<p class="dim">This save owns every property.</p>')}</section>`;
+${offBox}${bedBox}${groups || (hidden ? "" : '<p class="dim">This save owns every property.</p>')}</section>`;
 }
 function plateNotes(v) {
   return v.special ? "Game rewrites it" : v.owned ? "Untested in game" : G6.plateReverts(v.plate) ? "Shows registered plate" : "";
@@ -2697,8 +2699,9 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "primary") { const ref = carRef(cur(), Number(t.dataset.n)); edit(S.file, (js) => { const P = G6.primary(js); if (!P || P.n < 0) throw new Error("no story car in this save"); const r = G6.replaceVehicle(js, P.n, "", `record:${carAt(js, ref)}`); return `★ The story car is now ${r.to} (copied from the car you picked)${r.cleared ? `; ${r.cleared} old mod-shop parts taken off` : ""}`; }); }
   else if (t.dataset.act === "giveprop") { const id = t.dataset.id, x = !!t.dataset.x, p = (G6.properties(cur()).list || []).find((q) => q.id === id); if (!p) return;
     if (x && !confirm(`Give ${p.label}?\n\n${p.story ? "The story normally gives this one" : "The game doesn't sell this one"}, and giving it hasn't been tried in game (Save Garage marks it experimental). Keep your original zip. You can undo this from Changes.`)) return;
-    edit(S.file, (js) => { const r = G6.giveProperty(js, id, { experimental: x }); return `Property given: ${r.label}${r.ledger && r.ledger.entry ? ", with a $0 Real Estate entry" : ""}${x ? (p.story ? " (story only, untested)" : " (not sold in game, untested)") : " (experimental)"}`; }, { cat: "Vehicles" }); }
+    edit(S.file, (js) => { const r = G6.giveProperty(js, id, { experimental: x }); return `Property given: ${r.label}${r.ledger && r.ledger.entry ? ", with a $0 Real Estate entry" : ""}${r.bed ? ", with its bed" : ""}${x ? (p.story ? " (story only, untested)" : " (not sold in game, untested)") : ""}`; }, { cat: "Vehicles" }); }
   else if (t.dataset.act === "unlockprops") edit(S.file, (js) => { const d = G6.unlockProperties(js); if (!d.length) throw new Error("no owned garage is switched off"); return `Unlocked: ${d.join(", ")}`; }, { cat: "Vehicles" });
+  else if (t.dataset.act === "baybed") edit(S.file, (js) => { G6.baysideBed(js); return "Bayside Apartment: the bed is back"; }, { cat: "Vehicles" });
   else if (t.dataset.act === "vdel") { const v = G6.vehicles(cur())[Number(t.dataset.n)], L = v && addedBy(v.id); if (!L) { note("Only cars added in this session can be deleted here.", "bad"); return; }
     if (!confirm(`Delete ${(v.car && v.car.name) || "this car"}?\n\nIt undoes the change that added it. Later changes to this car go with it; your other changes stay.`)) return;
     undoMany([L], `adding ${(v.car && v.car.name) || "that vehicle"} (deleted it)`); }

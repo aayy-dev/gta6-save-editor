@@ -959,6 +959,19 @@ const G6 = (() => {
     }
     return out;
   }
+  /* ContentTags (8496351d): the conditions that are true now, one entry each. Bayside Apartment after the story moves on
+     to the Y Hotel (condition 8f7df0dd): the game takes its property away and its bedroom loses the bed. The property
+     brings back wardrobe, kitchen and shower; condition 9c646e89 the bed. The game's own saves from late in chapter 3
+     have it, no script reads it, and it moves only the apartment's map parts (PC 1.0.2.1, 24 Dec 2026). */
+  const TAGS = 0x8496351d, BAYSIDE = 0x3bbf01dd, Y_HOTEL = 0x8f7df0dd, BAYSIDE_BED = 0x9c646e89;
+  function tagSet(js) { const d = js.block(TAGS), L = d && d.$0x87fcfc4b; return Array.isArray(L) ? new Set(L.map((x) => idOf(x && x.$0x964561c1))) : null; }
+  function addTag(js, h) {
+    const T = tagSet(js); if (!T) throw new Error("this save has no list of conditions"); if (T.has(h >>> 0)) return false;
+    const P = ["CodeSaveBlocks", js.codeIndex(TAGS), K.WRAP, `$${hex8(TAGS)}`, "$0x87fcfc4b"], [k, a, e] = js.span(P), els = splitTop(js.text(P));
+    els.push(`{"$0x964561c1":{"$data":"${hex8(h)}"},"$0xc4a17a2d":0,"$0x75ccd129":0}`);
+    js.replaceSpan(k, a, e, enc.encode(`[${els.join(",")}]`)); return true;
+  }
+  const pastBayside = (js) => { const T = tagSet(js); return !!T && T.has(Y_HOTEL); };
   /* Every property in the catalogue: owned or not, how the game offers it (sold by Vice City Real Estate, given by the
      story, edition content, not sold at all) and its parking spots. */
   function properties(js) { return js.memo ? js.memo("properties", () => propertiesRaw(js)) : propertiesRaw(js); }
@@ -966,11 +979,11 @@ const G6 = (() => {
     let V = null, problem = null; try { V = propView(js); } catch (e) { problem = e.message; }
     let U = new Map(); try { U = propUnlocks(js); } catch (e) {}
     let po = null; try { po = new StatEdit(js).get("propertiesowned", 0, ST_OWNER, null); } catch (e) {}
-    const list = PROPS.map((p) => { const o = V ? V.owned.get(p.id) : null, u = (U.get(p.id) || [])[0];
+    const past = pastBayside(js), tags = tagSet(js), list = PROPS.map((p) => { const o = V ? V.owned.get(p.id) : null, u = (U.get(p.id) || [])[0];
       const gar = p.containers.filter((c) => GARAGE_SPOTS[c.garage]).map((c) => ({ garage: `garage_0${GARAGE_SPOTS[c.garage]}`, spots: GARAGE_SPOTS[c.garage], ambient: c.slot === AMBIENT_SLOT }));
       return { id: hex8(p.id).slice(2), hash: p.id, kind: p.kind, label: propLabel(p), name: p.name, owned: !!o, layoutOk: o ? o.ok : null, off: p.kind === "unavailable" && !!o && !!u && !(u.state & 2),
         purchasable: p.sold, story: p.storyGiven || p.kind === "safehouse" || p.kind === "story", edition: p.kind === "edition", unavailable: p.kind === "unavailable", impound: p.kind === "impound",
-        experimental: PROP_EXPERIMENTAL.has(p.kind), layout: p.layout, counted: p.counted, catalog: u ? u.state : null, ownedState: p.state,
+        experimental: PROP_EXPERIMENTAL.has(p.kind) && !(p.id === BAYSIDE && past), noBed: p.id === BAYSIDE && !!o && past && !tags.has(BAYSIDE_BED), layout: p.layout, counted: p.counted, catalog: u ? u.state : null, ownedState: p.state,
         garages: gar, spots: gar.filter((g) => !g.ambient).reduce((s, g) => s + g.spots, 0), storySpots: gar.filter((g) => g.ambient).reduce((s, g) => s + g.spots, 0) }; });
     const rule = V ? [...V.owned.keys()].filter((id) => PROP.has(id) && PROP.get(id).counted).length : null;
     return { problem, list, propertiesOwned: { value: po, rule, consistent: po === rule } };
@@ -980,7 +993,8 @@ const G6 = (() => {
   function giveProperty(js, id, opts = {}) {
     const pid = (typeof id === "string" ? parseInt(id.replace(/^0x/i, ""), 16) : id) >>> 0, p = PROP.get(pid);
     if (!p) throw new Error("unknown property");
-    if (PROP_EXPERIMENTAL.has(p.kind) && !opts.experimental) throw new Error(`${propLabel(p)} isn't sold in the game: giving it needs the experimental option`);
+    const back = pid === BAYSIDE && pastBayside(js);
+    if (PROP_EXPERIMENTAL.has(p.kind) && !back && !opts.experimental) throw new Error(`${propLabel(p)} isn't sold in the game: giving it needs the experimental option`);
     const V = propView(js), v = V.v;
     if (V.owned.has(pid)) throw new Error(`${propLabel(p)} is already owned`);
     const size = 1 + Math.max(0, ...p.containers.map((c) => c.off), ...p.containers.filter((c) => c.garage).map((c) => c.goff));
@@ -993,7 +1007,8 @@ const G6 = (() => {
       if (c.garage) v.addRow(v.parentIndex(ids[c.off]), c.garage, GARAGE_SLOT, 1, false, ids[c.goff]);
     }
     v.save();
-    const log = { label: propLabel(p), kind: p.kind, rows: nrows, catalog: null, stat: null, ledger: null };
+    const log = { label: propLabel(p), kind: p.kind, rows: nrows, catalog: null, stat: null, ledger: null, bed: false };
+    if (back) log.bed = addTag(js, BAYSIDE_BED);
     // the unlock lists: the owned state, when the property is listed exactly once
     const hits = propUnlocks(js).get(pid) || [];
     if (p.state !== null && hits.length === 1 && hits[0].state !== p.state) {
@@ -1004,6 +1019,8 @@ const G6 = (() => {
     if (p.sold && opts.ledger !== false) log.ledger = realEstateEntry(js);
     return log;
   }
+  /* The bed, for a Bayside Apartment given without it. */
+  function baysideBed(js) { const p = properties(js).list.find((x) => x.noBed); if (!p) throw new Error("Bayside Apartment doesn't need its bed back in this save"); return addTag(js, BAYSIDE_BED); }
   /* Owned properties the game keeps switched off, because their unlock state is without bit 2 (this editor gave the two
      unavailable garages that way until 24 Dec 2026): the state the game gives a garage you own. Only those two: the story
      keeps others shut on purpose, such as the Big House storage in an early save. */
@@ -4264,6 +4281,6 @@ const G6 = (() => {
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, joinPending, pendingIds, pendingCash, pendingSplit, PENDING_MANY, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle: noTrackersAfter(importVehicle), canRegister, addVehicle: noTrackersAfter(addVehicle), addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, markGunsBought, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle: noTrackersAfter(replaceVehicle, (n, a) => n === a[0]), vehicleAccess, setStoredBase, storedLimit, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
-      if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, properties, giveProperty, unlockProperties, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
+      if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, properties, giveProperty, unlockProperties, baysideBed, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
 if (typeof module !== "undefined") module.exports = G6;
