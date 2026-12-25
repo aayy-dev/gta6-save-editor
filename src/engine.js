@@ -872,8 +872,10 @@ const G6 = (() => {
      * for a garage Vice City Real Estate sells: the checking-ledger entry the game writes for a purchase (label bde010d8,
        owner Lucia, the next EntryId, the running balance) with the amount 0, since nothing is paid; the oldest entry goes
        when the list holds 100. None for garages the story gives or edition garages.
-     Kinds safehouse, story, impound and unavailable are experimental in Save Garage: no game-written save owns the two
-     unavailable garages (their layout is from the mega save only), and safehouses, impound lots and 398a64a7 come with
+     A property that's in an unlock list works only while bit 2 of its state is on (game code 142AD1940, checked in the
+     game 24 Dec 2026): with 0 the two unavailable garages are owned, but have no owner, no map mark and no use.
+     The two unavailable garages (McClane in Hamlet, Scuttlebutt Drive on Key Lento) are tested: owned, open, and a car
+     parked in the first one is kept (PC 1.0.2.1). Kinds safehouse, story and impound are experimental: safehouses, impound lots and 398a64a7 come with
      story progress, so giving one out of order is untested. */
   // [id, kind, name, label, storage item, [[container, container slot, offset, garage item or 0, offset]], layout ("game":
   //  seen in a game-written save, "files": seen only in the mega save, and container -> garage_0N matches the game's
@@ -899,8 +901,8 @@ const G6 = (() => {
     [0xa5e222d4, "edition", "", "Crosstown Garage (GTA+: \"Caledonia Boulevard Garage\")", 0xbad2e902, [[0x66070d76, 0x8d67a626, 1, 0xb614395b, 2]], "game", 0x6df5d2cf, 6, true, false, false],
     [0x3a65e599, "edition", "", "Paradise Garage (Ultimate Edition, likely)", 0xbad2e902, [[0xbd18c60d, 0x8d67a626, 1, 0xb614395b, 2], [0xbd18c60d, 0xbbaa729f, 3, 0xb614395b, 4]], "game", 0x7f587594, 15, true, false, false],
     [0x6b73f22b, "edition", "", "Port Gellhorn Station Garage", 0xbad2e902, [[0xfb720888, 0x8d67a626, 1, 0xb614395b, 2]], "game", 0, null, true, false, false],
-    [0x54b80379, "unavailable", "", "McClane Garage", 0xbad2e902, [[0x1c1b96ff, 0x8d67a626, 1, 0xb614395b, 2]], "files", 0x6df5d2cf, 0, true, false, false],
-    [0x5f5294a6, "unavailable", "", "", 0xbad2e902, [[0x2b19af29, 0x8d67a626, 1, 0xb614395b, 2]], "files", 0x7f587594, 0, true, false, false],
+    [0x54b80379, "unavailable", "", "McClane Garage", 0xbad2e902, [[0x1c1b96ff, 0x8d67a626, 1, 0xb614395b, 2]], "files", 0x6df5d2cf, 15, true, false, false],
+    [0x5f5294a6, "unavailable", "", "Scuttlebutt Drive Garage", 0xbad2e902, [[0x2b19af29, 0x8d67a626, 1, 0xb614395b, 2]], "files", 0x7f587594, 15, true, false, false],
     [0x85e736e9, "safehouse", "property_jason_safehouse", "Jason's safehouse", 0xbad2e902, [[0x29a5f3a0, 0xbbaa729f, 1, 0xb614395b, 2]], "game", 0, null, false, false, false],
     [0x2bfc1c7d, "safehouse", "property_motel_portgellhorn", "Port Gellhorn motel", 0xbad2e902, [[0x29a5f3a0, 0xbbaa729f, 1, 0x87d55cde, 2]], "game", 0, null, false, false, false],
     [0x3bbf01dd, "safehouse", "property_apartment_bayside", "Bayside Apartment", 0xbad2e902, [[0x29a5f3a0, 0xbbaa729f, 1, 0x87d55cde, 2]], "game", 0, null, false, false, false],
@@ -917,7 +919,7 @@ const G6 = (() => {
   ].map(([id, kind, nm, lb, storage, containers, layout, section, state, counted, sold, storyGiven]) => ({ id: id >>> 0, kind, name: nm, label: lb, storage: storage >>> 0,
     containers: containers.map(([c, cs, co, g, go]) => ({ item: c >>> 0, slot: cs >>> 0, off: co, garage: g >>> 0, goff: go })), layout, section: section >>> 0, state, counted, sold, storyGiven }));
   const PROP = new Map(PROPS.map((p) => [p.id, p]));
-  const PROP_EXPERIMENTAL = new Set(["safehouse", "story", "impound", "unavailable"]);
+  const PROP_EXPERIMENTAL = new Set(["safehouse", "story", "impound"]);
   const PROP_STORAGE = 0xbad2e902, IMPOUND_STORAGE = 0xf773fc77, EXCLUSIVE_STORAGE = joaat("vehicle_storage_exclusive"), AMBIENT_SLOT = joaat("slotid_garage_container_ambient") >>> 0, GARAGE_SLOT = joaat("slotid_garage") >>> 0;
   const GARAGE_SPOTS = { [joaat("garage_01")]: 1, [joaat("garage_02")]: 2, [joaat("garage_03")]: 3 };
   const UNLOCK_IDS = "$0xc17a88eb", UNLOCK_STATES = "$0xd681b464"; // UnlockItemHashArray / UnlockItemPackedDataArray (case-sensitive hash)
@@ -966,7 +968,7 @@ const G6 = (() => {
     let po = null; try { po = new StatEdit(js).get("propertiesowned", 0, ST_OWNER, null); } catch (e) {}
     const list = PROPS.map((p) => { const o = V ? V.owned.get(p.id) : null, u = (U.get(p.id) || [])[0];
       const gar = p.containers.filter((c) => GARAGE_SPOTS[c.garage]).map((c) => ({ garage: `garage_0${GARAGE_SPOTS[c.garage]}`, spots: GARAGE_SPOTS[c.garage], ambient: c.slot === AMBIENT_SLOT }));
-      return { id: hex8(p.id).slice(2), hash: p.id, kind: p.kind, label: propLabel(p), name: p.name, owned: !!o, layoutOk: o ? o.ok : null,
+      return { id: hex8(p.id).slice(2), hash: p.id, kind: p.kind, label: propLabel(p), name: p.name, owned: !!o, layoutOk: o ? o.ok : null, off: p.kind === "unavailable" && !!o && !!u && !(u.state & 2),
         purchasable: p.sold, story: p.storyGiven || p.kind === "safehouse" || p.kind === "story", edition: p.kind === "edition", unavailable: p.kind === "unavailable", impound: p.kind === "impound",
         experimental: PROP_EXPERIMENTAL.has(p.kind), layout: p.layout, counted: p.counted, catalog: u ? u.state : null, ownedState: p.state,
         garages: gar, spots: gar.filter((g) => !g.ambient).reduce((s, g) => s + g.spots, 0), storySpots: gar.filter((g) => g.ambient).reduce((s, g) => s + g.spots, 0) }; });
@@ -1001,6 +1003,18 @@ const G6 = (() => {
     if (p.counted) { const se = new StatEdit(js); if (se.has("propertiesowned")) { const old = se.get("propertiesowned"); se.put("propertiesowned", 0, ST_OWNER, old + 1); se.commit(); log.stat = { from: old, to: old + 1 }; } }
     if (p.sold && opts.ledger !== false) log.ledger = realEstateEntry(js);
     return log;
+  }
+  /* Owned properties the game keeps switched off, because their unlock state is without bit 2 (this editor gave the two
+     unavailable garages that way until 24 Dec 2026): the state the game gives a garage you own. Only those two: the story
+     keeps others shut on purpose, such as the Big House storage in an early save. */
+  function unlockProperties(js) {
+    const done = [];
+    for (const p of properties(js).list) {
+      if (!p.off) continue;
+      const h = (propUnlocks(js).get(p.hash) || []); if (h.length !== 1) continue;
+      const t = js.tokens(h[0].path); t[h[0].i] = String(p.ownedState); js.setTokens(h[0].path, t); done.push(p.label);
+    }
+    return done;
   }
   /* The purchase entry the game writes in the checking ledger, with the amount 0 (Save Garage's _ledger_entry). */
   function realEstateEntry(js) {
@@ -4240,6 +4254,6 @@ const G6 = (() => {
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, joinPending, pendingIds, pendingCash, pendingSplit, PENDING_MANY, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle: noTrackersAfter(importVehicle), canRegister, addVehicle: noTrackersAfter(addVehicle), addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, markGunsBought, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle: noTrackersAfter(replaceVehicle, (n, a) => n === a[0]), vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
-      if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, properties, giveProperty, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
+      if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, properties, giveProperty, unlockProperties, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
 if (typeof module !== "undefined") module.exports = G6;

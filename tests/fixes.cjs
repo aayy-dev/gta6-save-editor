@@ -176,6 +176,17 @@ const numberOf = (u) => u[24] | (u[25] << 8);
   G6.replaceVehicle(j11, n11, "vitello", "custom:off-road-vitello");
   ok(partsOf(rawAt(j11, n11)).length === CV.parts.length && G6.nickname(j11, n11).text === "Off-Road Vitello", "a swap to it writes its parts and its phone name");
 
+  // the two garages the game never sells: given unlocked (state 15), and an old gift with state 0 is found and unlocked
+  const HID = ["54b80379", "5f5294a6"], jh = fresh(), look = (j) => G6.properties(j).list.filter((p) => HID.includes(p.id));
+  for (const p of look(jh)) if (!p.owned) G6.giveProperty(jh, p.id);
+  ok(look(jh).length === 2 && look(jh).every((p) => p.owned && p.layoutOk && !p.off && p.catalog === 15 && p.label), "both hidden garages are given unlocked, without the experimental option");
+  const root = (j) => j.doc(), flip = (j, id, st) => { for (let k = 0; k < j.ncode; k++) for (const v of Object.values(root(j).CodeSaveBlocks[k])) for (const [h, b] of Object.entries(v || {})) {
+    const ids = b && b["$0xc17a88eb"]; if (!ids || !Array.isArray(ids.$data)) continue; const w = Object.keys(root(j).CodeSaveBlocks[k]).find((x) => root(j).CodeSaveBlocks[k][x] === v), P = ["CodeSaveBlocks", k, w, h, "$0xd681b464", "$data"];
+    const i = ids.$data.findIndex((x) => Number(x) >>> 0 === parseInt(id, 16)); if (i < 0) continue; const t = j.tokens(P); t[i] = String(st); j.setTokens(P, t); return true; } return false; };
+  ok(HID.every((id) => flip(jh, id, 0)) && look(jh).every((p) => p.off), "with unlock state 0 both show as switched off");
+  const un = G6.unlockProperties(jh); G6.verify(jh.toBytes());
+  ok(un.length === 2 && look(jh).every((p) => !p.off && p.catalog === 15) && !G6.unlockProperties(jh).length, "unlocking turns both on once, and changes nothing the second time");
+
   console.log(`${passes} passed, ${fails} failed`);
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

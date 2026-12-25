@@ -1813,8 +1813,10 @@ const G6 = (() => {
      * for a garage Vice City Real Estate sells: the checking-ledger entry the game writes for a purchase (label bde010d8,
        owner Lucia, the next EntryId, the running balance) with the amount 0, since nothing is paid; the oldest entry goes
        when the list holds 100. None for garages the story gives or edition garages.
-     Kinds safehouse, story, impound and unavailable are experimental in Save Garage: no game-written save owns the two
-     unavailable garages (their layout is from the mega save only), and safehouses, impound lots and 398a64a7 come with
+     A property that's in an unlock list works only while bit 2 of its state is on (game code 142AD1940, checked in the
+     game 24 Dec 2026): with 0 the two unavailable garages are owned, but have no owner, no map mark and no use.
+     The two unavailable garages (McClane in Hamlet, Scuttlebutt Drive on Key Lento) are tested: owned, open, and a car
+     parked in the first one is kept (PC 1.0.2.1). Kinds safehouse, story and impound are experimental: safehouses, impound lots and 398a64a7 come with
      story progress, so giving one out of order is untested. */
   // [id, kind, name, label, storage item, [[container, container slot, offset, garage item or 0, offset]], layout ("game":
   //  seen in a game-written save, "files": seen only in the mega save, and container -> garage_0N matches the game's
@@ -1840,8 +1842,8 @@ const G6 = (() => {
     [0xa5e222d4, "edition", "", "Crosstown Garage (GTA+: \"Caledonia Boulevard Garage\")", 0xbad2e902, [[0x66070d76, 0x8d67a626, 1, 0xb614395b, 2]], "game", 0x6df5d2cf, 6, true, false, false],
     [0x3a65e599, "edition", "", "Paradise Garage (Ultimate Edition, likely)", 0xbad2e902, [[0xbd18c60d, 0x8d67a626, 1, 0xb614395b, 2], [0xbd18c60d, 0xbbaa729f, 3, 0xb614395b, 4]], "game", 0x7f587594, 15, true, false, false],
     [0x6b73f22b, "edition", "", "Port Gellhorn Station Garage", 0xbad2e902, [[0xfb720888, 0x8d67a626, 1, 0xb614395b, 2]], "game", 0, null, true, false, false],
-    [0x54b80379, "unavailable", "", "McClane Garage", 0xbad2e902, [[0x1c1b96ff, 0x8d67a626, 1, 0xb614395b, 2]], "files", 0x6df5d2cf, 0, true, false, false],
-    [0x5f5294a6, "unavailable", "", "", 0xbad2e902, [[0x2b19af29, 0x8d67a626, 1, 0xb614395b, 2]], "files", 0x7f587594, 0, true, false, false],
+    [0x54b80379, "unavailable", "", "McClane Garage", 0xbad2e902, [[0x1c1b96ff, 0x8d67a626, 1, 0xb614395b, 2]], "files", 0x6df5d2cf, 15, true, false, false],
+    [0x5f5294a6, "unavailable", "", "Scuttlebutt Drive Garage", 0xbad2e902, [[0x2b19af29, 0x8d67a626, 1, 0xb614395b, 2]], "files", 0x7f587594, 15, true, false, false],
     [0x85e736e9, "safehouse", "property_jason_safehouse", "Jason's safehouse", 0xbad2e902, [[0x29a5f3a0, 0xbbaa729f, 1, 0xb614395b, 2]], "game", 0, null, false, false, false],
     [0x2bfc1c7d, "safehouse", "property_motel_portgellhorn", "Port Gellhorn motel", 0xbad2e902, [[0x29a5f3a0, 0xbbaa729f, 1, 0x87d55cde, 2]], "game", 0, null, false, false, false],
     [0x3bbf01dd, "safehouse", "property_apartment_bayside", "Bayside Apartment", 0xbad2e902, [[0x29a5f3a0, 0xbbaa729f, 1, 0x87d55cde, 2]], "game", 0, null, false, false, false],
@@ -1858,7 +1860,7 @@ const G6 = (() => {
   ].map(([id, kind, nm, lb, storage, containers, layout, section, state, counted, sold, storyGiven]) => ({ id: id >>> 0, kind, name: nm, label: lb, storage: storage >>> 0,
     containers: containers.map(([c, cs, co, g, go]) => ({ item: c >>> 0, slot: cs >>> 0, off: co, garage: g >>> 0, goff: go })), layout, section: section >>> 0, state, counted, sold, storyGiven }));
   const PROP = new Map(PROPS.map((p) => [p.id, p]));
-  const PROP_EXPERIMENTAL = new Set(["safehouse", "story", "impound", "unavailable"]);
+  const PROP_EXPERIMENTAL = new Set(["safehouse", "story", "impound"]);
   const PROP_STORAGE = 0xbad2e902, IMPOUND_STORAGE = 0xf773fc77, EXCLUSIVE_STORAGE = joaat("vehicle_storage_exclusive"), AMBIENT_SLOT = joaat("slotid_garage_container_ambient") >>> 0, GARAGE_SLOT = joaat("slotid_garage") >>> 0;
   const GARAGE_SPOTS = { [joaat("garage_01")]: 1, [joaat("garage_02")]: 2, [joaat("garage_03")]: 3 };
   const UNLOCK_IDS = "$0xc17a88eb", UNLOCK_STATES = "$0xd681b464"; // UnlockItemHashArray / UnlockItemPackedDataArray (case-sensitive hash)
@@ -1907,7 +1909,7 @@ const G6 = (() => {
     let po = null; try { po = new StatEdit(js).get("propertiesowned", 0, ST_OWNER, null); } catch (e) {}
     const list = PROPS.map((p) => { const o = V ? V.owned.get(p.id) : null, u = (U.get(p.id) || [])[0];
       const gar = p.containers.filter((c) => GARAGE_SPOTS[c.garage]).map((c) => ({ garage: `garage_0${GARAGE_SPOTS[c.garage]}`, spots: GARAGE_SPOTS[c.garage], ambient: c.slot === AMBIENT_SLOT }));
-      return { id: hex8(p.id).slice(2), hash: p.id, kind: p.kind, label: propLabel(p), name: p.name, owned: !!o, layoutOk: o ? o.ok : null,
+      return { id: hex8(p.id).slice(2), hash: p.id, kind: p.kind, label: propLabel(p), name: p.name, owned: !!o, layoutOk: o ? o.ok : null, off: p.kind === "unavailable" && !!o && !!u && !(u.state & 2),
         purchasable: p.sold, story: p.storyGiven || p.kind === "safehouse" || p.kind === "story", edition: p.kind === "edition", unavailable: p.kind === "unavailable", impound: p.kind === "impound",
         experimental: PROP_EXPERIMENTAL.has(p.kind), layout: p.layout, counted: p.counted, catalog: u ? u.state : null, ownedState: p.state,
         garages: gar, spots: gar.filter((g) => !g.ambient).reduce((s, g) => s + g.spots, 0), storySpots: gar.filter((g) => g.ambient).reduce((s, g) => s + g.spots, 0) }; });
@@ -1942,6 +1944,18 @@ const G6 = (() => {
     if (p.counted) { const se = new StatEdit(js); if (se.has("propertiesowned")) { const old = se.get("propertiesowned"); se.put("propertiesowned", 0, ST_OWNER, old + 1); se.commit(); log.stat = { from: old, to: old + 1 }; } }
     if (p.sold && opts.ledger !== false) log.ledger = realEstateEntry(js);
     return log;
+  }
+  /* Owned properties the game keeps switched off, because their unlock state is without bit 2 (this editor gave the two
+     unavailable garages that way until 24 Dec 2026): the state the game gives a garage you own. Only those two: the story
+     keeps others shut on purpose, such as the Big House storage in an early save. */
+  function unlockProperties(js) {
+    const done = [];
+    for (const p of properties(js).list) {
+      if (!p.off) continue;
+      const h = (propUnlocks(js).get(p.hash) || []); if (h.length !== 1) continue;
+      const t = js.tokens(h[0].path); t[h[0].i] = String(p.ownedState); js.setTokens(h[0].path, t); done.push(p.label);
+    }
+    return done;
   }
   /* The purchase entry the game writes in the checking ledger, with the amount 0 (Save Garage's _ledger_entry). */
   function realEstateEntry(js) {
@@ -5181,7 +5195,7 @@ const G6 = (() => {
     readZip, writeZip, crc32, Jsav, verify, setValue, money, planAccount, setCash, setAccount, invRaw, trunks, setTrunks, pendingInfo, addPending, joinPending, pendingIds, pendingCash, pendingSplit, PENDING_MANY, streetArt, completeStreetArt, ammo, setAmmo, playerRecords,
     ammoTypes, missingAmmo, pocketCounters, addAmmo, stats, vehicleStats, setHashLabels, weaponVariants, unlockVariants, variantStates, raiseVariantStates, glabel, looks, wearing, vehicles, vehRecord, setPlate, registerVehicle, importVehicle: noTrackersAfter(importVehicle), canRegister, addVehicle: noTrackersAfter(addVehicle), addableCars, completion, complete, mapState, revealMap, discoverPlaces, characters, setCapacity, setLevel, world, setTime, setHealth, fillArmour, guns, addGuns, markGunsBought, stash, setStash, tools, addTools, gyms, addGyms, vestState, addVest, playerInfo, fillMeter, setSkills, setProfile, setRelationship, cheats, unlockCheats, setCheats: (m) => { CHEATS = m; }, setBuilds: (m) => { BUILDS = m; }, ammoFull, fillAmmo, removeItemRow, extraMoneyRows, removeExtraMoneyRows, guidState, setGuidState, guidTrack, guidTaken, setDanger: (b) => { DANGER = !!b; }, danger: () => DANGER, DANGER_LIMITS, inventorySizes, ITEM_CAP, setVehicleMods, vehicleMods, completionItems, standouts, setCompendium, missedEvents, reofferEvent, setGunVariants: (d) => { GVAR = d; }, gunFinishes, addFinishes, plateLayout, plateReverts, setItemData: (d) => { ITEMDATA = d; }, itemsOf, setItemQty, addPocketItem, missingAmmo, addMissingAmmo, pocketList: () => ITEMDATA.pocket, replaceVehicle: noTrackersAfter(replaceVehicle, (n, a) => n === a[0]), vehicleAccess, setVehicleAccess, weaponParts, setWeaponPart, setVehicleMod, addVehicleMod, clearRepairs, versions, setWeapons, setWardrobe, garmentLabel, clothes, addGarments, outfits, setOutfit, bareChest, takeOff, bras, setBra, underwear, setUnderwear, location, setLocation, upperWorn: (js, who) => { const w = upperWorn(js, who); return w ? w.upper.length : null; }, buildRecord, vehicleSource, setTemplates: (m) => { TEMPLATES = m; for (const [id, T] of Object.entries(m)) if (T.item !== undefined && T.cfg !== undefined) {
       ITEM_MODEL[T.item >>> 0] = ITEM_MODEL[T.item >>> 0] || id; ITEM_OF_MODEL[id] = ITEM_OF_MODEL[id] || T.item >>> 0;
-      if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, properties, giveProperty, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
+      if (CONFIG_OF_MODEL[id] === undefined) CONFIG_OF_MODEL[id] = T.cfg; } }, car, garages, garageList, properties, giveProperty, unlockProperties, primary, setPrimary, ownedLinks, resetVehicleParts, carParts, duplicateGuids, fixDuplicateGuids, ownedWithoutRecord, findValue, pathStr, parsePath, asav, Settings, sfo, kind, locate };
 })();
 if (typeof module !== "undefined") module.exports = G6;
 </script>
@@ -6437,7 +6451,7 @@ ${O.length ? `<p><b>Owned, without a saved record:</b> ${O.map((o) => `${o.car ?
    The kinds Save Garage calls experimental (not sold in the game: two unused garages, safehouses, impound lots, a story
    property) show only in Advanced mode and ask before writing. */
 const PROP_GROUPS = [["sold", "Sold in game", "Vice City Real Estate sells these."], ["story", "Story", "The story normally gives these."],
-  ["edition", "Edition", "Edition content (GTA+, Ultimate Edition, Vintage Vice City Pack)."], ["unsold", "Not sold in game", "No game-written save owns these: untested."]];
+  ["edition", "Edition", "Edition content (GTA+, Ultimate Edition, Vintage Vice City Pack)."], ["unsold", "Not sold in game", "The game never sells these. The two garages are tested in the game; the impound lots aren't."]];
 function propGroup(p) { return p.edition ? "edition" : p.purchasable ? "sold" : p.unavailable || p.impound ? "unsold" : "story"; }
 function propsCard(js) {
   let P = null; try { P = G6.properties(js); } catch (e) {}
@@ -6446,10 +6460,12 @@ function propsCard(js) {
   const spots = (p) => (p.spots ? plural(p.spots, "spot") : p.storySpots ? `${plural(p.storySpots, "story spot")}` : p.impound ? "impound lot" : "no parking");
   const rowOf = (p) => `<div class="prow${p.experimental ? " x" : ""}"><div><b>${esc(p.label)}</b> <span class="chip">${spots(p)}</span>${p.experimental ? (p.story ? ' <span class="chip warn" title="Save Garage marks this experimental: the story gives it, so giving it early has not been tried in game">story only, untested</span>' : ' <span class="chip warn" title="Save Garage marks this experimental: the game doesn\'t sell it, so giving it has not been tried in game">not sold in game, untested</span>') : ""}${(p.layout === "mega" || p.layout === "files") ? ' <span class="chip" title="Its rows are known from one third-party save; the game files confirm which garage it holds">layout from one save</span>' : ""}${ADV() ? ` <span class="mono dim">${p.id}</span>` : ""}</div>
 <button class="btn small${p.experimental ? "" : " primary"}" type="button" data-act="giveprop" data-id="${p.id}"${p.experimental ? ' data-x="1"' : ""} aria-label="Give ${esc(p.label)}">Give</button></div>`;
+  const off = P.list.filter((p) => p.off), offBox = off.length ? `<div class="prow"><div><b>${off.map((p) => esc(p.label)).join(", ")}</b> <span class="chip warn">switched off</span><p class="hint">You own ${off.length === 1 ? "it" : "them"}, but the game keeps ${off.length === 1 ? "it" : "them"} shut: ${off.length === 1 ? "it isn't" : "they aren't"} unlocked in this save.</p></div>
+<button class="btn small primary" type="button" data-act="unlockprops">Unlock</button></div>` : "";
   const groups = PROP_GROUPS.map(([k, t, d]) => { const L = shown.filter((p) => propGroup(p) === k); return L.length ? `<h4 class="pgroup">${t} <span class="dim">${L.length}</span></h4><p class="hint">${d}</p><div class="plist">${L.map(rowOf).join("")}</div>` : ""; }).join("");
   return `<section class="card props"><h3>Properties you don't own yet <span class="dim" style="font-size:14px">${todo.length}</span></h3>
 <div class="hint desc"><p>Give a garage or property this save doesn't own. It's written the way the game writes a purchase, at no cost.</p><ul><li>Its garage shows up above, ready to park in</li><li>Sold in game: BuckMe's history gets a $0 Vice City Real Estate entry</li><li>Properties owned (Progress) goes up by one, as in game</li></ul><p class="foot">Ported from Save Garage. Not tested on a PS5 yet: keep your original zip.${hidden ? ` ${plural(hidden, "more", "more")} (story only or not sold in game) in Advanced mode.` : ""}</p></div>
-${groups || '<p class="dim">This save owns every property.</p>'}</section>`;
+${offBox}${groups || (hidden ? "" : '<p class="dim">This save owns every property.</p>')}</section>`;
 }
 function plateNotes(v) {
   return v.special ? "Game rewrites it" : v.owned ? "Untested in game" : G6.plateReverts(v.plate) ? "Shows registered plate" : "";
@@ -7068,6 +7084,7 @@ document.addEventListener("click", (ev) => {
   else if (t.dataset.act === "giveprop") { const id = t.dataset.id, x = !!t.dataset.x, p = (G6.properties(cur()).list || []).find((q) => q.id === id); if (!p) return;
     if (x && !confirm(`Give ${p.label}?\n\n${p.story ? "The story normally gives this one" : "The game doesn't sell this one"}, and giving it hasn't been tried in game (Save Garage marks it experimental). Keep your original zip. You can undo this from Changes.`)) return;
     edit(S.file, (js) => { const r = G6.giveProperty(js, id, { experimental: x }); return `Property given: ${r.label}${r.ledger && r.ledger.entry ? ", with a $0 Real Estate entry" : ""}${x ? (p.story ? " (story only, untested)" : " (not sold in game, untested)") : " (experimental)"}`; }, { cat: "Vehicles" }); }
+  else if (t.dataset.act === "unlockprops") edit(S.file, (js) => { const d = G6.unlockProperties(js); if (!d.length) throw new Error("no owned garage is switched off"); return `Unlocked: ${d.join(", ")}`; }, { cat: "Vehicles" });
   else if (t.dataset.act === "vdel") { const v = G6.vehicles(cur())[Number(t.dataset.n)], L = v && addedBy(v.id); if (!L) { note("Only cars added in this session can be deleted here.", "bad"); return; }
     if (!confirm(`Delete ${(v.car && v.car.name) || "this car"}?\n\nIt undoes the change that added it. Later changes to this car go with it; your other changes stay.`)) return;
     undoMany([L], `adding ${(v.car && v.car.name) || "that vehicle"} (deleted it)`); }
