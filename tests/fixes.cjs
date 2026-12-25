@@ -193,6 +193,13 @@ const numberOf = (u) => u[24] | (u[25] << 8);
   let bad1 = 0; for (const v of [0, 24, 2.5, "x"]) try { G6.setStoredBase(js1, v); } catch (e) { bad1++; }
   ok(bad1 === 4 && G6.storedLimit(js1).base === 23, "a base out of range is refused and changes nothing");
 
+  // random events: the end times go to 0, the names, places and everything else in the section stay
+  const je = fresh(), evs = () => JSON.stringify(je.block(0x749dffa7), (k, v) => (k === "$0x3fe7456c" ? undefined : v)), e0 = G6.randomEvents(je), s0 = evs();
+  if (e0 && (e0.used || e0.paused)) {
+    const r = G6.eventsAgain(je); G6.verify(je.toBytes()); const e1 = G6.randomEvents(je); let again = ""; try { G6.eventsAgain(je); } catch (e) { again = e.message; }
+    ok(r.used === e0.used && !e1.used && !e1.paused && evs() === s0 && /no random event/.test(again), `${e0.used} used-up and ${e0.paused} paused random events can happen again, nothing else moves`);
+  }
+
   // Bayside Apartment after the story has moved on: given with its bed, without the experimental option; before that it stays the story's
   const jb = fresh(), bay = (j) => G6.properties(j).list.find((p) => p.id === "3bbf01dd"), tagsOf = (j) => j.block(0x8496351d)["$0x87fcfc4b"].map((x) => parseInt(x["$0x964561c1"].$data, 16) >>> 0);
   const moved = tagsOf(jb).includes(0x8f7df0dd), had = bay(jb).owned, nTags = tagsOf(jb).length;
